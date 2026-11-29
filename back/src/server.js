@@ -9,7 +9,7 @@ require("dotenv").config({
 });
 
 const { pool, testConnection, initDb, seedAdmins, seedMedia, seedContent } = require("./config/db");
-const { corsOrigins } = require("./config/app");
+const { corsOrigins, trustProxy, validateEnv, IS_PRODUCTION } = require("./config/app");
 
 const authRoutes = require("./routes/auth");
 const siteRoutes = require("./routes/site");
@@ -19,6 +19,10 @@ const adminsRoutes = require("./routes/admins");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+app.disable("x-powered-by");
+// Nombre de reverse proxies devant l'API, pour obtenir l'IP réelle du visiteur
+app.set("trust proxy", trustProxy);
 
 /* ----------------------------------
    Middleware
@@ -31,8 +35,9 @@ app.use(cookieParser());
 app.use((req, res, next) => {
   const origin = req.headers.origin;
   
-  if (corsOrigins.includes(origin) || process.env.NODE_ENV === "development") {
-    res.header("Access-Control-Allow-Origin", origin || "*");
+  if (origin && (corsOrigins.includes(origin) || !IS_PRODUCTION)) {
+    res.header("Access-Control-Allow-Origin", origin);
+    res.header("Vary", "Origin");
     res.header("Access-Control-Allow-Credentials", "true");
     res.header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS, PUT");
     res.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With");
@@ -46,8 +51,19 @@ app.use((req, res, next) => {
   }
 });
 
-// Static files for uploads
-app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+// Fichiers uploadés : servis comme contenu passif uniquement
+// (empêche l'exécution de scripts, ex. SVG ou HTML piégé ouvert directement)
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "../uploads"), {
+    dotfiles: "deny",
+    index: false,
+    setHeaders: (res) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox");
+    },
+  })
+);
 
 /* ----------------------------------
    Routes
@@ -65,11 +81,13 @@ app.get("/api/health", (req, res) => {
 /* ----------------------------------
    Error handling
 ---------------------------------- */
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(err.status || 500).json({
-    error: err.message || "Internal server error",
-  });
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) console.error(err);
+  // Ne pas exposer le détail des erreurs internes en production
+  const message = status >= 500 && IS_PRODUCTION ? "Erreur serveur" : err.message || "Erreur serveur";
+  res.status(status).json({ error: message });
 });
 
 /* ----------------------------------
@@ -77,17 +95,13 @@ app.use((err, req, res, next) => {
 ---------------------------------- */
 const start = async () => {
   try {
+    validateEnv();
 
-    // Test connection
-    await testConnection();
-
-    if (process.env.NODE_ENV !== "production") {
-      // Init DB & seed (dev only)
-      await initDb();
-      await seedAdmins();
-      await seedMedia();
-      await seedContent();
-    }
+    // Crée les tables manquantes et remplit une base vide (sans rien écraser)
+    await initDb();
+    await seedAdmins();
+    await seedMedia();
+    await seedContent();
 
     // Start listening
     app.listen(PORT, () => {

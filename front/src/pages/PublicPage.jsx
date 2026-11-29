@@ -50,6 +50,7 @@ export const PublicPage = () => {
     name: "",
     email: "",
     message: "",
+    website: "", // pot de miel anti-robots (champ caché)
     rgpdConsent: false,
   });
   const [contactLoading, setContactLoading] = useState(false);
@@ -85,11 +86,12 @@ export const PublicPage = () => {
       await contactService.sendContactMessage(
         contactForm.name,
         contactForm.email,
-        contactForm.message
+        contactForm.message,
+        contactForm.website
       );
 
       setContactMessage("✅ Message envoyé avec succès!");
-      setContactForm({ name: "", email: "", message: "", rgpdConsent: false });
+      setContactForm({ name: "", email: "", message: "", website: "", rgpdConsent: false });
       setTimeout(() => {
         setIsContactOpen(false);
         setContactMessage("");
@@ -388,6 +390,7 @@ export const PublicPage = () => {
                 name="name"
                 value={contactForm.name}
                 onChange={handleContactChange}
+                maxLength={100}
                 required
               />
 
@@ -398,6 +401,7 @@ export const PublicPage = () => {
                 type="email"
                 value={contactForm.email}
                 onChange={handleContactChange}
+                maxLength={254}
                 required
               />
 
@@ -408,7 +412,19 @@ export const PublicPage = () => {
                 rows="4"
                 value={contactForm.message}
                 onChange={handleContactChange}
+                maxLength={5000}
                 required
+              />
+
+              {/* Pot de miel : invisible pour les humains, rempli par les robots */}
+              <input
+                name="website"
+                value={contactForm.website}
+                onChange={handleContactChange}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}
               />
 
               <div className="contact-consent">

@@ -187,13 +187,16 @@ export const mediaService = {
    Contact Service
 ---------------------------------- */
 export const contactService = {
-  async sendContactMessage(name, email, message) {
+  async sendContactMessage(name, email, message, website = "") {
     const res = await fetch(`${API_URL}/contact`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, message }),
+      body: JSON.stringify({ name, email, message, website }),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "Erreur lors de l'envoi du message");
+    }
     return res.json();
   },
 };

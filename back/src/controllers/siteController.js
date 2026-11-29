@@ -13,7 +13,8 @@ const getSite = async (req, res) => {
 
     res.json(rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Erreur serveur" });
   }
 };
 
@@ -44,7 +45,8 @@ const updateSection = async (req, res) => {
 
     res.json(sections[sectionIndex]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Erreur serveur" });
   }
 };
 

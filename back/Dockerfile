@@ -3,24 +3,18 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Copy package files
+ENV NODE_ENV=production
+
+# Dépendances de production uniquement
 COPY package*.json ./
+RUN npm ci --omit=dev
 
-# Install dependencies
-RUN npm ci --only=production
-
-# Copy app
+# Code de l'application
 COPY src ./src
 
-# Copy initial media files dev only
-# COPY uploads ./uploads
+# Les médias sont dans le volume monté sur /app/uploads (voir docker-compose.yml)
+RUN mkdir -p /app/uploads/content
 
-# Copy entrypoint script
-COPY entrypoint.sh /app/
-RUN chmod +x /app/entrypoint.sh
-
-# Expose port
 EXPOSE 5000
 
-# Start server
-ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["node", "src/server.js"]

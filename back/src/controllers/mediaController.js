@@ -3,6 +3,45 @@ const path = require("path");
 const fs = require("fs").promises;
 const crypto = require("crypto");
 
+// Même dossier en dev (back/uploads/content) et en Docker (/app/uploads/content, volume)
+const UPLOADS_DIR = path.join(__dirname, "../../uploads/content");
+
+// Types autorisés -> extension imposée (on ne fait jamais confiance au nom d'origine)
+const ALLOWED_TYPES = {
+  "image/jpeg": { ext: ".jpg", type: "image" },
+  "image/png": { ext: ".png", type: "image" },
+  "image/gif": { ext: ".gif", type: "image" },
+  "image/webp": { ext: ".webp", type: "image" },
+  "image/avif": { ext: ".avif", type: "image" },
+  "image/svg+xml": { ext: ".svg", type: "image" },
+  "video/mp4": { ext: ".mp4", type: "video" },
+  "video/webm": { ext: ".webm", type: "video" },
+  "font/woff": { ext: ".woff", type: "font" },
+  "font/woff2": { ext: ".woff2", type: "font" },
+  "font/ttf": { ext: ".ttf", type: "font" },
+  "font/otf": { ext: ".otf", type: "font" },
+};
+
+const saveUploadedFile = async (file) => {
+  const allowed = ALLOWED_TYPES[file.mimetype];
+  const filename = `${crypto.randomBytes(12).toString("hex")}-${Date.now()}${allowed.ext}`;
+  await fs.mkdir(UPLOADS_DIR, { recursive: true });
+  await fs.writeFile(path.join(UPLOADS_DIR, filename), file.buffer);
+  return { filename, type: allowed.type };
+};
+
+// Supprime un fichier du dossier d'uploads, sans jamais en sortir
+const removeUploadedFile = async (filename) => {
+  const filePath = path.join(UPLOADS_DIR, path.basename(filename));
+  try {
+    await fs.unlink(filePath);
+  } catch {
+    // Le fichier peut déjà ne plus exister
+  }
+};
+
+const isAllowedFile = (file) => Boolean(ALLOWED_TYPES[file?.mimetype]);
+
 /* ----------------------------------
    Upload Media
 ---------------------------------- */
@@ -12,25 +51,12 @@ const uploadMedia = async (req, res) => {
       return res.status(400).json({ error: "No file provided" });
     }
 
-    const filename = `${crypto.randomBytes(12).toString("hex")}-${Date.now()}${path.extname(
-      req.file.originalname
-    )}`;
+    if (!isAllowedFile(req.file)) {
+      return res.status(400).json({ error: "Type de fichier non autorisé" });
+    }
 
-    // Chemin adapté à l'environnement
-    const UPLOADS_DIR = process.env.NODE_ENV === "development" 
-      ? path.join(__dirname, "../../uploads/content")
-      : "/app/uploads/content";
-    const filePath = path.join(UPLOADS_DIR, filename);
-
-    // Ensure directory exists
-    await fs.mkdir(path.dirname(filePath), { recursive: true });
-    await fs.writeFile(filePath, req.file.buffer);
-
-    // Determine type
-    let type = "image";
+    const { filename, type } = await saveUploadedFile(req.file);
     const mimeType = req.file.mimetype;
-    if (mimeType.startsWith("video")) type = "video";
-    if (mimeType.includes("font")) type = "font";
 
     // Save to DB
     const { rows } = await pool.query(
@@ -40,7 +66,8 @@ const uploadMedia = async (req, res) => {
 
     res.status(201).json(rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Erreur serveur" });
   }
 };
 
@@ -57,7 +84,8 @@ const getMedia = async (req, res) => {
     }));
     res.json(mediasWithUrl);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Erreur serveur" });
   }
 };
 
@@ -74,22 +102,15 @@ const deleteMedia = async (req, res) => {
       return res.status(404).json({ error: "Media not found" });
     }
 
-    const filename = rows[0].filename;
-    const filePath = path.join(__dirname, "../../uploads/content", filename);
-
-    // Delete file
-    try {
-      await fs.unlink(filePath);
-    } catch {
-      // File might not exist, continue anyway
-    }
+    await removeUploadedFile(rows[0].filename);
 
     // Delete from DB
     await pool.query("DELETE FROM media WHERE id = $1", [id]);
 
     res.json({ message: "Media deleted" });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Erreur serveur" });
   }
 };
 
@@ -103,34 +124,23 @@ const updateMedia = async (req, res) => {
 
     // Check if replacing file
     if (req.file) {
+      if (!isAllowedFile(req.file)) {
+        return res.status(400).json({ error: "Type de fichier non autorisé" });
+      }
+
       // Get old file info
       const { rows: oldRows } = await pool.query("SELECT filename FROM media WHERE id = $1", [id]);
       if (oldRows.length === 0) {
         return res.status(404).json({ error: "Media not found" });
       }
 
-      // Delete old file
-      const oldFilename = oldRows[0].filename;
-      const oldFilePath = path.join(__dirname, "../../uploads/content", oldFilename);
-      try {
-        await fs.unlink(oldFilePath);
-      } catch {
-        // File might not exist, continue anyway
-      }
+      // Remplace le fichier
+      await removeUploadedFile(oldRows[0].filename);
+      const { filename: newFilename, type: newType } = await saveUploadedFile(req.file);
 
-      // Save new file
-      const newFilename = `${crypto.randomBytes(12).toString("hex")}-${Date.now()}${path.extname(
-        req.file.originalname
-      )}`;
-      const UPLOADS_DIR = "/app/uploads/content";
-      const newFilePath = path.join(UPLOADS_DIR, newFilename);
-      await fs.mkdir(path.dirname(newFilePath), { recursive: true });
-      await fs.writeFile(newFilePath, req.file.buffer);
-
-      // Update DB with new file
       const { rows } = await pool.query(
-        "UPDATE media SET type = $1, filename = $2, mime_type = $3, size = $4 WHERE id = $5 RETURNING *",
-        [type || "image", newFilename, req.file.mimetype, req.file.size, id]
+        "UPDATE media SET type = $1, filename = $2, mime_type = $3, size = $4, updated_at = CURRENT_TIMESTAMP WHERE id = $5 RETURNING *",
+        [newType, newFilename, req.file.mimetype, req.file.size, id]
       );
 
       return res.json(rows[0]);
@@ -148,7 +158,8 @@ const updateMedia = async (req, res) => {
 
     res.json(rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Erreur serveur" });
   }
 };
 

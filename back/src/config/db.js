@@ -85,6 +85,11 @@ const seedAdmins = async () => {
     return;
   }
 
+  const { ADMIN_EMAIL, ADMIN_PASSWORD, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD || !SUPER_ADMIN_EMAIL || !SUPER_ADMIN_PASSWORD) {
+    console.warn("⚠ Table admins vide et ADMIN_* / SUPER_ADMIN_* non définis : aucun compte créé");
+    return;
+  }
 
   const adminHash = await argon2.hash(process.env.ADMIN_PASSWORD);
   const superAdminHash = await argon2.hash(process.env.SUPER_ADMIN_PASSWORD);
@@ -110,9 +115,11 @@ const seedAdmins = async () => {
    Seed Media
 ---------------------------------- */
 const seedMedia = async () => {
-
-  // Truncate la table media et réinitialise les IDs
-  await pool.query("TRUNCATE TABLE media RESTART IDENTITY CASCADE");
+  // Uniquement sur une base vide : ne jamais écraser les médias existants
+  const { rows } = await pool.query("SELECT COUNT(*)::int AS count FROM media");
+  if (rows[0].count > 0) {
+    return;
+  }
 
   await pool.query(`
     INSERT INTO media (id, type, filename, mime_type)
@@ -146,10 +153,9 @@ const seedMedia = async () => {
 const seedContent = async () => {
   const { rows } = await pool.query("SELECT COUNT(*)::int AS count FROM site");
 
+  // Uniquement sur une base vide : ne jamais écraser le contenu édité
   if (rows[0].count > 0) {
-    // Clear existing data
-    await pool.query("DELETE FROM site");
-    console.log("Cleared existing site data");
+    return;
   }
 
   const jsonPath = path.resolve(__dirname, "./data.json");
@@ -165,7 +171,7 @@ const seedContent = async () => {
     [JSON.stringify(data.meta), JSON.stringify(data.theme), JSON.stringify(data.sections)]
   );
 
-  console.log("✓ Site content seeded");
+  console.log("✓ Contenu initial du site créé");
 };
 
 module.exports = {

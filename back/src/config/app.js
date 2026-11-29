@@ -1,52 +1,63 @@
 /**
  * Configuration centralisée du backend
+ * Deux environnements : "development" (local) et "production" (VPS).
  */
 
-// Environnements supportés
-const ENVIRONMENTS = {
-  development: "development",
-  production: "production",
-  docker: "docker",
-};
-
 const NODE_ENV = process.env.NODE_ENV || "development";
+const IS_PRODUCTION = NODE_ENV === "production";
 
-// URLs autorisées pour CORS
-const getCorsOrigins = () => {
-  if (NODE_ENV === "docker" || NODE_ENV === "production") {
-    return [
-      "https://batasite2.jc1932.synology.me",
-      "http://localhost:5180", // Frontend Docker sur le NAS
-      "http://frontend", // Service Docker
-    ];
+const PROD_URL = "https://batala-lr.com";
+const DEV_URL = "http://localhost:5173";
+
+// URL du frontend pour les liens envoyés par e-mail
+const frontendUrl = (process.env.FRONTEND_URL || (IS_PRODUCTION ? PROD_URL : DEV_URL)).replace(/\/+$/, "");
+
+// Origines autorisées en CORS
+const extraOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const corsOrigins = IS_PRODUCTION
+  ? [frontendUrl, PROD_URL, "https://www.batala-lr.com", ...extraOrigins]
+  : [frontendUrl, DEV_URL, "http://127.0.0.1:5173", ...extraOrigins];
+
+// Nombre de proxies de confiance devant Express (pour récupérer l'IP réelle)
+// Prod : proxy de l'hôte -> nginx du conteneur front -> backend = 2
+const trustProxy = process.env.TRUST_PROXY !== undefined
+  ? Number(process.env.TRUST_PROXY)
+  : IS_PRODUCTION ? 2 : 0;
+
+/**
+ * Vérifie les variables indispensables au démarrage.
+ * En production, on refuse de démarrer avec des secrets manquants ou faibles.
+ */
+const validateEnv = () => {
+  const required = ["JWT_SECRET", "JWT_REFRESH_SECRET"];
+  if (IS_PRODUCTION) required.push("DB_PASSWORD");
+
+  const missing = required.filter((k) => !process.env[k]);
+  if (missing.length) {
+    throw new Error(`Variables d'environnement manquantes : ${missing.join(", ")}`);
   }
 
-  // Development local
-  return [
-    "http://localhost:5173", // Vite dev server
-    "http://localhost:3000", // Alternative dev
-    "http://127.0.0.1:5173",
-    "http://127.0.0.1:3000",
-    "https://batasite2.jc1932.synology.me",
-  ];
-};
-
-// URL du frontend pour les redirects (emails, etc.)
-const getFrontendUrl = () => {
-  if (process.env.FRONTEND_URL) {
-    return process.env.FRONTEND_URL;
+  if (IS_PRODUCTION) {
+    for (const k of ["JWT_SECRET", "JWT_REFRESH_SECRET"]) {
+      if (process.env[k].length < 32) {
+        throw new Error(`${k} doit faire au moins 32 caractères`);
+      }
+    }
+    if (process.env.JWT_SECRET === process.env.JWT_REFRESH_SECRET) {
+      throw new Error("JWT_SECRET et JWT_REFRESH_SECRET doivent être différents");
+    }
   }
-
-  if (NODE_ENV === "docker" || NODE_ENV === "production") {
-    return "https://batasite2.jc1932.synology.me";
-  }
-
-  return "http://localhost:5173"; // Default dev
 };
 
 module.exports = {
   NODE_ENV,
-  ENVIRONMENTS,
-  corsOrigins: getCorsOrigins(),
-  frontendUrl: getFrontendUrl(),
+  IS_PRODUCTION,
+  corsOrigins: [...new Set(corsOrigins)],
+  frontendUrl,
+  trustProxy,
+  validateEnv,
 };

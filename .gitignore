@@ -1,39 +1,17 @@
+# Secrets / environnements
 .env
-.env.local
-HELP.md
-target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
-node
+.env.*
+!.env.example
+!.env.*.example
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
+# Dépendances et builds
+node_modules
+dist
+dist-ssr
+*.local
 
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
-.vscode/
+# Données Docker locales (prod)
+db_data/
 
 # Logs
 logs
@@ -42,29 +20,12 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+# Éditeurs / OS
+.idea
+*.iml
 .vscode/*
 !.vscode/extensions.json
-.idea
 .DS_Store
 *.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?
-
-
-.env
-.env.production
-.env.development
-.env.test
-
-docker-compose.yml
-docker-compose-NAS.yml
