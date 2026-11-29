@@ -1,0 +1,352 @@
+/* ------------------------------------------------------------------ Thème Batala */
+:root {
+  --red: #c8282d;
+  --red-dark: #9e1c21;
+  --ink: #1d1d1f;
+  --muted: #6b6b70;
+  --paper: #ffffff;
+  --bg: #f4f1ee;
+  --line: #e3ded8;
+  --radius: 14px;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  --tabbar-h: 60px;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+h1,
+h2 {
+  margin: 0 0 0.5rem;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 1.4rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+}
+
+a {
+  color: var(--red-dark);
+}
+
+:focus-visible {
+  outline: 3px solid #f5a623;
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------ Boutons et champs */
+.btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 0.7rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--red);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--red-dark);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: inherit;
+  padding: 0.4rem 0.6rem;
+  font-weight: 500;
+}
+
+input {
+  width: 100%;
+  font: inherit;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin: 0.9rem 0 0.35rem;
+}
+
+.form-error {
+  color: var(--red-dark);
+  min-height: 1.2em;
+  margin: 0.6rem 0;
+  font-size: 0.95rem;
+}
+
+/* ------------------------------------------------------------------ Connexion et démo */
+.auth-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--red);
+}
+
+.auth-card {
+  width: min(440px, 100%);
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 1.75rem 1.5rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.auth-card h1 {
+  text-align: center;
+}
+
+.auth-card .btn-primary {
+  width: 100%;
+}
+
+.auth-logo {
+  display: block;
+  margin: 0 auto 0.75rem;
+}
+
+.auth-alt {
+  text-align: center;
+  margin: 1rem 0 0;
+  font-size: 0.95rem;
+}
+
+.demo-card {
+  width: min(560px, 100%);
+}
+
+.persona-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.persona {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 0.75rem 0.9rem;
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.persona span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.persona:hover:not(:disabled) {
+  border-color: var(--red);
+}
+
+.persona:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------------ Cadre de l'application */
+.splash {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--red);
+  font-weight: 600;
+}
+
+.shell {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+  background: var(--red);
+  color: #fff;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.demo-flag {
+  background: #fff3;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.topbar-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topbar-name {
+  font-weight: 600;
+}
+
+.content {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  display: flex;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.tabbar a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tabbar a.active {
+  color: var(--red);
+  box-shadow: inset 0 3px 0 var(--red);
+}
+
+@media (max-width: 520px) {
+  .topbar-name,
+  .brand span {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ Identité : avatar et badges */
+.avatar {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--red-dark);
+  color: #fff;
+  font-weight: 700;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--badge-color);
+}
+
+.badge-compact {
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.7rem;
+}
+
+/* ------------------------------------------------------------------ Accueil */
+.welcome {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.card {
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem;
+  box-shadow: var(--shadow);
+  margin-bottom: 1rem;
+}
+
+.muted-card {
+  background: #fbfaf8;
+  color: var(--muted);
+}
+
+.checklist {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.7;
+}

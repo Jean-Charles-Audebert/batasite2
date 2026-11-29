@@ -73,3 +73,19 @@ Ces sauvegardes restent sur le VPS : pour se protéger d'une panne du serveur, e
 
 Pour toute question contactez l'équipe Batala La Rochelle via le site officiel.
 Pour toute question liée au code ou au développement, contactez-moi.
+
+## Application membres (prototype)
+Code isolé du site vitrine :
+- `members/api` : API Express, conteneur et utilisateur PostgreSQL dédiés ;
+- `members/web` : PWA React ;
+- `shared/` : briques techniques communes sans dépendance.
+
+La conception est dans `docs/app-membres/conception.md` et le déploiement du prototype dans `docs/app-membres/deploiement-proto.md`.
+
+Développement local :
+```bash
+cd members/api && cp .env.example .env.local   # puis adapter (base « members », utilisateur « members_app »)
+npm install && npm run dev                        # http://localhost:5100, données de démo créées au premier démarrage
+cd members/web && npm install && npm run dev      # http://localhost:5174
+```
+Tests des droits : `cd members/api && TEST_DB_NAME=members_test npm test`. Le contrôle d'isolation se lance avec `node scripts/check-isolation.js`.

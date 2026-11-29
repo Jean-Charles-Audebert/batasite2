@@ -1,0 +1,15 @@
+# Contexte de construction des images de l'appli membres (racine du dépôt)
+**/node_modules
+**/dist
+**/dev-dist
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+.idea
+back
+front
+docs
+scripts
+**/*.log
