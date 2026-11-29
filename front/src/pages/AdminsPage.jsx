@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { adminsService } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import "./AdminsPage.css";
+import { Icon } from "../components/Icon";
 
 
 export const AdminsPage = () => {
@@ -110,9 +111,9 @@ export const AdminsPage = () => {
                   aria-label={`${a.is_active ? "Désactiver" : "Activer"} ${a.email}`}
                 >
                   {a.is_active ? (
-                    <i className="fa-solid fa-circle-check" aria-hidden="true"></i>
+                    <Icon name="circle-check" />
                   ) : (
-                    <i className="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+                    <Icon name="circle-xmark" />
                   )}
                 </button>
                 {admin?.role === "superadmin" && (
@@ -122,7 +123,7 @@ export const AdminsPage = () => {
                     aria-label={`Supprimer ${a.email}`}
                     onClick={() => handleDeleteAdmin(a.id)}
                   >
-                    <i className="fa-solid fa-trash" aria-hidden="true"></i>
+                    <Icon name="trash" />
                   </button>
                 )}
               </div>

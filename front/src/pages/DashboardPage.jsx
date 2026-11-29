@@ -7,6 +7,7 @@ import { MediaManager } from "../components/MediaManager";
 import { MediaField } from "../components/MediaField";
 import { AdminsPage } from "./AdminsPage";
 import "./DashboardPage.css";
+import { Icon } from "../components/Icon";
 
 export const DashboardPage = ({ admin, onLogout }) => {
   const { site, setSite } = useSite();
@@ -397,7 +398,7 @@ const SectionEditor = ({ section, onSave, loading, message: msgProp, medias, pla
           <h3 style={{ marginTop: "2rem" }}>Vidéos YouTube</h3>
           {(settings.videos || []).map((video) => (
             <div key={video.id} className="form-group">
-              <label>{video.title} <i className="fa-solid fa-ban" style={{ marginLeft: "0.5rem", color: "#999" }} title="Non supprimable" aria-hidden="true"></i></label>
+              <label>{video.title} <span title="Non supprimable"><Icon name="ban" style={{ marginLeft: "0.5rem", color: "#999" }} /></span></label>
               <input
                 type="text"
                 value={video.src}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { adminsService } from "../services/api";
 import "./SetPasswordPage.css";
+import { Icon } from "../components/Icon";
 
 export const SetPasswordPage = ({ setView }) => {
   const [token, setToken] = useState("");
@@ -96,7 +97,7 @@ export const SetPasswordPage = ({ setView }) => {
       <div className="set-password-page">
         <div className="set-password-container">
           <div className="success-box">
-            <i className="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <Icon name="circle-check" />
             <h2>Succès!</h2>
             <p>Votre mot de passe a été défini.</p>
             <p>Redirection vers la connexion...</p>

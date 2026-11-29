@@ -1,0 +1,40 @@
+#!/bin/sh
+# Sauvegarde de la base PostgreSQL et des médias (à lancer sur le VPS, voir README).
+#  - base : tous les jours, 30 derniers jours conservés
+#  - médias (uploads) : le dimanche, 8 dernières semaines conservées
+set -eu
+
+APP_DIR="${APP_DIR:-/home/debian/batasite2}"
+BACKUP_DIR="${BACKUP_DIR:-/home/debian/backups/batasite2}"
+DB_CONTAINER="${DB_CONTAINER:-batasite2_db}"
+STAMP=$(date +%Y-%m-%d_%H%M)
+
+# Nom de la base et utilisateur lus dans le .env (aucun mot de passe n'est utilisé ici)
+DB_NAME=$(grep '^DB_NAME=' "$APP_DIR/.env" | cut -d= -f2-)
+DB_USER=$(grep '^DB_USER=' "$APP_DIR/.env" | cut -d= -f2-)
+
+mkdir -p "$BACKUP_DIR/db" "$BACKUP_DIR/uploads"
+chmod 700 "$BACKUP_DIR"
+
+# 1. Base de données (format SQL compressé)
+DB_FILE="$BACKUP_DIR/db/db_$STAMP.sql.gz"
+docker exec "$DB_CONTAINER" pg_dump -U "$DB_USER" -d "$DB_NAME" --no-owner | gzip > "$DB_FILE.tmp"
+# Une sauvegarde vide ou tronquée ne remplace jamais les précédentes
+if [ "$(gzip -dc "$DB_FILE.tmp" | grep -c 'CREATE TABLE')" -lt 3 ]; then
+  echo "ERREUR : sauvegarde de la base incomplète" >&2
+  rm -f "$DB_FILE.tmp"
+  exit 1
+fi
+mv "$DB_FILE.tmp" "$DB_FILE"
+echo "Base sauvegardée : $DB_FILE ($(du -h "$DB_FILE" | cut -f1))"
+
+# 2. Médias, une fois par semaine (le dimanche) ou si aucune sauvegarde n'existe
+if [ "$(date +%u)" = "7" ] || [ -z "$(ls -A "$BACKUP_DIR/uploads")" ]; then
+  UP_FILE="$BACKUP_DIR/uploads/uploads_$STAMP.tar.gz"
+  tar -czf "$UP_FILE" -C "$APP_DIR" uploads
+  echo "Médias sauvegardés : $UP_FILE ($(du -h "$UP_FILE" | cut -f1))"
+fi
+
+# 3. Rotation
+find "$BACKUP_DIR/db" -name 'db_*.sql.gz' -mtime +30 -delete
+find "$BACKUP_DIR/uploads" -name 'uploads_*.tar.gz' -mtime +56 -delete

@@ -5,6 +5,8 @@ import { useConsent } from "../hooks/useConsent";
 import { YouTubeEmbed } from "../components/YouTubeEmbed";
 import { ConsentBanner } from "../components/ConsentBanner";
 import { ContactModal } from "../components/ContactModal";
+import { LegalModal } from "../components/LegalModal";
+import { LEGAL_COMPLETE } from "../config/legal";
 import { SocialLinks, SectionLinks } from "../components/SocialLinks";
 import { AnimatedImage } from "../components/AnimatedImage";
 import "./PublicPage.css";
@@ -23,6 +25,8 @@ export const PublicPage = () => {
   const [isContactOpen, setIsContactOpen] = useState(false);
   const openContact = useCallback(() => setIsContactOpen(true), []);
   const closeContact = useCallback(() => setIsContactOpen(false), []);
+  const [isLegalOpen, setIsLegalOpen] = useState(false);
+  const closeLegal = useCallback(() => setIsLegalOpen(false), []);
 
   if (loading) return <div className="loading" role="status">Chargement...</div>;
   if (error) return <div className="error" role="alert">Erreur : {error}</div>;
@@ -209,6 +213,14 @@ export const PublicPage = () => {
         </main>
 
         <ContactModal open={isContactOpen} onClose={closeContact} />
+        <LegalModal
+          open={isLegalOpen}
+          onClose={closeLegal}
+          onManageCookies={() => {
+            setIsLegalOpen(false);
+            resetConsent();
+          }}
+        />
 
         <footer className="footer">
           <img src="/FOOTER.svg" alt="" className="footer-background" loading="lazy" />
@@ -242,6 +254,15 @@ export const PublicPage = () => {
               motionFab
             </a>
             &nbsp;|&nbsp;
+            {/* Affiché seulement une fois les informations de l'association complétées (config/legal.js) */}
+            {LEGAL_COMPLETE && (
+              <>
+                <button type="button" className="consent-reopen" onClick={() => setIsLegalOpen(true)}>
+                  Mentions légales
+                </button>
+                &nbsp;|&nbsp;
+              </>
+            )}
             <button type="button" className="consent-reopen" onClick={resetConsent}>
               Cookies
             </button>

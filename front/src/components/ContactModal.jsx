@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { contactService } from "../services/api";
+import { useDialog } from "../hooks/useDialog";
 
 const EMPTY_FORM = { name: "", email: "", message: "", website: "", rgpdConsent: false };
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), textarea:not([disabled])';
 
 /**
  * Fenêtre de contact accessible :
@@ -16,39 +15,8 @@ export const ContactModal = ({ open, onClose }) => {
   const [status, setStatus] = useState(null); // { type: "success" | "error", text }
   const dialogRef = useRef(null);
   const firstFieldRef = useRef(null);
-  const openerRef = useRef(null);
 
-  useEffect(() => {
-    if (!open) return undefined;
-
-    openerRef.current = document.activeElement;
-    firstFieldRef.current?.focus();
-
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !dialogRef.current) return;
-      const items = [...dialogRef.current.querySelectorAll(FOCUSABLE)];
-      if (!items.length) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      openerRef.current?.focus?.();
-    };
-  }, [open, onClose]);
+  useDialog(open, onClose, dialogRef, firstFieldRef);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;

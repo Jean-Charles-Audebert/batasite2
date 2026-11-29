@@ -1,19 +1,21 @@
+import { Icon } from "./Icon";
+
 // Liens vers les réseaux sociaux (en-tête et pied de page)
 const LINKS = [
   {
     href: "https://www.facebook.com/batalalarochelle",
     label: "Page Facebook de Batala La Rochelle (nouvel onglet)",
-    icon: "fa-facebook",
+    icon: "facebook",
   },
   {
     href: "https://www.instagram.com/batalalarochelle/",
     label: "Compte Instagram de Batala La Rochelle (nouvel onglet)",
-    icon: "fa-instagram",
+    icon: "instagram",
   },
   {
     href: "https://www.youtube.com/channel/UC2nkR0cyMLRxYs1yk1ktHgQ",
     label: "Chaîne YouTube de Batala La Rochelle (nouvel onglet)",
-    icon: "fa-youtube",
+    icon: "youtube",
   },
 ];
 
@@ -30,7 +32,7 @@ export const SocialLinks = ({ className, onContact }) => (
         aria-controls="contact-modal"
         aria-label="Nous contacter"
       >
-        <i className="fa-solid fa-envelope" aria-hidden="true"></i>
+        <Icon name="envelope" />
       </button>
     )}
     {LINKS.map((link) => (
@@ -42,7 +44,7 @@ export const SocialLinks = ({ className, onContact }) => (
         target="_blank"
         rel="noopener noreferrer"
       >
-        <i className={`fa-brands ${link.icon}`} aria-hidden="true"></i>
+        <Icon name={link.icon} />
       </a>
     ))}
   </nav>

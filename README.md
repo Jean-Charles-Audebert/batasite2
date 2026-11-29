@@ -46,6 +46,29 @@ Au démarrage, l'API crée les tables manquantes et, **uniquement si la base est
 - Le site est exposé sur le port 5180 ; le proxy HTTPS de l'hôte relaie le domaine vers ce port.
 - Les secrets ne sont jamais commités : les fichiers `.env*` sont ignorés par git.
 
+## Sauvegardes (VPS)
+Le script `scripts/backup.sh` sauvegarde la base tous les jours (30 jours conservés) et les médias chaque dimanche (8 semaines conservées) dans `/home/debian/backups/batasite2`. Une sauvegarde incomplète ne remplace jamais les précédentes.
+
+Installation sur le VPS :
+```bash
+sudo curl -fsSL https://raw.githubusercontent.com/Jean-Charles-Audebert/batasite2/main/scripts/backup.sh -o /usr/local/bin/batasite2-backup.sh
+sudo chmod +x /usr/local/bin/batasite2-backup.sh
+/usr/local/bin/batasite2-backup.sh   # premier essai
+echo "30 3 * * * debian /usr/local/bin/batasite2-backup.sh >> /home/debian/backups/backup.log 2>&1" | sudo tee /etc/cron.d/batasite2-backup
+```
+
+Restauration de la base (efface puis remplace tout le contenu actuel) :
+```bash
+docker exec batasite2_db psql -U <DB_USER> -d <DB_NAME> -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+gunzip -c /home/debian/backups/batasite2/db/db_AAAA-MM-JJ_HHMM.sql.gz | docker exec -i batasite2_db psql -U <DB_USER> -d <DB_NAME>
+```
+Restauration des médias :
+```bash
+tar -xzf /home/debian/backups/batasite2/uploads/uploads_AAAA-MM-JJ_HHMM.tar.gz -C /home/debian/batasite2
+```
+
+Ces sauvegardes restent sur le VPS : pour se protéger d'une panne du serveur, en copier régulièrement une sur un autre support.
+
 ---
 
 Pour toute question contactez l'équipe Batala La Rochelle via le site officiel.
