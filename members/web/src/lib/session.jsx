@@ -51,11 +51,21 @@ export const SessionProvider = ({ children }) => {
     setMember(null);
   }, []);
 
-  const can = useCallback((permission) => Boolean(member?.permissions.includes(permission)), [member]);
+  // Recharge le membre connecté (après modification de son profil ou de son avatar)
+  const reload = useCallback(async () => {
+    const { member: m } = await authApi.me();
+    setMember(m);
+  }, []);
+
+  // Le Super admin a tous les droits, y compris ceux des fonctionnalités futures
+  const can = useCallback(
+    (permission) => Boolean(member && (member.isSuperAdmin || member.permissions.includes(permission))),
+    [member]
+  );
 
   const value = useMemo(
-    () => ({ member, status, demoEnabled, login, demoLogin, logout, can }),
-    [member, status, demoEnabled, login, demoLogin, logout, can]
+    () => ({ member, status, demoEnabled, login, demoLogin, logout, reload, can }),
+    [member, status, demoEnabled, login, demoLogin, logout, reload, can]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -3,7 +3,9 @@ import { SessionProvider, useSession } from "./lib/session";
 import { Layout } from "./components/Layout";
 import { LoginPage } from "./pages/LoginPage";
 import { DemoPage } from "./pages/DemoPage";
-import { HomePage } from "./pages/HomePage";
+import { TrombiPage } from "./pages/TrombiPage";
+import { MemberPage } from "./pages/MemberPage";
+import { MyProfilePage } from "./pages/MyProfilePage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -19,13 +21,6 @@ const Protected = ({ children }) => {
   return children;
 };
 
-const MyProfilePlaceholder = () => (
-  <section className="card muted-card">
-    <h1>Mon profil</h1>
-    <p>La modification du profil arrive dans la prochaine version du prototype.</p>
-  </section>
-);
-
 export const App = () => (
   <SessionProvider>
     <BrowserRouter>
@@ -39,8 +34,9 @@ export const App = () => (
             </Protected>
           }
         >
-          <Route index element={<HomePage />} />
-          <Route path="moi" element={<MyProfilePlaceholder />} />
+          <Route index element={<TrombiPage />} />
+          <Route path="membres/:id" element={<MemberPage />} />
+          <Route path="moi" element={<MyProfilePage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { membersApi } from "../lib/api";
+import { useSession } from "../lib/session";
+import { Avatar, MemberBadges } from "../components/Identity";
+import { AvatarEditor } from "../components/AvatarEditor";
+
+const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+
+// Champs de coordonnées et leur case de visibilité
+const CONTACT_FIELDS = [
+  { key: "phone", flag: "phonePublic", label: "Téléphone", type: "tel", autoComplete: "tel" },
+  { key: "contactEmail", flag: "contactEmailPublic", label: "E-mail de contact", type: "email", autoComplete: "email" },
+  { key: "address", flag: "addressPublic", label: "Adresse", type: "text", autoComplete: "street-address" },
+];
+const SIZE_FIELDS = [
+  { key: "costumeTopSize", flag: "costumeTopPublic", label: "Taille costume (haut)" },
+  { key: "costumeBottomSize", flag: "costumeBottomPublic", label: "Taille costume (bas)" },
+];
+
+const pad = (n) => String(n).padStart(2, "0");
+
+// Profil (tel que renvoyé par l'API) -> valeurs du formulaire
+const toForm = (p) => {
+  const form = { nickname: p.nickname || "" };
+  for (const f of [...CONTACT_FIELDS, ...SIZE_FIELDS]) {
+    form[f.key] = p.fields[f.key]?.value || "";
+    form[f.flag] = p.fields[f.key]?.public ?? true;
+  }
+  const b = p.birthday;
+  form.birthDate = b?.year ? `${b.year}-${pad(b.month)}-${pad(b.day)}` : "";
+  form.birthYearPublic = b?.yearPublic ?? true;
+  return form;
+};
+
+const VisibilityToggle = ({ id, checked, onChange }) => (
+  <label className="visibility" htmlFor={id}>
+    <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <span>{checked ? "Visible par les membres" : "🔒 Visible par les responsables seulement"}</span>
+  </label>
+);
+
+export const MyProfilePage = () => {
+  const { member, reload } = useSession();
+  const [profile, setProfile] = useState(null);
+  const [form, setForm] = useState(null);
+  const [status, setStatus] = useState(null); // { type, text }
+  const [saving, setSaving] = useState(false);
+  const [avatarFile, setAvatarFile] = useState(null);
+  const fileInput = useRef(null);
+
+  useEffect(() => {
+    membersApi.profile(member.id).then(({ profile: p }) => {
+      setProfile(p);
+      setForm(toForm(p));
+    });
+  }, [member.id]);
+
+  if (!profile || !form) return <p className="muted" role="status">Chargement…</p>;
+
+  const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+
+  const applyProfile = async (p, text) => {
+    setProfile(p);
+    setForm(toForm(p));
+    setStatus({ type: "success", text });
+    await reload();
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setStatus(null);
+    try {
+      const { profile: p } = await membersApi.updateMe({ ...form, birthDate: form.birthDate || null });
+      await applyProfile(p, "Profil enregistré");
+    } catch (err) {
+      setStatus({ type: "error", text: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const uploadAvatar = async (blob) => {
+    try {
+      const { profile: p } = await membersApi.uploadAvatar(blob);
+      setAvatarFile(null);
+      await applyProfile(p, "Avatar mis à jour");
+    } catch (err) {
+      setStatus({ type: "error", text: err.message });
+    }
+  };
+
+  const removeAvatar = async () => {
+    const { profile: p } = await membersApi.removeAvatar();
+    await applyProfile(p, "Avatar retiré : vos initiales s'affichent");
+  };
+
+  return (
+    <form className="my-profile" onSubmit={save}>
+      <header className="profile-head">
+        {avatarFile ? (
+          <AvatarEditor file={avatarFile} onCancel={() => setAvatarFile(null)} onSave={uploadAvatar} />
+        ) : (
+          <>
+            <Avatar member={profile} size={148} />
+            <div className="form-actions">
+              <button type="button" className="btn btn-primary" onClick={() => fileInput.current?.click()}>
+                {profile.avatarPath ? "Changer d'avatar" : "Choisir un avatar"}
+              </button>
+              {profile.avatarPath && (
+                <button type="button" className="btn btn-ghost" onClick={removeAvatar}>
+                  Retirer
+                </button>
+              )}
+            </div>
+            <p className="muted small">L'avatar est visible par tous les membres.</p>
+          </>
+        )}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          onChange={(e) => {
+            if (e.target.files?.[0]) setAvatarFile(e.target.files[0]);
+            e.target.value = "";
+          }}
+        />
+        <h1>{profile.displayName}</h1>
+        <p className="muted">
+          {profile.firstName} {profile.lastName}
+        </p>
+        <MemberBadges member={profile} />
+        <Link to={`/membres/${profile.id}`} className="small">
+          Voir mon profil comme les autres membres le voient
+        </Link>
+      </header>
+
+      <div className="card">
+        <h2>Surnom</h2>
+        <label htmlFor="nickname">Surnom (affiché partout à la place de « Prénom N. »)</label>
+        <input id="nickname" value={form.nickname} maxLength={40} onChange={(e) => set("nickname")(e.target.value)} />
+      </div>
+
+      <div className="card">
+        <h2>Coordonnées</h2>
+        {CONTACT_FIELDS.map((f) => (
+          <div key={f.key} className="field">
+            <label htmlFor={f.key}>{f.label}</label>
+            <input
+              id={f.key}
+              type={f.type}
+              autoComplete={f.autoComplete}
+              value={form[f.key]}
+              onChange={(e) => set(f.key)(e.target.value)}
+            />
+            <VisibilityToggle id={`${f.key}-public`} checked={form[f.flag]} onChange={set(f.flag)} />
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <h2>Costume</h2>
+        {SIZE_FIELDS.map((f) => (
+          <div key={f.key} className="field">
+            <label htmlFor={f.key}>{f.label}</label>
+            <select id={f.key} value={form[f.key]} onChange={(e) => set(f.key)(e.target.value)}>
+              <option value="">—</option>
+              {SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <VisibilityToggle id={`${f.key}-public`} checked={form[f.flag]} onChange={set(f.flag)} />
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <h2>Anniversaire</h2>
+        <label htmlFor="birthDate">Date de naissance</label>
+        <input id="birthDate" type="date" value={form.birthDate} onChange={(e) => set("birthDate")(e.target.value)} />
+        <p className="muted small">Le jour et le mois sont visibles par tous, pour fêter les anniversaires.</p>
+        <label className="visibility" htmlFor="birthYearPublic">
+          <input
+            id="birthYearPublic"
+            type="checkbox"
+            checked={form.birthYearPublic}
+            onChange={(e) => set("birthYearPublic")(e.target.checked)}
+          />
+          <span>{form.birthYearPublic ? "Année visible par les membres" : "🔒 Année visible par les responsables seulement"}</span>
+        </label>
+      </div>
+
+      {profile.membership && (
+        <div className="card">
+          <h2>Adhésion {profile.membership.season}</h2>
+          <p>
+            Cotisation :{" "}
+            <strong>
+              {{ payee: "payée", non_payee: "non payée", partielle: "partiellement payée" }[profile.membership.duesStatus]}
+            </strong>{" "}
+            · Caution : <strong>{profile.membership.depositGiven ? "donnée" : "non donnée"}</strong>
+          </p>
+          <p className="muted small">Gérée par la trésorerie. Visible par vous et les responsables seulement.</p>
+        </div>
+      )}
+
+      <div className="save-bar">
+        <p className={`save-status ${status?.type || ""}`} role="status">
+          {status?.text}
+        </p>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
+    </form>
+  );
+};

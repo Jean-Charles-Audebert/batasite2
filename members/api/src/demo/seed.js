@@ -8,6 +8,10 @@
 const { config } = require("../config");
 const { pool, withTransaction } = require("../db/pool");
 const { migrate } = require("../db/migrate");
+const fs = require("fs/promises");
+const path = require("path");
+const { AVATAR_DIR, saveAvatar } = require("../lib/avatars");
+const { svgAvatar } = require("./avatarArt");
 
 // Générateur pseudo-aléatoire déterministe : la démo est identique à chaque réinitialisation
 const makeRandom = (seed) => () => {
@@ -46,7 +50,31 @@ const PERSONA_MEMBERS = [
   { persona: "elu_tresorerie", first: "Tess", last: "Démo", nickname: null, roles: ["bureau"], commissions: [["tresorerie", "elu"]] },
   { persona: "bureau", first: "Bruno", last: "Démo", nickname: "Président", roles: ["bureau"], commissions: [["communication", "elu"]] },
   { persona: "admin_site", first: "Ada", last: "Démo", nickname: "Admin", roles: ["admin_site"] },
+  { persona: "super_admin", first: "Sacha", last: "Démo", nickname: "Super admin", roles: ["super_admin"] },
 ];
+
+// Pupitre de l'instrument principal des profils de démo
+const PERSONA_PUPITRE = {
+  membre: "caixa",
+  meneur: "repinique",
+  elu_instru: "basse1",
+  suppleant_instru: "dobra",
+  elu_tresorerie: "basse2",
+  bureau: "caixa",
+  admin_site: "dobra",
+  super_admin: "repinique",
+};
+
+// Parc fictif (codes au format réel) : préfixe, nombre, poids moyen, part avec lumière
+const PARC = [
+  { pupitre: "basse1", prefix: "B1", count: 9, weight: 9.5, light: 1 },
+  { pupitre: "basse2", prefix: "B2", count: 9, weight: 8.5, light: 1 },
+  { pupitre: "dobra", prefix: "2B", count: 15, weight: 5.5, light: 0.8 },
+  { pupitre: "caixa", prefix: "CC", count: 17, weight: 3.2, light: 0.6 },
+  { pupitre: "repinique", prefix: "R", count: 14, weight: 2.4, light: 0.5 },
+];
+// Répartition des membres actifs par pupitre (les derniers restent sans instrument)
+const DISTRIBUTION = ["basse1", "basse1", "basse2", "basse2", "dobra", "dobra", "dobra", "caixa", "caixa", "caixa", "repinique", "repinique"];
 
 // Autres élus du bureau, et quelques suppléants hors bureau
 const OTHER_COMMISSIONS = [
@@ -124,7 +152,8 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
+      TRUNCATE audit_log, instrument_assignments, instruments, user_commissions, user_roles, memberships,
+               seasons, users RESTART IDENTITY CASCADE
     `);
     await db.query("DELETE FROM roles WHERE NOT is_system");
 
@@ -214,8 +243,83 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
         );
       }
     }
+    // ---------------------------------------------------------- Instruments fictifs et attributions
+    const instrumentIds = {};
+    for (const p of PARC) {
+      instrumentIds[p.pupitre] = [];
+      for (let n = 1; n <= p.count; n += 1) {
+        const { rows } = await db.query(
+          `INSERT INTO instruments (code, pupitre, weight_kg, has_sticker, has_light, observation)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [
+            `${p.prefix}-${String(n).padStart(2, "0")}`,
+            p.pupitre,
+            (p.weight + (rand() - 0.5)).toFixed(1),
+            chance(0.7),
+            chance(p.light),
+            chance(0.12) ? pick(["Peau un peu détendue", "Rayure sur le fût", "Sangle neuve", "Vis de tension remplacée"]) : null,
+          ]
+        );
+        instrumentIds[p.pupitre].push(rows[0].id);
+      }
+    }
+    // Quelques instruments personnels
+    for (const [code, pupitre] of [["CC-perso01", "caixa"], ["R-perso01", "repinique"], ["R-perso02", "repinique"]]) {
+      const { rows } = await db.query(
+        "INSERT INTO instruments (code, pupitre, is_personal, has_light) VALUES ($1, $2, true, false) RETURNING id",
+        [code, pupitre]
+      );
+      instrumentIds[`${pupitre}_perso`] = [...(instrumentIds[`${pupitre}_perso`] || []), rows[0].id];
+    }
+
+    const { rows: activeUsers } = await db.query(
+      "SELECT id, demo_persona FROM users WHERE status = 'actif' ORDER BY id"
+    );
+    const nextFree = (pupitre) => instrumentIds[pupitre].shift();
+    let personalCaixa = instrumentIds.caixa_perso || [];
+    let personalRep = instrumentIds.repinique_perso || [];
+    const withoutInstrument = 3;
+    for (const [i, u] of activeUsers.entries()) {
+      if (!u.demo_persona && i >= activeUsers.length - withoutInstrument) break;
+      const pupitre = PERSONA_PUPITRE[u.demo_persona] || DISTRIBUTION[i % DISTRIBUTION.length];
+      let instrumentId;
+      if (!u.demo_persona && pupitre === "caixa" && personalCaixa.length && chance(0.3)) instrumentId = personalCaixa.shift();
+      else if (!u.demo_persona && pupitre === "repinique" && personalRep.length && chance(0.3)) instrumentId = personalRep.shift();
+      else instrumentId = nextFree(pupitre);
+      if (!instrumentId) continue;
+      await db.query(
+        "INSERT INTO instrument_assignments (instrument_id, user_id, is_primary, start_date) VALUES ($1, $2, true, $3)",
+        [instrumentId, u.id, `${2019 + Math.floor(rand() * 7)}-10-0${1 + Math.floor(rand() * 8)}`]
+      );
+      // Quelques membres jouent aussi d'un second instrument
+      if (chance(0.12)) {
+        const other = pick(["caixa", "repinique"]);
+        const second = other !== pupitre ? nextFree(other) : null;
+        if (second) {
+          await db.query(
+            "INSERT INTO instrument_assignments (instrument_id, user_id, is_primary) VALUES ($1, $2, false)",
+            [second, u.id]
+          );
+        }
+      }
+    }
+
     log(`✓ Démo : ${members.length} membres fictifs, 2 saisons (2026-2027 en cours), ${PERSONA_MEMBERS.length} profils de démonstration`);
   });
+
+  // ---------------------------------------------------------- Avatars illustrés (~70 % des membres actifs)
+  await fs.rm(AVATAR_DIR, { recursive: true, force: true });
+  const sharp = require("sharp");
+  const { rows: users } = await pool.query("SELECT id, demo_persona FROM users WHERE status = 'actif' ORDER BY id");
+  let count = 0;
+  for (const u of users) {
+    if (u.demo_persona === "membre" || !chance(0.72)) continue; // « Membre » garde ses initiales
+    const png = await sharp(Buffer.from(svgAvatar(rand))).png().toBuffer();
+    const file = await saveAvatar(png);
+    await pool.query("UPDATE users SET avatar_path = $1 WHERE id = $2", [file, u.id]);
+    count += 1;
+  }
+  log(`✓ Démo : ${count} avatars illustrés générés dans ${path.relative(process.cwd(), AVATAR_DIR) || AVATAR_DIR}`);
 };
 
 if (require.main === module) {

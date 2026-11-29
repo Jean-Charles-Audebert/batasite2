@@ -36,7 +36,12 @@ const PERSONAS = [
   {
     key: "admin_site",
     label: "Admin du site",
-    description: "Tous les droits, dont la suppression définitive des données.",
+    description: "Gestion complète, dont la suppression définitive des données.",
+  },
+  {
+    key: "super_admin",
+    label: "Super admin",
+    description: "Accès à tout, y compris aux fonctionnalités futures. Badge masqué.",
   },
 ];
 

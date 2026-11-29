@@ -7,6 +7,7 @@ const { errorHandler, HttpError } = require("../../../shared/http");
 const { config } = require("./config");
 const { router: authRouter } = require("./routes/auth");
 const { router: demoRouter } = require("./routes/demo");
+const { router: membersRouter, avatarsRouter } = require("./routes/members");
 
 const createApp = () => {
   const app = express();
@@ -25,6 +26,8 @@ const createApp = () => {
 
   app.get("/api/health", (req, res) => res.json({ status: "OK", demo: config.demo.enabled }));
   app.use("/api/auth", authRouter);
+  app.use("/api/members", membersRouter);
+  app.use("/api/avatars", avatarsRouter);
   if (config.demo.enabled) app.use("/api/demo", demoRouter);
 
   app.use("/api", (req, res, next) => next(new HttpError(404, "Ressource introuvable")));
