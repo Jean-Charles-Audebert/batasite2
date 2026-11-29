@@ -350,3 +350,348 @@ label {
   padding-left: 1.2rem;
   line-height: 1.7;
 }
+
+/* ------------------------------------------------------------------ Utilitaires */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+select {
+  width: 100%;
+  font: inherit;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+
+.topbar-me {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #fff;
+  text-decoration: none;
+}
+
+/* ------------------------------------------------------------------ Trombinoscope */
+.birthdays {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background: #fff7e6;
+  border: 1px solid #f2d8a7;
+  border-radius: var(--radius);
+  padding: 0.7rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 1.4rem;
+}
+
+.birthdays ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.95rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.birthdays a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.trombi-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.trombi-search input {
+  flex: 1;
+}
+
+.trombi-search span {
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
+.pupitre {
+  margin-bottom: 1.75rem;
+}
+
+.pupitre h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--red);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 1.05rem;
+  border-bottom: 2px solid var(--red);
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.9rem;
+}
+
+.pupitre-count {
+  background: var(--red);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  padding: 0.05rem 0.55rem;
+  letter-spacing: 0;
+}
+
+.trombi-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 1rem 0.5rem;
+}
+
+.trombi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+  padding: 0.4rem 0.2rem;
+  border-radius: 12px;
+}
+
+.trombi-card:hover {
+  background: #fff;
+}
+
+.trombi-card.is-me .avatar {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px #f5c6c8;
+}
+
+.trombi-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ Fiche membre et mon profil */
+.back-link {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.profile-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.profile-head h1 {
+  margin: 0.4rem 0 0;
+  font-size: 1.6rem;
+}
+
+.profile-head p {
+  margin: 0;
+}
+
+.profile-head .btn {
+  margin-top: 0.5rem;
+  text-decoration: none;
+}
+
+.contact-actions {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.contact-actions .btn {
+  text-decoration: none;
+  min-width: 8rem;
+  text-align: center;
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.55rem 1rem;
+}
+
+.facts .fact-row {
+  display: contents;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.instrument-chip {
+  display: inline-block;
+  background: #f3ece4;
+  border-radius: 8px;
+  padding: 0.1rem 0.5rem;
+  margin: 0 0.3rem 0.3rem 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.private-tag {
+  display: inline-block;
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: #eee;
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+}
+
+.status {
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.status-payee {
+  background: #dcf3e4;
+  color: #12632f;
+}
+
+.status-partielle {
+  background: #fff1d6;
+  color: #8a5a00;
+}
+
+.status-non_payee {
+  background: #fde2e1;
+  color: #9e1c21;
+}
+
+.my-profile .field {
+  margin-bottom: 1rem;
+}
+
+.visibility {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.45rem 0 0;
+  font-weight: 500;
+  font-size: 0.9rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.visibility input {
+  width: auto;
+  accent-color: var(--red);
+  transform: scale(1.2);
+}
+
+.save-bar {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 0.5rem);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.save-status {
+  margin: 0;
+  font-weight: 600;
+}
+
+.save-status.success {
+  color: #12632f;
+}
+
+.save-status.error {
+  color: var(--red-dark);
+}
+
+/* ------------------------------------------------------------------ Recadrage d'avatar */
+.avatar-editor {
+  width: min(320px, 100%);
+}
+
+.avatar-canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+  box-shadow: 0 0 0 4px #fff, 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+.avatar-editor input[type="range"] {
+  padding: 0;
+  accent-color: var(--red);
+}
+
+/* ------------------------------------------------------------------ Fenêtre (première connexion) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.modal {
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.modal .checklist li {
+  margin-bottom: 0.5rem;
+  line-height: 1.45;
+}

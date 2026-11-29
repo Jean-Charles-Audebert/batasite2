@@ -41,7 +41,7 @@ const PERSONAS = [
   {
     key: "super_admin",
     label: "Super admin",
-    description: "Accès à tout, y compris aux fonctionnalités futures. Badge masqué.",
+    description: "Accès à tout, y compris aux fonctionnalités futures. Statut invisible pour les autres membres.",
   },
 ];
 
