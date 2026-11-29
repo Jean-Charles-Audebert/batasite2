@@ -26,7 +26,7 @@ export const Badge = ({ label, color, level, compact = false }) => {
       style={{ "--badge-color": color || "#444" }}
       title={text}
     >
-      {compact ? text.charAt(0) : text}
+      {compact ? label.replace(/^Com' /, "").charAt(0) : text}
     </span>
   );
 };

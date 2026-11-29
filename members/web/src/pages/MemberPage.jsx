@@ -4,7 +4,7 @@ import { membersApi } from "../lib/api";
 import { formatBirthday } from "../lib/dates";
 import { Avatar, MemberBadges } from "../components/Identity";
 
-export const FIELD_LABELS = {
+const FIELD_LABELS = {
   phone: "Téléphone",
   contactEmail: "E-mail",
   address: "Adresse",

@@ -50,7 +50,7 @@ const PERSONA_MEMBERS = [
   { persona: "elu_tresorerie", first: "Tess", last: "Démo", nickname: null, roles: ["bureau"], commissions: [["tresorerie", "elu"]] },
   { persona: "bureau", first: "Bruno", last: "Démo", nickname: "Président", roles: ["bureau"], commissions: [["communication", "elu"]] },
   { persona: "admin_site", first: "Ada", last: "Démo", nickname: "Admin", roles: ["admin_site"] },
-  { persona: "super_admin", first: "Sacha", last: "Démo", nickname: "Super admin", roles: ["super_admin"] },
+  { persona: "super_admin", first: "Sacha", last: "Démo", nickname: "Saxo", roles: ["super_admin"] },
 ];
 
 // Pupitre de l'instrument principal des profils de démo
@@ -211,7 +211,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
           m.status,
           m.status === "ancien" ? new Date(Date.now() - 200 * 86400000) : null,
           deleted ? new Date(Date.now() - 30 * 86400000) : null,
-          Boolean(m.persona),
+          Boolean(m.persona) && m.persona !== "membre", // « Membre » voit l'écran de première connexion
           m.persona || null,
         ]
       );

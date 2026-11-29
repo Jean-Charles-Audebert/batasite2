@@ -78,9 +78,17 @@ Les rôles système ne peuvent pas être supprimés. Les autres rôles sont cré
 
 | Rôle | Signification |
 |---|---|
-| **Admin du site** | Administrateur général (toi). Tous les droits, et seul à pouvoir supprimer des données |
+| **Super admin** | Toi. **Toutes les permissions, présentes et futures**, sans avoir à les lister. **Rôle secret** (voir ci-dessous) |
+| **Admin du site** | Administrateur de l'application. Tous les droits actuels, et seul à pouvoir supprimer des données |
 | **Bureau** | Membres du bureau : gestion des membres et des saisons, consultation de tout |
 | **Meneur** | Consultation de tout, y compris les données masquées |
+
+**Rôle secret (Super admin)** :
+- le statut de Super admin **n'est jamais montré aux autres membres** : pas de badge, et absent du trombinoscope, des fiches et des futures listes (écran des rôles, gestion des membres), y compris pour le bureau et l'admin du site ;
+- seul son titulaire voit ce statut ;
+- le rôle est marqué `is_secret` en base, et une contrainte interdit d'en rendre le badge visible ;
+- la règle est vérifiée par un test automatique sur les réponses de l'API ;
+- **les actions du Super admin sont tracées dans le journal** comme celles de tout le monde. Seule l'étiquette « Super admin » n'y apparaît pas pour les autres.
 
 L'ancien rôle « Référent instruments » disparaît : il est remplacé par **suppléant de la Com' Instru** (§3.2).
 

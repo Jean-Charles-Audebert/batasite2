@@ -28,7 +28,7 @@ const loadBadges = async (userIds) => {
   const { rows } = await pool.query(
     `SELECT ur.user_id, 'role' AS kind, r.key, r.label, r.badge_color AS color, NULL AS level, 0 AS pos
        FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-      WHERE ur.user_id = ANY($1) AND r.badge_visible
+      WHERE ur.user_id = ANY($1) AND r.badge_visible AND NOT r.is_secret
      UNION ALL
      SELECT uc.user_id, 'commission', c.key, c.label, c.badge_color, uc.level, c.position
        FROM user_commissions uc
