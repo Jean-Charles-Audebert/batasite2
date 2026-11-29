@@ -57,11 +57,7 @@ export const SessionProvider = ({ children }) => {
     setMember(m);
   }, []);
 
-  // Le Super admin a tous les droits, y compris ceux des fonctionnalités futures
-  const can = useCallback(
-    (permission) => Boolean(member && (member.isSuperAdmin || member.permissions.includes(permission))),
-    [member]
-  );
+  const can = useCallback((permission) => Boolean(member?.permissions.includes(permission)), [member]);
 
   const value = useMemo(
     () => ({ member, status, demoEnabled, login, demoLogin, logout, reload, can }),

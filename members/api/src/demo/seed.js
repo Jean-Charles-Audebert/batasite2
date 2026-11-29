@@ -50,7 +50,6 @@ const PERSONA_MEMBERS = [
   { persona: "elu_tresorerie", first: "Tess", last: "Démo", nickname: null, roles: ["bureau"], commissions: [["tresorerie", "elu"]] },
   { persona: "bureau", first: "Bruno", last: "Démo", nickname: "Président", roles: ["bureau"], commissions: [["communication", "elu"]] },
   { persona: "admin_site", first: "Ada", last: "Démo", nickname: "Admin", roles: ["admin_site"] },
-  { persona: "super_admin", first: "Sacha", last: "Démo", nickname: "Saxo", roles: ["super_admin"] },
 ];
 
 // Pupitre de l'instrument principal des profils de démo
@@ -62,7 +61,6 @@ const PERSONA_PUPITRE = {
   elu_tresorerie: "basse2",
   bureau: "caixa",
   admin_site: "dobra",
-  super_admin: "repinique",
 };
 
 // Parc fictif (codes au format réel) : préfixe, nombre, poids moyen, part avec lumière
