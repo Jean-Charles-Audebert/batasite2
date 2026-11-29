@@ -1,14 +1,23 @@
 /**
- * Notifications : toujours dans l'application (cloche), et par e-mail.
+ * Notifications : toujours dans l'application (cloche), et par e-mail selon la préférence du membre :
+ *   si_non_lu (par défaut) : e-mail seulement si la notification n'est pas lue dans le délai (2 h)
+ *   toujours               : e-mail immédiat
+ *   jamais                 : application uniquement
+ *
  * Les e-mails passent par la table outbox_emails :
- *  - en mode démo (ou sans SMTP configuré), ils y restent, consultables dans la boîte de démonstration ;
- *  - sinon ils sont envoyés juste après l'enregistrement (statut « envoye » ou « echec »).
+ *  - « differe »   : en attente du délai ; annulé (« annule ») si la notification est lue entre-temps ;
+ *  - « demo »      : mode démo ou SMTP absent, jamais envoyé, visible dans la boîte de démonstration ;
+ *  - « en_attente » -> « envoye » / « echec » : envoi réel.
  * Les notifications push s'ajouteront ici plus tard.
  */
 const { config } = require("../config");
 const { pool } = require("../db/pool");
 
+const EMAIL_DELAY_MINUTES = Number(process.env.NOTIFY_EMAIL_DELAY_MINUTES) || 120;
+const EMAIL_PREFERENCES = Object.freeze(["si_non_lu", "toujours", "jamais"]);
+
 const canSend = () => !config.demo.enabled && Boolean(config.smtp.host);
+const readyStatus = () => (canSend() ? "en_attente" : "demo");
 
 let transporter;
 const getTransporter = () => {
@@ -25,30 +34,49 @@ const getTransporter = () => {
 };
 
 /**
- * Enregistre une notification (et son e-mail) pour chaque destinataire, dans la transaction en cours.
- * `recipients` : [{ id, email }]
+ * Enregistre une notification (et, selon la préférence, son e-mail) pour chaque destinataire,
+ * dans la transaction en cours. `recipients` : [{ id }]
  */
 const notify = async (db, recipients, { type, title, body, link, emailSubject, emailText }) => {
-  const emailStatus = canSend() ? "en_attente" : "demo";
-  for (const r of recipients) {
-    await db.query("INSERT INTO notifications (user_id, type, title, body, link) VALUES ($1, $2, $3, $4, $5)", [
-      r.id,
-      type,
-      title,
-      body || null,
-      link || null,
-    ]);
-    if (emailSubject) {
-      const url = link ? `${config.frontendUrl}${link}` : config.frontendUrl;
-      await db.query(
-        "INSERT INTO outbox_emails (user_id, to_email, subject, body_text, status) VALUES ($1, $2, $3, $4, $5)",
-        [r.id, r.email || null, emailSubject, `${emailText}\n\n${url}`, emailStatus]
-      );
-    }
+  if (!recipients.length) return;
+  const { rows: prefs } = await db.query("SELECT id, email, notify_email FROM users WHERE id = ANY($1)", [
+    recipients.map((r) => r.id),
+  ]);
+  for (const user of prefs) {
+    const { rows } = await db.query(
+      "INSERT INTO notifications (user_id, type, title, body, link) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+      [user.id, type, title, body || null, link || null]
+    );
+    if (!emailSubject || user.notify_email === "jamais") continue;
+
+    const url = link ? `${config.frontendUrl}${link}` : config.frontendUrl;
+    const deferred = user.notify_email === "si_non_lu";
+    await db.query(
+      `INSERT INTO outbox_emails (user_id, to_email, subject, body_text, status, notification_id, scheduled_at)
+       VALUES ($1, $2, $3, $4, $5, $6, ${deferred ? `now() + interval '${EMAIL_DELAY_MINUTES} minutes'` : "NULL"})`,
+      [user.id, user.email, emailSubject, `${emailText}\n\n${url}`, deferred ? "differe" : readyStatus(), rows[0].id]
+    );
   }
 };
 
-// Envoie les e-mails en attente (appelé après la validation de la transaction)
+/**
+ * E-mails différés arrivés à échéance : annulés si la notification a été lue, sinon prêts à partir.
+ * Retourne le nombre d'e-mails libérés.
+ */
+const releaseDeferred = async () => {
+  await pool.query(
+    `UPDATE outbox_emails o SET status = 'annule'
+       FROM notifications n
+      WHERE o.status = 'differe' AND o.notification_id = n.id AND n.read_at IS NOT NULL`
+  );
+  const { rowCount } = await pool.query(
+    "UPDATE outbox_emails SET status = $1 WHERE status = 'differe' AND scheduled_at <= now()",
+    [readyStatus()]
+  );
+  return rowCount;
+};
+
+// Envoie les e-mails prêts (hors démo)
 const flushOutbox = async () => {
   if (!canSend()) return;
   const { rows } = await pool.query(
@@ -81,4 +109,23 @@ const flushOutboxLater = () => {
   setImmediate(() => flushOutbox().catch((err) => console.error("Envoi des e-mails :", err.message)));
 };
 
-module.exports = { notify, flushOutbox, flushOutboxLater };
+// Tâche périodique (toutes les 5 minutes) : e-mails différés puis envoi
+const startEmailScheduler = () => {
+  const tick = () =>
+    releaseDeferred()
+      .then(flushOutbox)
+      .catch((err) => console.error("E-mails différés :", err.message));
+  const timer = setInterval(tick, 5 * 60 * 1000);
+  timer.unref();
+  tick();
+};
+
+module.exports = {
+  EMAIL_PREFERENCES,
+  EMAIL_DELAY_MINUTES,
+  notify,
+  releaseDeferred,
+  flushOutbox,
+  flushOutboxLater,
+  startEmailScheduler,
+};

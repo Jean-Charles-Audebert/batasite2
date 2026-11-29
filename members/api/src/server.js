@@ -2,6 +2,7 @@ const { config, validateConfig } = require("./config");
 const { pool } = require("./db/pool");
 const { migrate } = require("./db/migrate");
 const { createApp } = require("./app");
+const { startEmailScheduler } = require("./notifications/service");
 
 const start = async () => {
   try {
@@ -16,6 +17,8 @@ const start = async () => {
         await seedDemo();
       }
     }
+
+    startEmailScheduler();
 
     createApp().listen(config.port, () => {
       console.log(`✓ API membres sur le port ${config.port}${config.demo.enabled ? " (mode démo)" : ""}`);

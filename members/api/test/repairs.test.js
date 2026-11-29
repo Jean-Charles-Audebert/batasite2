@@ -89,13 +89,13 @@ test("un membre signale un problème sur son instrument : Com' Instru notifiée,
   assert.equal(await notified("bureau"), 0);
   assert.equal(await notified("membre"), 0, "l'auteur n'est pas notifié");
 
-  // E-mails : en démo, jamais envoyés
+  // E-mails : préférence par défaut « si non lue sous 2 h » -> différés ; jamais envoyés en démo
   const { rows: mails } = await pool.query(
     "SELECT status, subject, body_text FROM outbox_emails WHERE body_text LIKE $1",
     [`%/reparations/${repair.id}`]
   );
   assert.equal(mails.length, 2);
-  assert.ok(mails.every((m) => m.status === "demo"));
+  assert.ok(mails.every((m) => m.status === "differe"));
   assert.match(mails[0].body_text, /batterie est-elle chargée \? Oui/);
 
   // L'élu voit sa notification et l'e-mail dans la boîte de démonstration
@@ -188,4 +188,60 @@ test("notifications : marquer comme lues", async () => {
   const agent = await loginAs("elu_instru");
   await agent.post("/api/notifications/read-all");
   assert.equal((await agent.get("/api/notifications/unread-count")).body.unread, 0);
+});
+
+// ------------------------------------------------------------------ Préférences de notification
+const { releaseDeferred } = require("../src/notifications/service");
+
+const reportBy = async (persona) => {
+  const agent = await loginAs(persona);
+  const instrument = await primaryOf(persona);
+  return (await agent.post("/api/repairs").send({ instrumentId: instrument.id, type: "peau" })).body.repair;
+};
+const emailsFor = async (persona, repairId) =>
+  (
+    await pool.query("SELECT status FROM outbox_emails WHERE user_id = $1 AND body_text LIKE $2", [
+      await idOf(persona),
+      `%/reparations/${repairId}`,
+    ])
+  ).rows.map((r) => r.status);
+
+test("préférences : visibles et modifiables seulement par le membre lui-même", async () => {
+  const agent = await loginAs("suppleant_instru");
+  const me = await idOf("suppleant_instru");
+  assert.equal((await agent.get(`/api/members/${me}`)).body.profile.preferences.notifyEmail, "si_non_lu");
+  assert.equal((await agent.patch("/api/members/me").send({ notifyEmail: "pigeon" })).status, 400);
+  const other = await loginAs("membre");
+  assert.equal((await other.get(`/api/members/${me}`)).body.profile.preferences, undefined);
+});
+
+test("préférence « toujours » : e-mail immédiat ; « jamais » : aucun e-mail", async () => {
+  await (await loginAs("elu_instru")).patch("/api/members/me").send({ notifyEmail: "toujours" });
+  await (await loginAs("suppleant_instru")).patch("/api/members/me").send({ notifyEmail: "jamais" });
+  const repair = await reportBy("membre");
+  assert.deepEqual(await emailsFor("elu_instru", repair.id), ["demo"]);
+  assert.deepEqual(await emailsFor("suppleant_instru", repair.id), []);
+  // la notification dans l'application arrive quand même
+  const { rows } = await pool.query("SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND link = $2", [
+    await idOf("suppleant_instru"),
+    `/reparations/${repair.id}`,
+  ]);
+  assert.equal(rows[0].n, 1);
+});
+
+test("préférence « si non lue » : e-mail annulé si lue à temps, sinon libéré à l'échéance", async () => {
+  await (await loginAs("elu_instru")).patch("/api/members/me").send({ notifyEmail: "si_non_lu" });
+  await (await loginAs("suppleant_instru")).patch("/api/members/me").send({ notifyEmail: "si_non_lu" });
+  const repair = await reportBy("membre");
+  assert.deepEqual(await emailsFor("elu_instru", repair.id), ["differe"]);
+
+  // L'élu lit sa notification ; le suppléant non. Puis l'échéance passe.
+  const elu = await loginAs("elu_instru");
+  const notif = (await elu.get("/api/notifications")).body.notifications.find((n) => n.link === `/reparations/${repair.id}`);
+  await elu.post(`/api/notifications/${notif.id}/read`);
+  await pool.query("UPDATE outbox_emails SET scheduled_at = now() - interval '1 minute' WHERE status = 'differe'");
+  await releaseDeferred();
+
+  assert.deepEqual(await emailsFor("elu_instru", repair.id), ["annule"]);
+  assert.deepEqual(await emailsFor("suppleant_instru", repair.id), ["demo"], "en démo : prêt mais jamais envoyé");
 });
