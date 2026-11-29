@@ -181,7 +181,8 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, outbox_emails, notifications, repair_requests, instrument_assignments, instruments,
+      TRUNCATE audit_log, outbox_emails, notifications, repair_requests, light_loans, light_equipment,
+               instrument_assignments, instruments,
                user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
     `);
     await db.query("DELETE FROM roles WHERE NOT is_system");
@@ -409,6 +410,52 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
              "Signalé par un membre", `/reparations/${rows[0].id}`, created]
           );
         }
+      }
+    }
+
+    // ---------------------------------------------------------- Matériel lumière et prêts
+    const { rows: lit } = await db.query(
+      `SELECT a.user_id, i.id AS instrument_id, i.pupitre
+         FROM instrument_assignments a JOIN instruments i ON i.id = a.instrument_id
+        WHERE a.end_date IS NULL AND a.is_primary AND i.has_light
+        ORDER BY i.id`
+    );
+    const bass = (p) => p === "basse1" || p === "basse2";
+    const litOthers = lit.filter((l) => !bass(l.pupitre)).length;
+    const stock = {
+      batterie: { prefix: "BAT", count: lit.length + 6 },
+      module_commande: { prefix: "MOD", count: litOthers + 4 },
+      cable_batterie_module: { prefix: "CBM", count: lit.length + 5 },
+      cable_module_led: { prefix: "CML", count: litOthers + 5 },
+    };
+    const free = {};
+    for (const [type, { prefix, count }] of Object.entries(stock)) {
+      free[type] = [];
+      for (let n = 1; n <= count; n += 1) {
+        const { rows } = await db.query(
+          "INSERT INTO light_equipment (code, type, observation) VALUES ($1, $2, $3) RETURNING id",
+          [`${prefix}-${String(n).padStart(2, "0")}`, type, chance(0.08) ? pick(["Faux contact", "Autonomie réduite", "Gaine abîmée"]) : null]
+        );
+        free[type].push(rows[0].id);
+      }
+    }
+    // Une pièce hors service par type
+    for (const type of Object.keys(free)) {
+      const id = free[type].pop();
+      await db.query("UPDATE light_equipment SET out_of_service = true, observation = 'Hors service' WHERE id = $1", [id]);
+    }
+    for (const l of lit) {
+      if (!chance(0.8)) continue; // les autres ont rendu leur kit (rangé en caisse)
+      const kit = bass(l.pupitre)
+        ? ["batterie", "cable_batterie_module"]
+        : ["batterie", "module_commande", "cable_batterie_module", "cable_module_led"];
+      for (const type of kit) {
+        const equipmentId = free[type].shift();
+        if (!equipmentId) continue;
+        await db.query(
+          "INSERT INTO light_loans (equipment_id, user_id, instrument_id, start_date) VALUES ($1, $2, $3, $4)",
+          [equipmentId, l.user_id, l.instrument_id, `2026-10-0${1 + Math.floor(rand() * 8)}`]
+        );
       }
     }
 

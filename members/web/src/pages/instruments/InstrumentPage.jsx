@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { instrumentsApi, membersApi, repairsApi } from "../../lib/api";
+import { instrumentsApi, lightsApi, membersApi, repairsApi } from "../../lib/api";
 import { RepairStatus } from "../repairs/RepairStatus";
 import { formatDay } from "../repairs/format";
 import { useSession } from "../../lib/session";
@@ -205,6 +205,28 @@ export const InstrumentPage = () => {
                 }
               >
                 Libérer
+              </button>
+            )}
+            {holder && i.hasLight && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={async () => {
+                  if (!window.confirm(`Prêter un kit lumière complet à ${holder.displayName} pour ${i.code} ?`)) return;
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    const { equipment } = await lightsApi.lendKit(i.id, holder.id);
+                    window.alert(`Kit prêté : ${equipment.map((e) => e.code).join(", ")}`);
+                  } catch (err) {
+                    setError(err.message);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                💡 Prêter un kit lumière
               </button>
             )}
           </div>

@@ -91,6 +91,9 @@ export const InstrumentsPage = () => {
       <div className="page-head">
         <h1>Instruments</h1>
         <div className="head-actions">
+          <Link to="/lumieres" className="btn btn-secondary">
+            💡 Lumières
+          </Link>
           <Link to="/reparations" className="btn btn-secondary">
             🔧 Réparations
             {data.instruments.some((i) => i.needsRepair) && (
