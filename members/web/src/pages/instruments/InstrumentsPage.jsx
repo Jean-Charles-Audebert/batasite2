@@ -15,12 +15,14 @@ const STATUS_FILTERS = [
   { key: "tous", label: "Tous" },
   { key: "dispo", label: "Dispo" },
   { key: "attribue", label: "Attribués" },
+  { key: "reparer", label: "À réparer" },
   { key: "hors", label: "Hors service" },
 ];
 
 // Étiquettes d'un instrument (lumière, sticker, personnel)
 export const InstrumentTags = ({ i }) => (
   <span className="tags">
+    {i.needsRepair && <span className="tag tag-repair">🔧 À réparer</span>}
     {i.hasLight && <span className="tag" title="Avec lumière">💡 Lumière</span>}
     {i.hasSticker && <span className="tag" title="Avec sticker">Sticker</span>}
     {i.isPersonal && <span className="tag tag-perso">Perso</span>}
@@ -62,7 +64,8 @@ export const InstrumentsPage = () => {
     return data.instruments.filter((i) => {
       if (pupitre !== "tous" && i.pupitre !== pupitre) return false;
       if (status === "hors" && !i.outOfService) return false;
-      if (status !== "hors" && status !== "tous" && (i.outOfService || i.status !== status)) return false;
+      if (status === "reparer" && !i.needsRepair) return false;
+      if (!["hors", "tous", "reparer"].includes(status) && (i.outOfService || i.status !== status)) return false;
       if (onlyLight && !i.hasLight) return false;
       if (onlyPerso && !i.isPersonal) return false;
       if (q) {
@@ -87,11 +90,19 @@ export const InstrumentsPage = () => {
     <section className="instruments">
       <div className="page-head">
         <h1>Instruments</h1>
-        {canManage && (
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-            + Nouvel instrument
-          </button>
-        )}
+        <div className="head-actions">
+          <Link to="/reparations" className="btn btn-secondary">
+            🔧 Réparations
+            {data.instruments.some((i) => i.needsRepair) && (
+              <span className="tab-count">{data.instruments.filter((i) => i.needsRepair).length}</span>
+            )}
+          </Link>
+          {canManage && (
+            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+              + Nouvel instrument
+            </button>
+          )}
+        </div>
       </div>
 
       {creating && (

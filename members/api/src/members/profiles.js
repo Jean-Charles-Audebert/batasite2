@@ -112,7 +112,8 @@ const getProfile = async (userId, viewer) => {
 
   // Instruments en cours : principal pour tous, tous pour soi et pour qui consulte les instruments
   const { rows: instruments } = await pool.query(
-    `SELECT i.id, i.code, i.pupitre, i.is_personal, i.has_light, a.is_primary, a.start_date
+    `SELECT i.id, i.code, i.pupitre, i.is_personal, i.has_light, a.is_primary, a.start_date,
+            EXISTS (SELECT 1 FROM repair_requests r WHERE r.instrument_id = i.id AND r.status <> 'resolu') AS needs_repair
        FROM instrument_assignments a JOIN instruments i ON i.id = a.instrument_id
       WHERE a.user_id = $1 AND a.end_date IS NULL ${seesAllInstruments ? "" : "AND a.is_primary"}
       ORDER BY a.is_primary DESC, i.code`,
@@ -154,6 +155,7 @@ const getProfile = async (userId, viewer) => {
       isPrimary: i.is_primary,
       isPersonal: i.is_personal,
       hasLight: i.has_light,
+      needsRepair: i.needs_repair,
     })),
     birthday,
     fields,

@@ -37,6 +37,8 @@ const toInstrument = (row) => ({
   observation: row.observation,
   outOfService: row.out_of_service,
   status: row.holder_id ? "attribue" : "dispo",
+  needsRepair: Boolean(row.open_repairs),
+  openRepairs: Number(row.open_repairs || 0),
   assignment: row.assignment_id
     ? { id: row.assignment_id, isPrimary: row.is_primary, startDate: row.start_date, holder: holderOf(row) }
     : null,
@@ -44,6 +46,7 @@ const toInstrument = (row) => ({
 
 const BASE_SELECT = `
   SELECT i.*, a.id AS assignment_id, a.is_primary, a.start_date,
+         (SELECT COUNT(*) FROM repair_requests r WHERE r.instrument_id = i.id AND r.status <> 'resolu')::int AS open_repairs,
          u.id AS holder_id, u.first_name AS holder_first, u.last_name AS holder_last,
          u.nickname AS holder_nickname, u.avatar_path AS holder_avatar, u.status AS holder_status
     FROM instruments i

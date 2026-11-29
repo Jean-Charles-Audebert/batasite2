@@ -77,4 +77,24 @@ export const instrumentsApi = {
   setPrimary: (id) => api("POST", `/instruments/${id}/primary`),
 };
 
+export const repairsApi = {
+  meta: () => api("GET", "/repairs/meta"),
+  report: (data) => api("POST", "/repairs", data),
+  mine: () => api("GET", "/repairs/mine"),
+  list: (view) => api("GET", `/repairs?view=${view}`),
+  forInstrument: (instrumentId) => api("GET", `/repairs?instrument=${instrumentId}`),
+  get: (id) => api("GET", `/repairs/${id}`),
+  team: () => api("GET", "/repairs/team"),
+  assign: (id, userId) => api("POST", `/repairs/${id}/assign`, userId ? { userId } : {}),
+  resolve: (id, note) => api("POST", `/repairs/${id}/resolve`, { note }),
+};
+
+export const notificationsApi = {
+  list: () => api("GET", "/notifications"),
+  unreadCount: () => api("GET", "/notifications/unread-count"),
+  read: (id) => api("POST", `/notifications/${id}/read`),
+  readAll: () => api("POST", "/notifications/read-all"),
+  demoEmails: () => api("GET", "/notifications/demo-emails"),
+};
+
 export const healthApi = () => send("GET", "/health").then(parse);

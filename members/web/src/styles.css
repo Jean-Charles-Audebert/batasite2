@@ -544,7 +544,8 @@ select {
 .facts {
   margin: 0;
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* libellés limités à 55 % de la largeur : les réponses gardent leur place */
+  grid-template-columns: fit-content(55%) 1fr;
   gap: 0.55rem 1rem;
 }
 
@@ -1002,4 +1003,364 @@ textarea {
     grid-column: 1 / -1;
     justify-content: flex-start;
   }
+}
+
+
+/* ------------------------------------------------------------------ Réparations et notifications */
+.btn-small {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.head-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.head-actions .btn {
+  text-decoration: none;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.small-title {
+  font-size: 0.95rem;
+  margin: 1rem 0 0.4rem;
+}
+
+.bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  text-decoration: none;
+  font-size: 1.2rem;
+}
+
+.bell.active,
+.bell:hover {
+  background: #fff3;
+}
+
+.bell-count {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--red);
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  margin-left: 0.35rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.tag-repair,
+.chip-repair {
+  background: #fff1d6;
+  color: #8a5a00;
+}
+
+.chip-repair {
+  margin-left: 0.5rem;
+}
+
+.repair-ouvert {
+  background: #fde2e1;
+  color: #9e1c21;
+}
+
+.repair-pris_en_charge {
+  background: #fff1d6;
+  color: #8a5a00;
+}
+
+.repair-resolu {
+  background: #dcf3e4;
+  color: #12632f;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  margin: 0.5rem 0 1rem;
+  border-bottom: 2px solid var(--line);
+}
+
+.tabs button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0.6rem 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+}
+
+.tabs button.active {
+  color: var(--red);
+  border-bottom-color: var(--red);
+}
+
+.empty {
+  text-align: center;
+  padding: 2rem 0;
+}
+
+.repair-list,
+.notif-list,
+.my-instruments,
+.my-reports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.repair-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--paper);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-decoration: none;
+}
+
+.repair-icon {
+  font-size: 1.5rem;
+}
+
+.repair-main {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.repair-side {
+  display: grid;
+  justify-items: end;
+  gap: 0.3rem;
+}
+
+.my-instruments li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.my-instruments li:last-child {
+  border-bottom: 0;
+}
+
+.my-reports li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.facts.spaced {
+  margin-top: 1rem;
+}
+
+.answer {
+  font-weight: 700;
+}
+
+.answer-non {
+  color: #9e1c21;
+}
+
+.answer-oui {
+  color: #12632f;
+}
+
+.answer-non_verifie {
+  color: var(--muted);
+}
+
+.assign-to,
+.resolve-box {
+  margin-top: 1rem;
+}
+
+/* Assistant de signalement */
+.wizard-steps {
+  list-style: none;
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  counter-reset: step;
+}
+
+.wizard-steps li {
+  flex: 1;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding-top: 0.45rem;
+  border-top: 4px solid var(--line);
+}
+
+.wizard-steps li.current {
+  color: var(--red);
+  border-top-color: var(--red);
+}
+
+.wizard-steps li.done {
+  border-top-color: #e79a9c;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+}
+
+.choice {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1rem 0.6rem;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+
+.choice.selected {
+  border-color: var(--red);
+  background: #fff5f5;
+}
+
+.choice-icon {
+  font-size: 1.8rem;
+}
+
+.checklist-questions {
+  border: 0;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+
+.checklist-questions legend {
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.question {
+  margin-bottom: 0.85rem;
+}
+
+.question p {
+  margin: 0 0 0.35rem;
+}
+
+.question .segmented {
+  display: flex;
+}
+
+.question .segmented button {
+  flex: 1;
+  padding: 0.6rem 0.4rem;
+}
+
+.wizard-cancel {
+  text-align: center;
+}
+
+.wizard-done {
+  text-align: center;
+}
+
+.wizard-check {
+  font-size: 3rem;
+  margin: 0;
+}
+
+.wizard-done .btn {
+  text-decoration: none;
+}
+
+/* Notifications */
+.notif-list a {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--paper);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-decoration: none;
+  border-left: 4px solid transparent;
+}
+
+.notif-list .unread a {
+  border-left-color: var(--red);
+  background: #fff8f8;
+}
+
+.demo-inbox {
+  margin-top: 1.5rem;
+}
+
+.demo-mail {
+  border-top: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+
+.demo-mail summary {
+  cursor: pointer;
+}
+
+.demo-mail pre {
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 0.9rem;
+  background: #faf8f6;
+  border-radius: 8px;
+  padding: 0.75rem;
 }
