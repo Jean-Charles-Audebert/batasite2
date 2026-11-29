@@ -1399,3 +1399,19 @@ textarea {
   display: grid;
   gap: 0.15rem;
 }
+
+
+/* Matériel lumière */
+.summary.summary-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 560px) {
+  .summary.summary-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.member-picker input[type="search"] {
+  margin-bottom: 0.5rem;
+}

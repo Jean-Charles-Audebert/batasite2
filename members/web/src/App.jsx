@@ -12,6 +12,8 @@ import { ReportWizard } from "./pages/repairs/ReportWizard";
 import { RepairsPage } from "./pages/repairs/RepairsPage";
 import { RepairPage } from "./pages/repairs/RepairPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
+import { LightsPage } from "./pages/lights/LightsPage";
+import { LightPage } from "./pages/lights/LightPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -53,6 +55,22 @@ export const App = () => (
           <Route path="signaler" element={<ReportWizard />} />
           <Route path="signaler/:instrumentId" element={<ReportWizard />} />
           <Route path="reparations/:id" element={<RepairPage />} />
+          <Route
+            path="lumieres"
+            element={
+              <RequirePermission permission="instruments.read">
+                <LightsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="lumieres/:id"
+            element={
+              <RequirePermission permission="instruments.read">
+                <LightPage />
+              </RequirePermission>
+            }
+          />
           <Route
             path="reparations"
             element={

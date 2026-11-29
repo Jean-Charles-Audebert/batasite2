@@ -97,4 +97,15 @@ export const notificationsApi = {
   demoEmails: () => api("GET", "/notifications/demo-emails"),
 };
 
+export const lightsApi = {
+  list: () => api("GET", "/lights"),
+  get: (id) => api("GET", `/lights/${id}`),
+  ofMember: (userId) => api("GET", `/lights/member/${userId}`),
+  create: (data) => api("POST", "/lights", data),
+  update: (id, changes) => api("PATCH", `/lights/${id}`, changes),
+  lend: (equipmentIds, userId, instrumentId) => api("POST", "/lights/lend", { equipmentIds, userId, instrumentId }),
+  lendKit: (instrumentId, userId) => api("POST", "/lights/lend-kit", { instrumentId, userId }),
+  giveBack: (id) => api("POST", `/lights/${id}/return`),
+};
+
 export const healthApi = () => send("GET", "/health").then(parse);

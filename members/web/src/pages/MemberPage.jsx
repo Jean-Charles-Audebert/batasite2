@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { useSession } from "../lib/session";
 import { Link, useParams } from "react-router";
-import { membersApi } from "../lib/api";
+import { lightsApi, membersApi } from "../lib/api";
 import { formatBirthday } from "../lib/dates";
 import { Avatar, MemberBadges } from "../components/Identity";
 
@@ -22,17 +23,30 @@ export const MemberPage = () => {
   const { id } = useParams();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
+  const [lights, setLights] = useState(null);
+  const { can } = useSession();
+  const seesLights = can("instruments.read");
 
   useEffect(() => {
     let cancelled = false;
     membersApi
       .profile(id)
-      .then((d) => !cancelled && setProfile(d.profile))
+      .then((d) => {
+        if (cancelled) return;
+        setProfile(d.profile);
+        // Matériel lumière : visible par le membre lui-même et par les responsables
+        if (d.profile.isMe || seesLights) {
+          lightsApi
+            .ofMember(d.profile.id)
+            .then((l) => !cancelled && setLights(l))
+            .catch(() => {});
+        }
+      })
       .catch((err) => !cancelled && setError(err.message));
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, seesLights]);
 
   if (error) return <p className="form-error">{error}</p>;
   if (!profile) return <p className="muted" role="status">Chargement…</p>;
@@ -129,6 +143,23 @@ export const MemberPage = () => {
         </dl>
         {!Object.values(p.fields).some((f) => f?.value) && <p className="muted">Aucune coordonnée partagée.</p>}
       </div>
+
+      {lights && lights.equipment.length > 0 && (
+        <div className="card">
+          <h2>Matériel lumière prêté</h2>
+          <ul className="my-reports">
+            {lights.equipment.map((e) => (
+              <li key={e.id}>
+                {seesLights ? <Link to={`/lumieres/${e.id}`}>{e.code}</Link> : <strong>{e.code}</strong>}
+                <span className="muted small">
+                  {lights.types.find((t) => t.key === e.type)?.label}
+                  {e.loan?.instrument ? ` · ${e.loan.instrument.code}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {p.membership && (
         <div className="card">
