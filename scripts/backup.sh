@@ -9,9 +9,18 @@ BACKUP_DIR="${BACKUP_DIR:-/home/debian/backups/batasite2}"
 DB_CONTAINER="${DB_CONTAINER:-batasite2_db}"
 STAMP=$(date +%Y-%m-%d_%H%M)
 
-# Nom de la base et utilisateur lus dans le .env (aucun mot de passe n'est utilisé ici)
-DB_NAME=$(grep '^DB_NAME=' "$APP_DIR/.env" | cut -d= -f2-)
-DB_USER=$(grep '^DB_USER=' "$APP_DIR/.env" | cut -d= -f2-)
+# Lit une variable du .env (fins de ligne Windows et guillemets ignorés)
+env_value() {
+  grep "^$1=" "$APP_DIR/.env" | tail -n 1 | cut -d= -f2- | tr -d '' | sed 's/^["'"'"']//; s/["'"'"']$//'
+}
+
+# Nom de la base et utilisateur (aucun mot de passe n'est utilisé ici)
+DB_NAME=$(env_value DB_NAME)
+DB_USER=$(env_value DB_USER)
+if [ -z "$DB_NAME" ] || [ -z "$DB_USER" ]; then
+  echo "ERREUR : DB_NAME ou DB_USER absent de $APP_DIR/.env" >&2
+  exit 1
+fi
 
 mkdir -p "$BACKUP_DIR/db" "$BACKUP_DIR/uploads"
 chmod 700 "$BACKUP_DIR"
