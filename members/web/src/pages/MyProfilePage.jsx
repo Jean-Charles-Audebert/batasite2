@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { membersApi } from "../lib/api";
+import { membersApi, repairsApi } from "../lib/api";
 import { useSession } from "../lib/session";
 import { Avatar, MemberBadges } from "../components/Identity";
 import { AvatarEditor } from "../components/AvatarEditor";
@@ -48,12 +48,17 @@ export const MyProfilePage = () => {
   const [saving, setSaving] = useState(false);
   const [avatarFile, setAvatarFile] = useState(null);
   const fileInput = useRef(null);
+  const [reports, setReports] = useState([]);
 
   useEffect(() => {
     membersApi.profile(member.id).then(({ profile: p }) => {
       setProfile(p);
       setForm(toForm(p));
     });
+    repairsApi
+      .mine()
+      .then((d) => setReports(d.repairs))
+      .catch(() => {});
   }, [member.id]);
 
   if (!profile || !form) return <p className="muted" role="status">Chargement…</p>;
@@ -136,6 +141,45 @@ export const MyProfilePage = () => {
           Voir mon profil comme les autres membres le voient
         </Link>
       </header>
+
+      <div className="card">
+        <h2>Mes instruments</h2>
+        {profile.instruments.length ? (
+          <ul className="my-instruments">
+            {profile.instruments.map((i) => (
+              <li key={i.id}>
+                <span>
+                  <strong>{i.code}</strong>
+                  {i.isPrimary && profile.instruments.length > 1 && <span className="muted small"> · principal</span>}
+                  {i.needsRepair && <span className="chip chip-repair">À réparer</span>}
+                </span>
+                <Link to={`/signaler/${i.id}`} className="btn btn-secondary btn-small">
+                  Signaler un problème
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Aucun instrument ne vous est attribué.</p>
+        )}
+        {reports.length > 0 && (
+          <>
+            <h3 className="small-title">Mes signalements</h3>
+            <ul className="my-reports">
+              {reports.slice(0, 5).map((r) => (
+                <li key={r.id}>
+                  <Link to={`/reparations/${r.id}`}>
+                    {r.instrument.code} · {r.typeLabel}
+                  </Link>{" "}
+                  <span className={`chip repair-${r.status}`}>
+                    {{ ouvert: "Envoyé", pris_en_charge: "Pris en charge", resolu: "Résolu" }[r.status]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
 
       <div className="card">
         <h2>Surnom</h2>

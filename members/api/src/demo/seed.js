@@ -181,8 +181,8 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, instrument_assignments, instruments, user_commissions, user_roles, memberships,
-               seasons, users RESTART IDENTITY CASCADE
+      TRUNCATE audit_log, outbox_emails, notifications, repair_requests, instrument_assignments, instruments,
+               user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
     `);
     await db.query("DELETE FROM roles WHERE NOT is_system");
 
@@ -344,6 +344,69 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
           await db.query(
             "INSERT INTO instrument_assignments (instrument_id, user_id, is_primary) VALUES ($1, $2, false)",
             [second, u.id]
+          );
+        }
+      }
+    }
+
+    // ---------------------------------------------------------- Réparations à différents stades
+    const personaId = async (key) =>
+      (await db.query("SELECT id FROM users WHERE demo_persona = $1", [key])).rows[0]?.id;
+    const elu = await personaId("elu_instru");
+    const suppleant = await personaId("suppleant_instru");
+    const { rows: held } = await db.query(
+      `SELECT a.instrument_id, a.user_id, i.code, i.pupitre
+         FROM instrument_assignments a JOIN instruments i ON i.id = a.instrument_id
+         JOIN users u ON u.id = a.user_id
+        WHERE a.end_date IS NULL AND a.is_primary AND u.demo_persona IS NULL
+        ORDER BY a.instrument_id`
+    );
+    const isBass = (p) => p === "basse1" || p === "basse2";
+    const REPAIRS = [
+      { type: "peau", status: "ouvert", description: "La peau du dessous est fendue", daysAgo: 1 },
+      { type: "lumieres", status: "ouvert", description: null, daysAgo: 2, light: true },
+      { type: "autre", status: "ouvert", description: "La sangle se décroche pendant les défilés", daysAgo: 4 },
+      { type: "lumieres", status: "pris_en_charge", assignee: suppleant, description: "Clignote puis s'éteint", daysAgo: 6, light: true },
+      { type: "peau", status: "pris_en_charge", assignee: elu, description: null, daysAgo: 9 },
+      { type: "peau", status: "resolu", assignee: elu, description: "Peau détendue", daysAgo: 30, note: "Peau changée" },
+      { type: "lumieres", status: "resolu", assignee: suppleant, description: null, daysAgo: 45, light: true, note: "Câble batterie > module remplacé" },
+    ];
+    let heldIndex = 0;
+    for (const r of REPAIRS) {
+      const target = held.slice(heldIndex).find((h) => !r.light || h.pupitre !== "repinique");
+      if (!target) break;
+      heldIndex = held.indexOf(target) + 1;
+      const checklist = r.light
+        ? isBass(target.pupitre)
+          ? { batterie_chargee: "oui", cable_ok: "non_verifie" }
+          : { batterie_chargee: "oui", cable_module_led_ok: "oui", cable_batterie_module_ok: "non_verifie", panne_autre_batterie: "oui" }
+        : {};
+      const created = new Date(Date.now() - r.daysAgo * 86400000);
+      const { rows } = await db.query(
+        `INSERT INTO repair_requests (instrument_id, reported_by, type, checklist, description, status, assignee_id,
+                                      resolution_note, resolved_by, resolved_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11) RETURNING id`,
+        [
+          target.instrument_id,
+          target.user_id,
+          r.type,
+          JSON.stringify(checklist),
+          r.description,
+          r.status,
+          r.assignee || null,
+          r.note || null,
+          r.status === "resolu" ? r.assignee : null,
+          r.status === "resolu" ? new Date(created.getTime() + 5 * 86400000) : null,
+          created,
+        ]
+      );
+      // Notifications non lues pour la Com' Instru sur les signalements ouverts
+      if (r.status === "ouvert") {
+        for (const uid of [elu, suppleant]) {
+          await db.query(
+            "INSERT INTO notifications (user_id, type, title, body, link, created_at) VALUES ($1, 'repair.new', $2, $3, $4, $5)",
+            [uid, `${target.code} : ${{ peau: "changer la peau", lumieres: "problème de lumières", autre: "autre problème" }[r.type]}`,
+             "Signalé par un membre", `/reparations/${rows[0].id}`, created]
           );
         }
       }

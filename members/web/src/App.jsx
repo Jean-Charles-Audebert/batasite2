@@ -8,6 +8,10 @@ import { MemberPage } from "./pages/MemberPage";
 import { MyProfilePage } from "./pages/MyProfilePage";
 import { InstrumentsPage } from "./pages/instruments/InstrumentsPage";
 import { InstrumentPage } from "./pages/instruments/InstrumentPage";
+import { ReportWizard } from "./pages/repairs/ReportWizard";
+import { RepairsPage } from "./pages/repairs/RepairsPage";
+import { RepairPage } from "./pages/repairs/RepairPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -45,6 +49,18 @@ export const App = () => (
           <Route index element={<TrombiPage />} />
           <Route path="membres/:id" element={<MemberPage />} />
           <Route path="moi" element={<MyProfilePage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="signaler" element={<ReportWizard />} />
+          <Route path="signaler/:instrumentId" element={<ReportWizard />} />
+          <Route path="reparations/:id" element={<RepairPage />} />
+          <Route
+            path="reparations"
+            element={
+              <RequirePermission permission="instruments.read">
+                <RepairsPage />
+              </RequirePermission>
+            }
+          />
           <Route
             path="instruments"
             element={

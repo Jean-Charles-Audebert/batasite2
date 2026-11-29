@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { instrumentsApi, membersApi } from "../../lib/api";
+import { instrumentsApi, membersApi, repairsApi } from "../../lib/api";
+import { RepairStatus } from "../repairs/RepairStatus";
+import { formatDay } from "../repairs/format";
 import { useSession } from "../../lib/session";
 import { Avatar } from "../../components/Identity";
 import { InstrumentForm } from "./InstrumentForm";
@@ -99,12 +101,17 @@ export const InstrumentPage = () => {
   const [error, setError] = useState(null);
   const [mode, setMode] = useState(null); // null | "assign" | "edit"
   const [busy, setBusy] = useState(false);
+  const [repairs, setRepairs] = useState([]);
 
   useEffect(() => {
     instrumentsApi
       .get(id)
       .then((d) => setInstrument(d.instrument))
       .catch((err) => setError(err.message));
+    repairsApi
+      .forInstrument(id)
+      .then((d) => setRepairs(d.repairs))
+      .catch(() => {});
   }, [id]);
 
   if (error && !instrument) return <p className="form-error">{error}</p>;
@@ -141,6 +148,11 @@ export const InstrumentPage = () => {
           {i.weightKg ? ` · ${i.weightKg} kg` : ""}
         </p>
         <InstrumentTags i={i} />
+        {canManage && (
+          <Link to={`/signaler/${i.id}`} className="btn btn-secondary btn-small">
+            Signaler un problème
+          </Link>
+        )}
       </header>
 
       {error && (
@@ -251,6 +263,22 @@ export const InstrumentPage = () => {
               {i.outOfService ? "Remettre en service" : "Retirer du parc"}
             </button>
           </div>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>Réparations</h2>
+        {repairs.length ? (
+          <ul className="my-reports">
+            {repairs.map((r) => (
+              <li key={r.id}>
+                <Link to={`/reparations/${r.id}`}>{r.typeLabel}</Link>{" "}
+                <span className="muted small">· {formatDay(r.createdAt)}</span> <RepairStatus status={r.status} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Aucune réparation signalée.</p>
         )}
       </div>
 

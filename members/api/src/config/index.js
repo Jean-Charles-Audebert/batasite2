@@ -51,6 +51,15 @@ const config = {
     code: process.env.DEMO_CODE || "",
   },
 
+  // E-mails : jamais envoyés en mode démo (ils restent dans la boîte de démonstration)
+  smtp: {
+    host: process.env.SMTP_HOST || "",
+    port: Number(process.env.SMTP_PORT) || 587,
+    user: process.env.SMTP_USER || "",
+    pass: process.env.SMTP_PASS || "",
+    from: process.env.SMTP_FROM || "Batala La Rochelle <noreply@batala-lr.com>",
+  },
+
   frontendUrl: (process.env.FRONTEND_URL || "http://localhost:5174").replace(/\/+$/, ""),
   trustProxy: process.env.TRUST_PROXY !== undefined ? Number(process.env.TRUST_PROXY) : IS_PRODUCTION ? 2 : 0,
   behindCloudflare: process.env.BEHIND_CLOUDFLARE === "true",
