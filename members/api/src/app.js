@@ -12,6 +12,7 @@ const { router: instrumentsRouter } = require("./routes/instruments");
 const { router: repairsRouter } = require("./routes/repairs");
 const { router: notificationsRouter } = require("./routes/notifications");
 const { router: lightsRouter } = require("./routes/lights");
+const { router: adminRouter } = require("./routes/admin");
 
 const createApp = () => {
   const app = express();
@@ -36,6 +37,7 @@ const createApp = () => {
   app.use("/api/repairs", repairsRouter);
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/lights", lightsRouter);
+  app.use("/api/admin", adminRouter);
   if (config.demo.enabled) app.use("/api/demo", demoRouter);
 
   app.use("/api", (req, res, next) => next(new HttpError(404, "Ressource introuvable")));

@@ -1,0 +1,251 @@
+const express = require("express");
+const Joi = require("joi");
+const { HttpError } = require("../../../../shared/http");
+const { requireAuth } = require("../auth/middleware");
+const { hasPermission } = require("../auth/permissions");
+const members = require("../admin/members");
+const organisation = require("../admin/organisation");
+
+const router = express.Router();
+router.use(requireAuth);
+
+// Au moins une des permissions
+const requireAny =
+  (...permissions) =>
+  (req, res, next) =>
+    permissions.some((p) => hasPermission(req.member, p)) ? next() : next(new HttpError(403, "Accès non autorisé"));
+
+const handle = (fn) => async (req, res, next) => {
+  try {
+    await fn(req, res);
+  } catch (err) {
+    next(err);
+  }
+};
+const parseId = (value) => {
+  const id = Number.parseInt(value, 10);
+  if (!Number.isInteger(id) || String(id) !== value) throw new HttpError(404, "Membre introuvable");
+  return id;
+};
+const validate = (schema, body) => {
+  const { error, value } = schema.validate(body || {}, { stripUnknown: true });
+  if (error) throw new HttpError(400, error.details[0].message);
+  return value;
+};
+
+const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+const today = () => new Date().toISOString().slice(0, 10);
+const memberFields = {
+  firstName: Joi.string().trim().min(1).max(60),
+  lastName: Joi.string().trim().min(1).max(60),
+  nickname: Joi.string().trim().max(40).allow("", null),
+  email: Joi.string().trim().email({ tlds: { allow: false } }).max(254).allow("", null),
+  phone: Joi.string().trim().max(30).pattern(/^[0-9+().\s-]*$/).allow("", null),
+  contactEmail: Joi.string().trim().email({ tlds: { allow: false } }).max(254).allow("", null),
+  address: Joi.string().trim().max(200).allow("", null),
+  costumeTopSize: Joi.string().valid(...SIZES).allow("", null),
+  costumeBottomSize: Joi.string().valid(...SIZES).allow("", null),
+  birthDate: Joi.date().iso().min("1920-01-01").max(today()).allow(null, ""),
+  joinedYear: Joi.number().integer().min(1990).max(2100).allow(null),
+};
+
+const canRead = requireAny("members.read_private", "dues.manage");
+
+// ------------------------------------------------------------------ Membres
+router.get(
+  "/members",
+  canRead,
+  handle(async (req, res) => {
+    const status = ["actif", "ancien", "tous"].includes(req.query.status) ? req.query.status : "actif";
+    res.json({ members: await members.listMembers(status) });
+  })
+);
+
+router.get(
+  "/members/:id",
+  canRead,
+  handle(async (req, res) => {
+    res.json({ member: await members.getMember(parseId(req.params.id)) });
+  })
+);
+
+router.post(
+  "/members",
+  requireAny("members.manage"),
+  handle(async (req, res) => {
+    const schema = Joi.object({
+      ...memberFields,
+      firstName: memberFields.firstName.required(),
+      lastName: memberFields.lastName.required(),
+      invite: Joi.boolean().default(false),
+    });
+    const { invite, ...data } = validate(schema, req.body);
+    res.status(201).json(await members.createMember(data, { invite }, req.member));
+  })
+);
+
+router.patch(
+  "/members/:id",
+  requireAny("members.manage"),
+  handle(async (req, res) => {
+    const changes = validate(Joi.object(memberFields).min(1).messages({ "object.min": "Aucune modification" }), req.body);
+    res.json({ member: await members.updateMember(parseId(req.params.id), changes, req.member) });
+  })
+);
+
+router.post(
+  "/members/:id/invite",
+  requireAny("members.manage"),
+  handle(async (req, res) => {
+    res.json(await members.inviteMember(parseId(req.params.id), req.member));
+  })
+);
+
+router.post(
+  "/members/:id/archive",
+  requireAny("members.manage"),
+  handle(async (req, res) => {
+    res.json(await members.archiveMember(parseId(req.params.id), req.member));
+  })
+);
+
+router.post(
+  "/members/:id/reactivate",
+  requireAny("members.manage"),
+  handle(async (req, res) => {
+    res.json({ member: await members.reactivateMember(parseId(req.params.id), req.member) });
+  })
+);
+
+router.delete(
+  "/members/:id",
+  requireAny("members.delete"),
+  handle(async (req, res) => {
+    await members.deleteMember(parseId(req.params.id), req.member);
+    res.json({ ok: true });
+  })
+);
+
+// Cotisation et caution de la saison en cours (trésorerie)
+router.patch(
+  "/members/:id/membership",
+  requireAny("dues.manage"),
+  handle(async (req, res) => {
+    const changes = validate(
+      Joi.object({
+        duesStatus: Joi.string().valid("payee", "non_payee", "partielle"),
+        duesAmountPaid: Joi.number().min(0).max(10000).precision(2).allow(null),
+        depositGiven: Joi.boolean(),
+      }).min(1),
+      req.body
+    );
+    res.json({ member: await members.updateMembership(parseId(req.params.id), changes, req.member) });
+  })
+);
+
+// ------------------------------------------------------------------ Saisons
+router.get(
+  "/seasons",
+  requireAny("members.read_private", "seasons.manage", "dues.manage"),
+  handle(async (req, res) => {
+    res.json({ seasons: await organisation.listSeasons() });
+  })
+);
+
+router.post(
+  "/seasons",
+  requireAny("seasons.manage"),
+  handle(async (req, res) => {
+    const { carryCommissions } = validate(Joi.object({ carryCommissions: Joi.boolean().default(true) }), req.body);
+    res.status(201).json(await organisation.openNextSeason({ carryCommissions }, req.member));
+  })
+);
+
+// ------------------------------------------------------------------ Rôles et commissions
+router.get(
+  "/organisation",
+  requireAny("members.read_private", "roles.manage"),
+  handle(async (req, res) => {
+    res.json(await organisation.getOrganisation());
+  })
+);
+
+const canRoles = requireAny("roles.manage");
+const roleKey = Joi.string().max(60).required();
+
+router.post(
+  "/members/:id/roles",
+  canRoles,
+  handle(async (req, res) => {
+    const { role } = validate(Joi.object({ role: roleKey }), req.body);
+    await organisation.grantRole(parseId(req.params.id), role, req.member);
+    res.json({ member: await members.getMember(parseId(req.params.id)) });
+  })
+);
+
+router.delete(
+  "/members/:id/roles/:role",
+  canRoles,
+  handle(async (req, res) => {
+    await organisation.revokeRole(parseId(req.params.id), req.params.role, req.member);
+    res.json({ member: await members.getMember(parseId(req.params.id)) });
+  })
+);
+
+router.post(
+  "/roles",
+  canRoles,
+  handle(async (req, res) => {
+    const { label, color } = validate(
+      Joi.object({
+        label: Joi.string().trim().min(2).max(40).required(),
+        color: Joi.string().pattern(/^#[0-9a-fA-F]{6}$/).default("#555555"),
+      }),
+      req.body
+    );
+    res.status(201).json({ key: await organisation.createRole(label, color, req.member) });
+  })
+);
+
+router.patch(
+  "/roles/:key",
+  canRoles,
+  handle(async (req, res) => {
+    const data = validate(
+      Joi.object({ label: Joi.string().trim().min(2).max(40), color: Joi.string().pattern(/^#[0-9a-fA-F]{6}$/) }).min(1),
+      req.body
+    );
+    await organisation.updateRole(req.params.key, data, req.member);
+    res.json({ ok: true });
+  })
+);
+
+router.delete(
+  "/roles/:key",
+  canRoles,
+  handle(async (req, res) => {
+    await organisation.deleteRole(req.params.key, req.member);
+    res.json({ ok: true });
+  })
+);
+
+router.put(
+  "/commissions/:key/members/:userId",
+  canRoles,
+  handle(async (req, res) => {
+    const { level } = validate(Joi.object({ level: Joi.string().valid("elu", "suppleant").required() }), req.body);
+    await organisation.setCommissionMember(req.params.key, parseId(req.params.userId), level, req.member);
+    res.json({ ok: true });
+  })
+);
+
+router.delete(
+  "/commissions/:key/members/:userId",
+  canRoles,
+  handle(async (req, res) => {
+    await organisation.removeCommissionMember(req.params.key, parseId(req.params.userId), req.member);
+    res.json({ ok: true });
+  })
+);
+
+module.exports = { router };

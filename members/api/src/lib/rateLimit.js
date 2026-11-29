@@ -22,4 +22,8 @@ const loginLimiter = make(15, 10, "Trop de tentatives, réessayez dans 15 minute
 // Accès démo : 20 / 15 min
 const demoLimiter = make(15, 20, "Trop de tentatives, réessayez plus tard");
 
-module.exports = { loginLimiter, demoLimiter };
+// Mot de passe oublié : 5 demandes / heure ; lien d'activation : 20 essais / 15 min
+const forgotLimiter = make(60, 5, "Trop de demandes, réessayez plus tard");
+const tokenLimiter = make(15, 20, "Trop de tentatives, réessayez plus tard");
+
+module.exports = { loginLimiter, demoLimiter, forgotLimiter, tokenLimiter };

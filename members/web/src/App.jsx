@@ -14,6 +14,11 @@ import { RepairPage } from "./pages/repairs/RepairPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { LightsPage } from "./pages/lights/LightsPage";
 import { LightPage } from "./pages/lights/LightPage";
+import { AdminMembersPage } from "./pages/admin/AdminMembersPage";
+import { AdminMemberPage } from "./pages/admin/AdminMemberPage";
+import { SeasonsPage } from "./pages/admin/SeasonsPage";
+import { RolesPage } from "./pages/admin/RolesPage";
+import { ActivatePage, ForgotPage } from "./pages/AccountPages";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -32,8 +37,13 @@ const Protected = ({ children }) => {
 // Pages réservées à une permission (l'API vérifie aussi, ceci évite d'afficher une page vide)
 const RequirePermission = ({ permission, children }) => {
   const { can } = useSession();
-  return can(permission) ? children : <Navigate to="/" replace />;
+  const allowed = Array.isArray(permission) ? permission.some(can) : can(permission);
+  return allowed ? children : <Navigate to="/" replace />;
 };
+
+// Accès à l'espace de gestion
+const ADMIN = ["members.read_private", "dues.manage", "roles.manage", "seasons.manage"];
+const adminRoute = (element) => <RequirePermission permission={ADMIN}>{element}</RequirePermission>;
 
 export const App = () => (
   <SessionProvider>
@@ -41,6 +51,8 @@ export const App = () => (
       <Routes>
         <Route path="/connexion" element={<LoginPage />} />
         <Route path="/demo" element={<DemoPage />} />
+        <Route path="/activer" element={<ActivatePage />} />
+        <Route path="/mot-de-passe-oublie" element={<ForgotPage />} />
         <Route
           element={
             <Protected>
@@ -52,6 +64,11 @@ export const App = () => (
           <Route path="membres/:id" element={<MemberPage />} />
           <Route path="moi" element={<MyProfilePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="gestion" element={adminRoute(<AdminMembersPage />)} />
+          <Route path="gestion/membres/nouveau" element={adminRoute(<AdminMemberPage />)} />
+          <Route path="gestion/membres/:id" element={adminRoute(<AdminMemberPage />)} />
+          <Route path="gestion/saisons" element={adminRoute(<SeasonsPage />)} />
+          <Route path="gestion/roles" element={adminRoute(<RolesPage />)} />
           <Route path="signaler" element={<ReportWizard />} />
           <Route path="signaler/:instrumentId" element={<ReportWizard />} />
           <Route path="reparations/:id" element={<RepairPage />} />

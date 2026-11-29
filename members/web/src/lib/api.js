@@ -46,6 +46,9 @@ export const authApi = {
   refresh: () => send("POST", "/auth/refresh").then(parse),
   login: (email, password) => send("POST", "/auth/login", { email, password }).then(parse),
   logout: () => send("POST", "/auth/logout").then(parse),
+  tokenInfo: (token) => send("GET", `/auth/token?jeton=${encodeURIComponent(token)}`).then(parse),
+  activate: (token, password) => send("POST", "/auth/activate", { token, password }).then(parse),
+  forgot: (email) => send("POST", "/auth/forgot", { email }).then(parse),
 };
 
 export const demoApi = {
@@ -106,6 +109,27 @@ export const lightsApi = {
   lend: (equipmentIds, userId, instrumentId) => api("POST", "/lights/lend", { equipmentIds, userId, instrumentId }),
   lendKit: (instrumentId, userId) => api("POST", "/lights/lend-kit", { instrumentId, userId }),
   giveBack: (id) => api("POST", `/lights/${id}/return`),
+};
+
+export const adminApi = {
+  members: (status = "actif") => api("GET", `/admin/members?status=${status}`),
+  member: (id) => api("GET", `/admin/members/${id}`),
+  create: (data) => api("POST", "/admin/members", data),
+  update: (id, changes) => api("PATCH", `/admin/members/${id}`, changes),
+  invite: (id) => api("POST", `/admin/members/${id}/invite`),
+  archive: (id) => api("POST", `/admin/members/${id}/archive`),
+  reactivate: (id) => api("POST", `/admin/members/${id}/reactivate`),
+  remove: (id) => api("DELETE", `/admin/members/${id}`),
+  membership: (id, changes) => api("PATCH", `/admin/members/${id}/membership`, changes),
+  grantRole: (id, role) => api("POST", `/admin/members/${id}/roles`, { role }),
+  revokeRole: (id, role) => api("DELETE", `/admin/members/${id}/roles/${role}`),
+  seasons: () => api("GET", "/admin/seasons"),
+  openSeason: (carryCommissions) => api("POST", "/admin/seasons", { carryCommissions }),
+  organisation: () => api("GET", "/admin/organisation"),
+  createRole: (label, color) => api("POST", "/admin/roles", { label, color }),
+  deleteRole: (key) => api("DELETE", `/admin/roles/${key}`),
+  setCommission: (key, userId, level) => api("PUT", `/admin/commissions/${key}/members/${userId}`, { level }),
+  removeCommission: (key, userId) => api("DELETE", `/admin/commissions/${key}/members/${userId}`),
 };
 
 export const healthApi = () => send("GET", "/health").then(parse);

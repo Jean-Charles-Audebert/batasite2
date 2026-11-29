@@ -6,7 +6,10 @@ const { pool } = require("../db/pool");
 const { loadMemberContext } = require("../auth/permissions");
 const { REFRESH_COOKIE, verify, startSession, renewAccess, endSession } = require("../auth/session");
 const { requireAuth } = require("../auth/middleware");
-const { loginLimiter } = require("../lib/rateLimit");
+const { loginLimiter, forgotLimiter, tokenLimiter } = require("../lib/rateLimit");
+const { hashToken } = require("../../../../shared/tokens");
+const { withTransaction } = require("../db/pool");
+const { audit } = require("../lib/audit");
 
 const router = express.Router();
 
@@ -69,6 +72,85 @@ router.post("/refresh", async (req, res, next) => {
     }
     renewAccess(res, member);
     res.json({ member: publicMember(member) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ------------------------------------------------------------------ Activation et mot de passe oublié
+// Le lien reçu par e-mail contient un jeton ; seule son empreinte est en base, valable un temps limité.
+const findByToken = async (token, db = pool) => {
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return null;
+  const { rows } = await db.query(
+    `SELECT id, first_name, nickname, last_name, token_purpose FROM users
+      WHERE password_reset_token = $1 AND password_reset_expires > now() AND status = 'actif'`,
+    [hashToken(token)]
+  );
+  return rows[0] || null;
+};
+
+// GET /api/auth/token?jeton=… : le lien est-il valable ? (pour accueillir le membre par son prénom)
+router.get("/token", tokenLimiter, async (req, res, next) => {
+  try {
+    const user = await findByToken(req.query.jeton);
+    if (!user) throw new HttpError(400, "Ce lien n'est plus valable : demandez-en un nouveau");
+    res.json({ firstName: user.first_name, purpose: user.token_purpose });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/activate { token, password } : choisir son mot de passe, puis connexion directe
+router.post("/activate", tokenLimiter, async (req, res, next) => {
+  try {
+    const { error, value } = Joi.object({
+      token: Joi.string().required(),
+      password: Joi.string().min(10).max(200).required().messages({
+        "string.min": "Le mot de passe doit contenir au moins 10 caractères",
+      }),
+    }).validate(req.body || {});
+    if (error) throw new HttpError(400, error.details[0].message);
+
+    const userId = await withTransaction(async (db) => {
+      const user = await findByToken(value.token, db);
+      if (!user) throw new HttpError(400, "Ce lien n'est plus valable : demandez-en un nouveau");
+      await db.query(
+        `UPDATE users SET password_hash = $1, password_reset_token = NULL, password_reset_expires = NULL,
+                token_purpose = NULL, token_version = token_version + 1, updated_at = now()
+          WHERE id = $2`,
+        [await argon2.hash(value.password), user.id]
+      );
+      await audit(db, { actorId: user.id, action: `account.${user.token_purpose || "password"}`, targetType: "member", targetId: user.id });
+      return user.id;
+    });
+    const member = await loadMemberContext(userId);
+    startSession(res, member);
+    res.json({ member: publicMember(member) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/forgot { email } : réponse identique que le compte existe ou non
+router.post("/forgot", forgotLimiter, async (req, res, next) => {
+  try {
+    const { error, value } = Joi.object({
+      email: Joi.string().trim().lowercase().email({ tlds: { allow: false } }).max(254).required(),
+    }).validate(req.body || {});
+    if (error) throw new HttpError(400, "Adresse e-mail invalide");
+    const { rows } = await pool.query(
+      "SELECT id, first_name, email, password_hash FROM users WHERE lower(email) = $1 AND status = 'actif'",
+      [value.email]
+    );
+    if (rows.length) {
+      const { sendAccountLink } = require("../admin/members");
+      const { flushOutboxLater } = require("../notifications/service");
+      await withTransaction((db) =>
+        sendAccountLink(db, rows[0], rows[0].password_hash ? "reinitialisation" : "invitation", null)
+      );
+      flushOutboxLater();
+    }
+    res.json({ ok: true, message: "Si un compte existe pour cette adresse, un e-mail vient d'être envoyé." });
   } catch (err) {
     next(err);
   }

@@ -66,6 +66,9 @@ export const Layout = () => {
           Trombi
         </NavLink>
         {can("instruments.read") && <NavLink to="/instruments">Instruments</NavLink>}
+        {["members.read_private", "dues.manage", "roles.manage", "seasons.manage"].some(can) && (
+          <NavLink to="/gestion">Gestion</NavLink>
+        )}
         <NavLink to="/moi">Mon profil</NavLink>
       </nav>
     </div>
