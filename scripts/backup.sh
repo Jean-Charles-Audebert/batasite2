@@ -11,7 +11,7 @@ STAMP=$(date +%Y-%m-%d_%H%M)
 
 # Lit une variable du .env (fins de ligne Windows et guillemets ignorés)
 env_value() {
-  grep "^$1=" "$APP_DIR/.env" | tail -n 1 | cut -d= -f2- | tr -d '' | sed 's/^["'"'"']//; s/["'"'"']$//'
+  grep "^$1=" "$APP_DIR/.env" | tail -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/^["'"'"']//; s/["'"'"']$//'
 }
 
 # Nom de la base et utilisateur (aucun mot de passe n'est utilisé ici)
