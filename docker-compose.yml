@@ -46,7 +46,9 @@ services:
     depends_on:
       - backend
     ports:
-      - "5180:80"
+      # Joignable uniquement depuis le serveur lui-même (le reverse proxy de l'hôte),
+      # jamais directement depuis Internet
+      - "127.0.0.1:5180:80"
     networks:
       - batasite2_network
     restart: unless-stopped

@@ -1,10 +1,17 @@
 import { useState, useCallback } from "react";
 
+const readAdmin = () => {
+  try {
+    return JSON.parse(localStorage.getItem("admin") || "null");
+  } catch {
+    return null;
+  }
+};
+
+// Session admin conservée dans le navigateur (token d'accès + infos de l'admin)
 export const useAuth = () => {
-  const [token, setToken] = useState(localStorage.getItem("token"));
-  const [admin, setAdmin] = useState(JSON.parse(localStorage.getItem("admin") || "null"));
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [token, setToken] = useState(() => localStorage.getItem("token"));
+  const [admin, setAdmin] = useState(readAdmin);
 
   const setAuthData = useCallback((newToken, newAdmin) => {
     setToken(newToken);
@@ -18,5 +25,5 @@ export const useAuth = () => {
     }
   }, []);
 
-  return { token, admin, loading, error, setAuthData, setLoading, setError };
+  return { token, admin, setAuthData };
 };

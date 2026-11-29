@@ -2,8 +2,22 @@ const { rateLimit } = require("express-rate-limit");
 
 /**
  * Limitation de requêtes par IP sur les routes publiques sensibles.
- * L'IP réelle dépend de "trust proxy" (voir config/app.js, TRUST_PROXY).
+ *
+ * Derrière Cloudflare (BEHIND_CLOUDFLARE=true), l'IP du visiteur est lue dans
+ * l'en-tête CF-Connecting-IP. À n'activer que si le serveur n'est joignable QUE
+ * via Cloudflare, sinon l'en-tête peut être falsifié.
+ * Sinon, l'IP vient de "trust proxy" (voir config/app.js, TRUST_PROXY).
  */
+const BEHIND_CLOUDFLARE = process.env.BEHIND_CLOUDFLARE === "true";
+
+const clientIp = (req) => {
+  if (BEHIND_CLOUDFLARE) {
+    const cfIp = req.headers["cf-connecting-ip"];
+    if (typeof cfIp === "string" && cfIp.trim()) return cfIp.trim();
+  }
+  return req.ip;
+};
+
 const make = (windowMinutes, limit, message, extra = {}) =>
   rateLimit({
     windowMs: windowMinutes * 60 * 1000,
@@ -11,6 +25,7 @@ const make = (windowMinutes, limit, message, extra = {}) =>
     standardHeaders: "draft-7",
     legacyHeaders: false,
     message: { error: message },
+    keyGenerator: clientIp,
     ...extra,
   });
 

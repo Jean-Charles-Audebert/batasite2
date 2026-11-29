@@ -1,504 +1,249 @@
+import { Fragment, useState, useCallback } from "react";
+import Lottie from "lottie-react";
 import { useSite } from "../hooks/useSite";
 import { useMedia } from "../hooks/useMedia";
-import { useState, useEffect } from "react";
-import Lottie from "lottie-react";
+import { useConsent } from "../hooks/useConsent";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import separatorRedAnimation from "../../public/separator_red.json";
 import separatorBlackAnimation from "../../public/separator_black.json";
 import globeAnimation from "../../public/globe.json";
-import { contactService } from "../services/api";
 import { YouTubeEmbed } from "../components/YouTubeEmbed";
 import { ConsentBanner } from "../components/ConsentBanner";
-import { useConsent } from "../hooks/useConsent";
+import { ContactModal } from "../components/ContactModal";
+import { SocialLinks, SectionLinks } from "../components/SocialLinks";
 import "./PublicPage.css";
+
+// Animation décorative : figée si le visiteur a demandé moins d'animations
+const Animation = ({ data, reducedMotion }) => (
+  <Lottie
+    animationData={data}
+    loop={!reducedMotion}
+    autoplay={!reducedMotion}
+    style={{ width: "100%", height: "auto" }}
+    aria-hidden="true"
+  />
+);
+
+const Separator = ({ data, reducedMotion }) => (
+  <div className="separator" aria-hidden="true">
+    <Animation data={data} reducedMotion={reducedMotion} />
+  </div>
+);
 
 export const PublicPage = () => {
   const { site, loading, error } = useSite();
   const { getMediaUrl, placeholder } = useMedia();
-  const [isContactOpen, setIsContactOpen] = useState(false);
-  const [contactForm, setContactForm] = useState({
-    name: "",
-    email: "",
-    message: "",
-    website: "", // pot de miel anti-robots (champ caché)
-    rgpdConsent: false,
-  });
-  const [contactLoading, setContactLoading] = useState(false);
-  const [contactMessage, setContactMessage] = useState("");
   const { reset: resetConsent } = useConsent();
+  const reducedMotion = usePrefersReducedMotion();
+  const [isContactOpen, setIsContactOpen] = useState(false);
+  const openContact = useCallback(() => setIsContactOpen(true), []);
+  const closeContact = useCallback(() => setIsContactOpen(false), []);
 
-  useEffect(() => {
-    // État du modal synchronisé
-  }, [isContactOpen]);
-
-  if (loading) return <div className="loading">Chargement...</div>;
-  if (error) return <div className="error">Erreur: {error}</div>;
-  if (!site) return <div className="error">Aucun contenu disponible</div>;
-
-  const openContactModal = (e) => {
-    e.preventDefault();
-    setIsContactOpen(true);
-  };
-
-  const handleContactChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setContactForm((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-  };
-
-  const handleContactSubmit = async (e) => {
-    e.preventDefault();
-    setContactLoading(true);
-    setContactMessage("");
-
-    try {
-      await contactService.sendContactMessage(
-        contactForm.name,
-        contactForm.email,
-        contactForm.message,
-        contactForm.website
-      );
-
-      setContactMessage("✅ Message envoyé avec succès!");
-      setContactForm({ name: "", email: "", message: "", website: "", rgpdConsent: false });
-      setTimeout(() => {
-        setIsContactOpen(false);
-        setContactMessage("");
-      }, 2000);
-    } catch (error) {
-      console.error("Erreur:", error);
-      setContactMessage(`❌ ${error.message}`);
-    } finally {
-      setContactLoading(false);
-    }
-  };
+  if (loading) return <div className="loading" role="status">Chargement...</div>;
+  if (error) return <div className="error" role="alert">Erreur : {error}</div>;
+  if (!site) return <div className="error" role="alert">Aucun contenu disponible</div>;
 
   const sections = site.sections || [];
+
+  const renderSection = (section) => {
+    const settings = section.settings || {};
+
+    switch (section.type) {
+      case "hero": {
+        const logoUrl = getMediaUrl(settings.logoMediaId);
+        const backgroundUrl = getMediaUrl(settings.backgroundMediaId);
+        return (
+          <header className="section hero-section">
+            <div
+              className="hero-background"
+              style={{
+                backgroundImage: backgroundUrl
+                  ? `url(${backgroundUrl})`
+                  : "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }}
+            >
+              <div className="hero-overlay" />
+              <div className="hero-content">
+                <h1 className={`hero-title ${logoUrl ? "has-logo" : ""}`}>
+                  {logoUrl ? (
+                    <img src={logoUrl} alt="Batala La Rochelle" className="hero-logo" />
+                  ) : (
+                    "Batala La Rochelle"
+                  )}
+                </h1>
+
+                <nav className="hero-nav" aria-label="Navigation principale">
+                  <SectionLinks />
+                  <button
+                    type="button"
+                    className="nav_link"
+                    id="contact-button"
+                    aria-haspopup="dialog"
+                    aria-controls="contact-modal"
+                    onClick={openContact}
+                  >
+                    Contact
+                  </button>
+                </nav>
+                <SocialLinks className="hero-social" />
+              </div>
+            </div>
+          </header>
+        );
+      }
+
+      case "presentation":
+        return (
+          <>
+            <section className="section presentation-section" aria-labelledby="presentation-title">
+              <div className="container">
+                <img className="presentation-img" src="/pres_deco.png" alt="" loading="lazy" decoding="async" />
+                <div className="text-content">
+                  <h2 id="presentation-title">Batala La Rochelle</h2>
+                  {settings.text?.map((para, i) => (
+                    <p key={i}>{para}</p>
+                  ))}
+                </div>
+              </div>
+            </section>
+            <div className="separator pres-bg" aria-hidden="true">
+              <img src="/FOOTER.svg" alt="" loading="lazy" />
+            </div>
+          </>
+        );
+
+      case "events":
+        return (
+          <>
+            <section className="section events-section" id="events" aria-labelledby="events-title">
+              <div className="container">
+                <h2 id="events-title">Événements</h2>
+                <div className="events-grid">
+                  {settings.events?.map((event) => {
+                    if (!event.visible) return null;
+                    // Sans image (ou image supprimée) : visuel « À venir »
+                    const imageUrl = getMediaUrl(event.mediaId) || placeholder?.url;
+                    return (
+                      <article key={event.id} className="event-card">
+                        {imageUrl && (
+                          <img src={imageUrl} alt="" className="event-image" loading="lazy" decoding="async" />
+                        )}
+                        <h3>{event.title}</h3>
+                        <p>{event.description}</p>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+            <Separator data={separatorRedAnimation} reducedMotion={reducedMotion} />
+          </>
+        );
+
+      case "mundo":
+        return (
+          <>
+            <section className="section mundo-section" id="mundo" aria-labelledby="mundo-title">
+              <div className="container">
+                <div className="media" aria-hidden="true">
+                  <Animation data={globeAnimation} reducedMotion={reducedMotion} />
+                </div>
+                <div className="text-content">
+                  <h2 id="mundo-title">Mundo Batala</h2>
+                  {settings.text?.map((para, i) => (
+                    <p key={i}>{para}</p>
+                  ))}
+                </div>
+              </div>
+            </section>
+            <Separator data={separatorBlackAnimation} reducedMotion={reducedMotion} />
+          </>
+        );
+
+      case "gallery":
+        return (
+          <section className="section gallery-section" id="gallery" aria-labelledby="gallery-title">
+            <div className="container">
+              <h2 id="gallery-title">Galerie</h2>
+              <div className="gallery-grid">
+                {settings.images?.map((img) => {
+                  const url = getMediaUrl(img.mediaId);
+                  if (!img.visible || !url) return null;
+                  return (
+                    <a
+                      key={img.id}
+                      className="gallery-item"
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${img.alt || "Photo"} (agrandir dans un nouvel onglet)`}
+                    >
+                      <img src={url} alt={img.alt || ""} loading="lazy" decoding="async" />
+                    </a>
+                  );
+                })}
+              </div>
+              <div className="videos-grid">
+                {settings.videos?.map(
+                  (video) =>
+                    video.visible && (
+                      <div key={video.id} className="video-item">
+                        <YouTubeEmbed url={video.src} title={video.title} />
+                      </div>
+                    )
+                )}
+              </div>
+            </div>
+          </section>
+        );
+
+      default:
+        return null;
+    }
+  };
 
   return (
     <>
       <div className="public-page">
-        {/* Render sections dynamically */}
-        {sections.map((section) => {
-          if (!section.visible) return null;
+        <main>
+          {sections.map((section) =>
+            section.visible ? <Fragment key={section.id}>{renderSection(section)}</Fragment> : null
+          )}
+        </main>
 
-          const key = section.id;
+        <ContactModal open={isContactOpen} onClose={closeContact} />
 
-          switch (section.type) {
-            case "hero":
-              return (
-                <section key={key} className="section hero-section">
-                  <div
-                    className="hero-background"
-                    style={{
-                      backgroundImage: section.settings.backgroundMediaId
-                        ? `url(${getMediaUrl(
-                            section.settings.backgroundMediaId
-                          )})`
-                        : "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-                      backgroundSize: "cover",
-                      backgroundPosition: "center",
-                    }}
-                  >
-                    <div className="hero-overlay" />
-                    <div className="hero-content">
-                      {section.settings.logoMediaId && (
-                        <img
-                          src={getMediaUrl(section.settings.logoMediaId)}
-                          alt="Logo Batala"
-                          className="hero-logo"
-                        />
-                      )}
-
-                      <nav className="hero-nav">
-                        <a href="#events" className="nav_link">
-                          Agenda
-                        </a>
-                        <a href="#mundo" className="nav_link">
-                          Mundo
-                        </a>
-                        <a href="#gallery" className="nav_link">
-                          Photos
-                        </a>
-                        <button
-                          className="nav_link"
-                          id="contact-button"
-                          onClick={() => setIsContactOpen(true)}
-                        >
-                          Contact
-                        </button>
-                      </nav>
-                      <nav className="hero-social">
-                        <a
-                          href="https://www.facebook.com/batalalarochelle"
-                          className="social_link"
-                          aria-label="Lien vers la page Facebook de Batala La Rochelle"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <i className="fa-brands fa-facebook"></i>
-                        </a>
-                        <a
-                          href="https://www.instagram.com/batalalarochelle"
-                          className="social_link"
-                          aria-label="Lien vers le compte Instagram de Batala La Rochelle"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <i className="fa-brands fa-instagram"></i>
-                        </a>
-                        <a
-                          href="https://www.youtube.com/channel/UC2nkR0cyMLRxYs1yk1ktHgQ"
-                          className="social_link"
-                          aria-label="Lien vers la chaîne YouTube de Batala La Rochelle"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <i className="fa-brands fa-youtube"></i>
-                        </a>
-                      </nav>
-                    </div>
-                  </div>
-                </section>
-              );
-
-            case "presentation":
-              return (
-                <>
-                  <section key={key} className="section presentation-section">
-                    <div className="container">
-                      <img
-                        className="presentation-img"
-                        src="/pres_deco.png"
-                        alt="Présentation de Batala"
-                      />
-                      {/* <h2>Qui sommes-nous ?</h2> */}
-                      <div className="text-content">
-                        <h2>Batala La Rochelle</h2>
-                        {section.settings.text?.map((para, i) => (
-                          <p key={i}>{para}</p>
-                        ))}
-                      </div>
-                    </div>
-                  </section>
-                  <section
-                    className="separator pres-bg"
-                    role="presentation"
-                    aria-hidden="true"
-                  >
-                    <img src="/FOOTER.svg" alt="Décoration présentation" />
-                  </section>
-                </>
-              );
-
-            case "events":
-              return (
-                <>
-                  <section
-                    key={key}
-                    className="section events-section"
-                    id="events"
-                  >
-                    <div className="container">
-                      <h2>Événements</h2>
-                      <div className="events-grid">
-                        {section.settings.events?.map(
-                          (event) =>
-                            event.visible && (
-                              <div key={event.id} className="event-card">
-                                {/* Sans image (ou image supprimée) : visuel « À venir » */}
-                                {(getMediaUrl(event.mediaId) || placeholder?.url) && (
-                                  <img
-                                    src={getMediaUrl(event.mediaId) || placeholder.url}
-                                    alt={event.title}
-                                    className="event-image"
-                                  />
-                                )}
-                                <h3>{event.title}</h3>
-                                <p>{event.description}</p>
-                              </div>
-                            )
-                        )}
-                      </div>
-                    </div>
-                  </section>
-                  <section
-                    className="separator"
-                    id="separator2"
-                    role="presentation"
-                    aria-hidden="true"
-                  >
-                    <Lottie
-                      animationData={separatorRedAnimation}
-                      loop
-                      autoplay
-                      style={{ width: "100%", height: "auto" }}
-                    />
-                  </section>
-                </>
-              );
-
-            case "mundo":
-              return (
-                <>
-                  <section
-                    key={key}
-                    className="section mundo-section"
-                    id="mundo"
-                  >
-                    <div className="container">
-                      <div className="media">
-                        <Lottie
-                          animationData={globeAnimation}
-                          loop
-                          autoplay
-                          style={{ width: "100%", height: "auto" }}
-                        />
-                      </div>
-                      <div className="text-content">
-                        <h2>Mundo Batala</h2>
-                        {section.settings.text?.map((para, i) => (
-                          <p key={i}>{para}</p>
-                        ))}
-                      </div>
-                    </div>
-                  </section>
-                  <section
-                    className="separator"
-                    id="separator2"
-                    role="presentation"
-                    aria-hidden="true"
-                  >
-                    <Lottie
-                      animationData={separatorBlackAnimation}
-                      loop
-                      autoplay
-                      style={{ width: "100%", height: "auto" }}
-                    />
-                  </section>
-                </>
-              );
-
-            case "gallery":
-              return (
-                <section
-                  key={key}
-                  className="section gallery-section"
-                  id="gallery"
-                >
-                  <div className="container">
-                    <h2>Galerie</h2>
-                    <div className="gallery-grid">
-                      {section.settings.images?.map(
-                        (img) =>
-                          img.visible &&
-                          getMediaUrl(img.mediaId) && (
-                            <a
-                              key={img.id}
-                              className="gallery-item"
-                              href={getMediaUrl(img.mediaId)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <img
-                                src={getMediaUrl(img.mediaId)}
-                                alt={img.alt}
-                              />
-                            </a>
-                          )
-                      )}
-                    </div>
-                    <div className="videos-grid">
-                      {section.settings.videos?.map(
-                        (video) =>
-                          video.visible && (
-                            <div key={video.id} className="video-item">
-                              <YouTubeEmbed url={video.src} title={video.title} />
-                            </div>
-                          )
-                      )}
-                    </div>
-                  </div>
-                </section>
-              );
-
-            default:
-              return null;
-          }
-        })}
-
-        {/* Contact Modal */}
-        <div
-          className="contact-modal"
-          id="contact-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-hidden={isContactOpen ? "false" : "true"}
-          style={{ visibility: isContactOpen ? "visible" : "hidden" }}
-          data-state={isContactOpen ? "open" : "closed"}
-        >
-          <div className="contact-modal-content">
-            <button
-              className="close-contact-modal"
-              onClick={() => setIsContactOpen(false)}
-              aria-label="Fermer"
-            >
-              &times;
-            </button>
-
-            <h2>Contactez Batala La Rochelle</h2>
-
-            <form onSubmit={handleContactSubmit}>
-              <label htmlFor="name">Nom</label>
-              <input
-                id="name"
-                name="name"
-                value={contactForm.name}
-                onChange={handleContactChange}
-                maxLength={100}
-                required
-              />
-
-              <label htmlFor="email">Email</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={contactForm.email}
-                onChange={handleContactChange}
-                maxLength={254}
-                required
-              />
-
-              <label htmlFor="message">Message</label>
-              <textarea
-                id="message"
-                name="message"
-                rows="4"
-                value={contactForm.message}
-                onChange={handleContactChange}
-                maxLength={5000}
-                required
-              />
-
-              {/* Pot de miel : invisible pour les humains, rempli par les robots */}
-              <input
-                name="website"
-                value={contactForm.website}
-                onChange={handleContactChange}
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}
-              />
-
-              <div className="contact-consent">
-                <input
-                  type="checkbox"
-                  id="rgpdConsent"
-                  name="rgpdConsent"
-                  checked={contactForm.rgpdConsent}
-                  onChange={handleContactChange}
-                  required
-                />
-                <label htmlFor="rgpdConsent">
-                  J'accepte que mes données soient collectées et traitées pour
-                  répondre à ma demande
-                </label>
-              </div>
-
-              {contactMessage && (
-                <div className="contact-message">{contactMessage}</div>
-              )}
-
-              <button
-                type="submit"
-                disabled={contactLoading || !contactForm.rgpdConsent}
-              >
-                {contactLoading ? "Envoi..." : "Envoyer"}
-              </button>
-            </form>
-          </div>
-        </div>
-
-        {/* Footer */}
         <footer className="footer">
-          <img
-            src="/FOOTER.svg"
-            alt="Footer Batala"
-            className="footer-background"
-          />
+          <img src="/FOOTER.svg" alt="" className="footer-background" loading="lazy" />
           <div className="container">
-            <nav className="footer-nav">
-              <a href="#events" className="nav_link">
-                Agenda
-              </a>
-              <a href="#mundo" className="nav_link">
-                Mundo
-              </a>
-              <a href="#gallery" className="nav_link">
-                Photos
-              </a>
+            <nav className="footer-nav" aria-label="Navigation de pied de page">
+              <SectionLinks />
             </nav>
 
             <div className="contact" id="contact">
               <button
+                type="button"
                 className="btn-contact-modal"
                 aria-haspopup="dialog"
                 aria-controls="contact-modal"
-                onClick={openContactModal}
+                onClick={openContact}
               >
                 Contact
               </button>
             </div>
-            <nav className="footer-social">
-              <a
-                href="https://www.facebook.com/batalalarochelle"
-                className="social_link"
-                aria-label="Lien vers la page Facebook de Batala La Rochelle"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <i className="fa-brands fa-facebook"></i>
-              </a>
-              <a
-                href="https://www.instagram.com/batalalarochelle/"
-                className="social_link"
-                aria-label="Lien vers le compte Instagram de Batala La Rochelle"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <i className="fa-brands fa-instagram"></i>
-              </a>
-              <a
-                href="https://www.youtube.com/channel/UC2nkR0cyMLRxYs1yk1ktHgQ"
-                className="social_link"
-                aria-label="Lien vers la chaîne YouTube de Batala La Rochelle"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <i className="fa-brands fa-youtube"></i>
-              </a>
-            </nav>
+            <SocialLinks className="footer-social" />
           </div>
         </footer>
         <div className="copyright">
           <p>
-            © 2025 &nbsp;|&nbsp; Gros-oeuvre :&nbsp;
-            <a
-              href="https://caixadev.dev"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            © {new Date().getFullYear()} &nbsp;|&nbsp; Gros-oeuvre :&nbsp;
+            <a href="https://caixadev.dev" target="_blank" rel="noopener noreferrer">
               caixaDev
             </a>
             &nbsp;|&nbsp; Déco :&nbsp;
-            <a
-              href="https://motionfab.fr/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a href="https://motionfab.fr/" target="_blank" rel="noopener noreferrer">
               motionFab
             </a>
             &nbsp;|&nbsp;

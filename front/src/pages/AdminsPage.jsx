@@ -107,20 +107,22 @@ export const AdminsPage = () => {
                   className={`toggle-btn ${a.is_active ? "active" : "inactive"}`}
                   onClick={() => handleToggleActive(a.id, a.is_active)}
                   title={a.is_active ? "Désactiver" : "Activer"}
+                  aria-label={`${a.is_active ? "Désactiver" : "Activer"} ${a.email}`}
                 >
                   {a.is_active ? (
-                    <i className="fa-solid fa-circle-check"></i>
+                    <i className="fa-solid fa-circle-check" aria-hidden="true"></i>
                   ) : (
-                    <i className="fa-solid fa-circle-xmark"></i>
+                    <i className="fa-solid fa-circle-xmark" aria-hidden="true"></i>
                   )}
                 </button>
                 {admin?.role === "superadmin" && (
                   <button
                     className="delete-btn"
                     title="Supprimer admin"
+                    aria-label={`Supprimer ${a.email}`}
                     onClick={() => handleDeleteAdmin(a.id)}
                   >
-                    <i className="fa-solid fa-trash"></i>
+                    <i className="fa-solid fa-trash" aria-hidden="true"></i>
                   </button>
                 )}
               </div>

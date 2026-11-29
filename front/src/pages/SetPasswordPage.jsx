@@ -96,7 +96,7 @@ export const SetPasswordPage = ({ setView }) => {
       <div className="set-password-page">
         <div className="set-password-container">
           <div className="success-box">
-            <i className="fa-solid fa-circle-check"></i>
+            <i className="fa-solid fa-circle-check" aria-hidden="true"></i>
             <h2>Succès!</h2>
             <p>Votre mot de passe a été défini.</p>
             <p>Redirection vers la connexion...</p>

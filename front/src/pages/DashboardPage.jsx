@@ -397,7 +397,7 @@ const SectionEditor = ({ section, onSave, loading, message: msgProp, medias, pla
           <h3 style={{ marginTop: "2rem" }}>Vidéos YouTube</h3>
           {(settings.videos || []).map((video) => (
             <div key={video.id} className="form-group">
-              <label>{video.title} <i className="fa-solid fa-ban" style={{ marginLeft: "0.5rem", color: "#999" }} title="Non supprimable"></i></label>
+              <label>{video.title} <i className="fa-solid fa-ban" style={{ marginLeft: "0.5rem", color: "#999" }} title="Non supprimable" aria-hidden="true"></i></label>
               <input
                 type="text"
                 value={video.src}

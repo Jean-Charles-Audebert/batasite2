@@ -8,6 +8,14 @@ const getAuthHeaders = () => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
+// Session expirée : on efface la session locale et on revient à la page de connexion
+const redirectToLogin = () => {
+  localStorage.removeItem("token");
+  localStorage.removeItem("admin");
+  window.location.href = "/?login";
+  throw new Error("Session expirée, reconnexion nécessaire");
+};
+
 // Wrapper fetch avec gestion automatique du refresh token et redirection login
 export const fetchWithAuth = async (url, options = {}) => {
   const headers = {
@@ -36,27 +44,16 @@ export const fetchWithAuth = async (url, options = {}) => {
         localStorage.setItem("token", token);
 
         // Réessayer l'appel original avec le nouveau token
-        const newHeaders = {
-          ...options.headers,
-          Authorization: `Bearer ${token}`,
-        };
-
         res = await fetch(url, {
           ...options,
-          headers: newHeaders,
+          headers: { ...options.headers, Authorization: `Bearer ${token}` },
           credentials: "include",
         });
       } else {
-        // Refresh échoué, rediriger vers login
-        localStorage.removeItem("token");
-        window.location.href = "/login";
-        throw new Error("Session expired, redirecting to login");
+        redirectToLogin();
       }
-    } catch (err) {
-      // Erreur de refresh, rediriger vers login
-      localStorage.removeItem("token");
-      window.location.href = "/login";
-      throw new Error("Session expired, redirecting to login");
+    } catch {
+      redirectToLogin();
     }
   }
 
