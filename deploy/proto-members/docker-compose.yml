@@ -13,6 +13,9 @@ services:
       DEMO_MODE: "true"
       DB_HOST: batasite2_db
       DB_SCHEMA: members
+    volumes:
+      # Avatars des membres (fictifs en démo), conservés entre les redémarrages
+      - avatars:/app/data/avatars
     networks:
       - default
       - batasite2
@@ -35,6 +38,9 @@ services:
     networks:
       - default
     restart: unless-stopped
+
+volumes:
+  avatars:
 
 networks:
   # Réseau du site (pour joindre le serveur PostgreSQL partagé, avec un utilisateur dédié)
