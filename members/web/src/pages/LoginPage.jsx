@@ -59,6 +59,10 @@ export const LoginPage = () => {
           {busy ? "Connexion…" : "Se connecter"}
         </button>
 
+        <p className="auth-alt">
+          <Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link>
+        </p>
+
         {demoEnabled && (
           <p className="auth-alt">
             Prototype : <Link to="/demo">essayer avec un profil de démonstration</Link>
