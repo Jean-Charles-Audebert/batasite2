@@ -17,7 +17,8 @@ const PERMISSIONS = Object.freeze([
   "repairs.notify",
 ]);
 
-// Permission spéciale du Super admin : toutes les permissions, présentes et futures
+// Permission spéciale ('*') d'un rôle secret : toutes les permissions, présentes et futures.
+// Ce statut n'est jamais renvoyé par l'API (voir publicMember dans routes/auth.js).
 const ALL = "*";
 
 // Nom affiché partout : surnom, sinon « Prénom N. »
@@ -42,7 +43,7 @@ const loadMemberContext = async (userId, db = pool) => {
   if (!user || user.status !== "actif") return null;
 
   const { rows: roles } = await db.query(
-    `SELECT r.key, r.label, r.permissions, r.badge_icon, r.badge_color, r.badge_visible
+    `SELECT r.key, r.label, r.permissions, r.badge_icon, r.badge_color, r.badge_visible, r.is_secret
        FROM user_roles ur JOIN roles r ON r.id = ur.role_id
       WHERE ur.user_id = $1
       ORDER BY r.is_system DESC, r.label`,
@@ -80,11 +81,14 @@ const loadMemberContext = async (userId, db = pool) => {
     onboardingDone: user.onboarding_done,
     demoPersona: user.demo_persona,
     isSuperAdmin,
-    roles: roles.map(({ key, label, badge_icon, badge_color, badge_visible }) => ({
-      key,
-      label,
-      badge: { icon: badge_icon, color: badge_color, visible: badge_visible },
-    })),
+    // Les rôles secrets ne figurent jamais dans les données du membre
+    roles: roles
+      .filter((r) => !r.is_secret)
+      .map(({ key, label, badge_icon, badge_color, badge_visible }) => ({
+        key,
+        label,
+        badge: { icon: badge_icon, color: badge_color, visible: badge_visible },
+      })),
     commissions: commissions.map(({ key, label, badge_icon, badge_color, level }) => ({
       key,
       label,
@@ -95,7 +99,7 @@ const loadMemberContext = async (userId, db = pool) => {
   };
 };
 
-// Le Super admin a toutes les permissions, y compris celles qui n'existent pas encore dans PERMISSIONS
+// Un rôle secret à '*' a toutes les permissions, y compris celles qui n'existent pas encore dans PERMISSIONS
 const hasPermission = (member, permission) =>
   Boolean(member && (member.isSuperAdmin || member.permissions.includes(permission)));
 

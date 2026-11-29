@@ -55,7 +55,7 @@ test("un simple membre ne peut pas consulter le parc", async () => {
   assert.equal((await agent.get("/api/instruments")).status, 403);
 });
 
-for (const persona of ["meneur", "bureau", "suppleant_instru", "super_admin"]) {
+for (const persona of ["meneur", "bureau", "suppleant_instru", "admin_site"]) {
   test(`${persona} consulte le parc avec statuts et détenteurs`, async () => {
     const agent = await loginAs(persona);
     const res = await agent.get("/api/instruments");
@@ -165,15 +165,20 @@ test("validation : pupitre et code invalides refusés", async () => {
 });
 
 test("chaque modification est inscrite au journal avec son auteur", async () => {
-  const agent = await loginAs("super_admin");
+  // Un meneur à qui l'on donne le rôle secret : il peut tout faire, et c'est tracé
+  const actor = await memberId("meneur");
+  await pool.query(
+    "INSERT INTO user_roles (user_id, role_id) VALUES ($1, (SELECT id FROM roles WHERE key = 'super_admin')) ON CONFLICT DO NOTHING",
+    [actor]
+  );
+  const agent = await loginAs("meneur");
   const id = await freeInstrument();
   await agent.post(`/api/instruments/${id}/assign`).send({ userId: await memberId("membre"), isPrimary: false });
   await agent.post(`/api/instruments/${id}/release`);
-  const actor = await memberId("super_admin");
   const { rows } = await pool.query(
     "SELECT action FROM audit_log WHERE target_type = 'instrument' AND target_id = $1 AND actor_id = $2 ORDER BY id",
     [id, actor]
   );
-  // Les actions du Super admin sont tracées comme celles de tout le monde
+  // Les actions du titulaire du rôle secret sont tracées comme celles de tout le monde
   assert.deepEqual(rows.map((r) => r.action), ["instrument.assign", "instrument.release"]);
 });

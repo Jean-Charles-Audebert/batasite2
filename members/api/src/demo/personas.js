@@ -38,11 +38,6 @@ const PERSONAS = [
     label: "Admin du site",
     description: "Gestion complète, dont la suppression définitive des données.",
   },
-  {
-    key: "super_admin",
-    label: "Super admin",
-    description: "Accès à tout, y compris aux fonctionnalités futures. Statut invisible pour les autres membres.",
-  },
 ];
 
 module.exports = { PERSONAS };

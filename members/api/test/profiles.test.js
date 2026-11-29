@@ -1,6 +1,6 @@
 /**
  * Tests du trombinoscope et des profils : filtrage par visibilité et par droits,
- * secret du statut Super admin, modification de son profil.
+ * rôle secret (toutes permissions, jamais visible), modification de son profil.
  */
 process.env.NODE_ENV = "test";
 process.env.DEMO_MODE = "true";
@@ -43,8 +43,16 @@ const loginAs = async (persona) => {
   return agent;
 };
 
-const superAdminId = async () =>
-  (await pool.query("SELECT id FROM users WHERE demo_persona = 'super_admin'")).rows[0].id;
+// Toute trace du rôle secret dans une réponse de l'API
+const LEAK = /super|is_?secret|crown/i;
+
+// Donne / retire le rôle secret (il n'existe pas de profil de démo pour lui)
+const SECRET = "(SELECT id FROM roles WHERE key = 'super_admin')";
+const grantSecret = (userId) =>
+  pool.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, ${SECRET}) ON CONFLICT DO NOTHING`, [userId]);
+const revokeSecret = (userId) => pool.query(`DELETE FROM user_roles WHERE user_id = $1 AND role_id = ${SECRET}`, [userId]);
+const personaId = async (persona) =>
+  (await pool.query("SELECT id FROM users WHERE demo_persona = $1", [persona])).rows[0].id;
 
 test("le trombinoscope exige une session", async () => {
   assert.equal((await request(app).get("/api/members")).status, 401);
@@ -75,7 +83,7 @@ test("un membre ne reçoit pas les champs masqués ni la cotisation d'un autre",
   assert.ok(body.profile.birthday.day, "jour et mois visibles par tous");
 });
 
-for (const persona of ["meneur", "bureau", "super_admin"]) {
+for (const persona of ["meneur", "bureau", "admin_site"]) {
   test(`${persona} voit les champs masqués et la cotisation`, async () => {
     const agent = await loginAs(persona);
     const { body } = await agent.get(`/api/members/${hidden}`);
@@ -100,23 +108,43 @@ test("un membre voit tout son propre profil, cotisation comprise", async () => {
   assert.ok(body.profile.membership);
 });
 
-test("le statut Super admin est invisible pour les autres membres", async () => {
-  const id = await superAdminId();
-  for (const persona of ["membre", "meneur", "bureau", "admin_site"]) {
-    const agent = await loginAs(persona);
-    const trombi = (await agent.get("/api/members")).body.members.find((m) => m.id === id);
-    const profile = (await agent.get(`/api/members/${id}`)).body.profile;
-    const serialized = JSON.stringify({ trombi, profile });
-    assert.ok(!/super_admin|Super admin|isSuperAdmin/i.test(serialized), `fuite vers ${persona}`);
+test("le rôle secret est invisible pour les autres membres", async () => {
+  const id = hidden;
+  await grantSecret(id);
+  try {
+    for (const persona of ["membre", "meneur", "bureau", "admin_site"]) {
+      const agent = await loginAs(persona);
+      const trombi = (await agent.get("/api/members")).body.members.find((m) => m.id === id);
+      const profile = (await agent.get(`/api/members/${id}`)).body.profile;
+      const serialized = JSON.stringify({ trombi, profile });
+      assert.ok(!LEAK.test(serialized), `fuite vers ${persona} : ${serialized.match(LEAK)?.[0]}`);
+    }
+  } finally {
+    await revokeSecret(id);
   }
 });
 
-test("le Super admin a toutes les permissions, y compris futures", async () => {
-  const agent = await loginAs("super_admin");
-  const me = (await agent.get("/api/auth/me")).body.member;
-  assert.equal(me.isSuperAdmin, true);
-  const { hasPermission } = require("../src/auth/permissions");
-  assert.ok(hasPermission(me, "une.permission.future"));
+test("le titulaire du rôle secret a tous les droits, sans que rien ne le signale", async () => {
+  const id = await personaId("membre");
+  await grantSecret(id);
+  try {
+    const agent = await loginAs("membre");
+    const me = (await agent.get("/api/auth/me")).body.member;
+    const { PERMISSIONS, hasPermission, loadMemberContext } = require("../src/auth/permissions");
+    assert.deepEqual(me.permissions, [...PERMISSIONS].sort(), "toutes les permissions");
+    assert.ok(!LEAK.test(JSON.stringify(me)), "aucune trace dans ses propres données");
+    assert.ok(hasPermission(await loadMemberContext(id), "une.permission.future"), "y compris les futures");
+    assert.equal((await agent.get("/api/instruments")).status, 200);
+  } finally {
+    await revokeSecret(id);
+  }
+});
+
+test("aucun profil de démonstration ne donne le rôle secret", async () => {
+  const { PERSONAS } = require("../src/demo/personas");
+  assert.ok(!PERSONAS.some((p) => /super/i.test(`${p.key} ${p.label} ${p.description}`)));
+  const res = await request(app).post("/api/demo/login").send({ code: config.demo.code, persona: "super_admin" });
+  assert.equal(res.status, 400);
 });
 
 test("un rôle secret ne peut pas avoir de badge visible", async () => {

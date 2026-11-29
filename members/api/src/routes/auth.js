@@ -19,8 +19,9 @@ const loginSchema = Joi.object({
 let dummyHash;
 const getDummyHash = async () => (dummyHash ||= await argon2.hash("mot-de-passe-factice"));
 
-// Ce que le front reçoit du membre connecté (jamais le token_version)
-const publicMember = ({ tokenVersion, ...member }) => member; // eslint-disable-line no-unused-vars
+// Ce que le front reçoit du membre connecté : jamais le token_version ni l'indicateur de rôle secret
+// eslint-disable-next-line no-unused-vars
+const publicMember = ({ tokenVersion, isSuperAdmin, ...member }) => member;
 
 // POST /api/auth/login
 router.post("/login", loginLimiter, async (req, res, next) => {
