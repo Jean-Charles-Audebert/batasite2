@@ -8,7 +8,7 @@ import logo from "../logo.png";
  * Cadre de l'application connectée : en-tête et navigation (barre du bas sur mobile).
  */
 export const Layout = () => {
-  const { member, logout, demoEnabled } = useSession();
+  const { member, logout, demoEnabled, can } = useSession();
 
   return (
     <div className="shell">
@@ -38,6 +38,7 @@ export const Layout = () => {
         <NavLink to="/" end>
           Trombi
         </NavLink>
+        {can("instruments.read") && <NavLink to="/instruments">Instruments</NavLink>}
         <NavLink to="/moi">Mon profil</NavLink>
       </nav>
     </div>

@@ -1,0 +1,12 @@
+{
+  "name": "batala-firebase-export",
+  "private": true,
+  "description": "Export ponctuel du parc d'instruments depuis l'ancienne appli Firebase « instrus »",
+  "type": "module",
+  "scripts": {
+    "export": "node export.mjs"
+  },
+  "dependencies": {
+    "firebase": "^11.10.0"
+  }
+}

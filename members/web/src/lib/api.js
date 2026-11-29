@@ -66,4 +66,15 @@ export const membersApi = {
   onboardingDone: () => api("POST", "/members/me/onboarding"),
 };
 
+export const instrumentsApi = {
+  list: () => api("GET", "/instruments"),
+  get: (id) => api("GET", `/instruments/${id}`),
+  create: (data) => api("POST", "/instruments", data),
+  update: (id, changes) => api("PATCH", `/instruments/${id}`, changes),
+  assign: (id, userId, isPrimary, replace = false) =>
+    api("POST", `/instruments/${id}/assign`, { userId, isPrimary, replace }),
+  release: (id) => api("POST", `/instruments/${id}/release`),
+  setPrimary: (id) => api("POST", `/instruments/${id}/primary`),
+};
+
 export const healthApi = () => send("GET", "/health").then(parse);

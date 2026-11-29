@@ -142,6 +142,37 @@ const buildMembers = () => {
   return members;
 };
 
+// Parc réel exporté de Firebase (tools/firebase-export) : DATA_DIR/instruments.json, facultatif
+const INSTRUMENTS_FILE = path.join(
+  path.resolve(process.env.DATA_DIR || path.join(__dirname, "../../data")),
+  "instruments.json"
+);
+const PUPITRE_SET = new Set(["basse1", "basse2", "dobra", "caixa", "repinique"]);
+
+const loadRealParc = (log) => {
+  let raw;
+  try {
+    raw = require("fs").readFileSync(INSTRUMENTS_FILE, "utf8");
+  } catch {
+    return null;
+  }
+  const seen = new Set();
+  const list = (JSON.parse(raw).instruments || []).filter((it) => {
+    const ok = it.code && PUPITRE_SET.has(it.pupitre) && !seen.has(it.code);
+    seen.add(it.code);
+    return ok;
+  });
+  log(`✓ Démo : parc réel importé (${list.length} instruments) depuis ${INSTRUMENTS_FILE}`);
+  return list.map((it) => ({
+    code: String(it.code).slice(0, 30),
+    pupitre: it.pupitre,
+    isPersonal: Boolean(it.isPersonal),
+    hasSticker: Boolean(it.hasSticker),
+    hasLight: Boolean(it.hasLight),
+    observation: it.observation ? String(it.observation).slice(0, 500) : null,
+  }));
+};
+
 const seedDemo = async ({ force = false, log = console.log } = {}) => {
   if (!config.demo.enabled && !force) {
     throw new Error("Refusé : le jeu de démo efface toutes les données. Activez DEMO_MODE=true (ou --force en local).");
@@ -243,39 +274,55 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
         );
       }
     }
-    // ---------------------------------------------------------- Instruments fictifs et attributions
+    // ---------------------------------------------------------- Parc d'instruments et attributions fictives
+    // Parc réel (fichier exporté de Firebase) s'il est fourni, sinon parc fictif
+    const realParc = loadRealParc(log);
     const instrumentIds = {};
-    for (const p of PARC) {
-      instrumentIds[p.pupitre] = [];
-      for (let n = 1; n <= p.count; n += 1) {
+    const register = (pupitre, personal, id) => {
+      const key = personal ? `${pupitre}_perso` : pupitre;
+      (instrumentIds[key] ||= []).push(id);
+    };
+    if (realParc) {
+      for (const it of realParc) {
         const { rows } = await db.query(
-          `INSERT INTO instruments (code, pupitre, weight_kg, has_sticker, has_light, observation)
+          `INSERT INTO instruments (code, pupitre, is_personal, has_sticker, has_light, observation)
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-          [
-            `${p.prefix}-${String(n).padStart(2, "0")}`,
-            p.pupitre,
-            (p.weight + (rand() - 0.5)).toFixed(1),
-            chance(0.7),
-            chance(p.light),
-            chance(0.12) ? pick(["Peau un peu détendue", "Rayure sur le fût", "Sangle neuve", "Vis de tension remplacée"]) : null,
-          ]
+          [it.code, it.pupitre, it.isPersonal, it.hasSticker, it.hasLight, it.observation]
         );
-        instrumentIds[p.pupitre].push(rows[0].id);
+        register(it.pupitre, it.isPersonal, rows[0].id);
       }
-    }
-    // Quelques instruments personnels
-    for (const [code, pupitre] of [["CC-perso01", "caixa"], ["R-perso01", "repinique"], ["R-perso02", "repinique"]]) {
-      const { rows } = await db.query(
-        "INSERT INTO instruments (code, pupitre, is_personal, has_light) VALUES ($1, $2, true, false) RETURNING id",
-        [code, pupitre]
-      );
-      instrumentIds[`${pupitre}_perso`] = [...(instrumentIds[`${pupitre}_perso`] || []), rows[0].id];
+    } else {
+      for (const p of PARC) {
+        for (let n = 1; n <= p.count; n += 1) {
+          const { rows } = await db.query(
+            `INSERT INTO instruments (code, pupitre, weight_kg, has_sticker, has_light, observation)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+            [
+              `${p.prefix}-${String(n).padStart(2, "0")}`,
+              p.pupitre,
+              (p.weight + (rand() - 0.5)).toFixed(1),
+              chance(0.7),
+              chance(p.light),
+              chance(0.12) ? pick(["Peau un peu détendue", "Rayure sur le fût", "Sangle neuve", "Vis de tension remplacée"]) : null,
+            ]
+          );
+          register(p.pupitre, false, rows[0].id);
+        }
+      }
+      // Quelques instruments personnels
+      for (const [code, pupitre] of [["CC-perso01", "caixa"], ["R-perso01", "repinique"], ["R-perso02", "repinique"]]) {
+        const { rows } = await db.query(
+          "INSERT INTO instruments (code, pupitre, is_personal, has_light) VALUES ($1, $2, true, false) RETURNING id",
+          [code, pupitre]
+        );
+        register(pupitre, true, rows[0].id);
+      }
     }
 
     const { rows: activeUsers } = await db.query(
       "SELECT id, demo_persona FROM users WHERE status = 'actif' ORDER BY id"
     );
-    const nextFree = (pupitre) => instrumentIds[pupitre].shift();
+    const nextFree = (pupitre) => (instrumentIds[pupitre] || []).shift();
     let personalCaixa = instrumentIds.caixa_perso || [];
     let personalRep = instrumentIds.repinique_perso || [];
     const withoutInstrument = 3;
