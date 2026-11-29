@@ -308,7 +308,11 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   });
 
   // ---------------------------------------------------------- Avatars illustrés (~70 % des membres actifs)
-  await fs.rm(AVATAR_DIR, { recursive: true, force: true });
+  // On vide le dossier sans le supprimer : en production c'est un volume Docker (non supprimable)
+  await fs.mkdir(AVATAR_DIR, { recursive: true });
+  for (const file of await fs.readdir(AVATAR_DIR)) {
+    await fs.rm(path.join(AVATAR_DIR, file), { force: true });
+  }
   const sharp = require("sharp");
   const { rows: users } = await pool.query("SELECT id, demo_persona FROM users WHERE status = 'actif' ORDER BY id");
   let count = 0;
