@@ -160,6 +160,8 @@ const getProfile = async (userId, viewer) => {
     birthday,
     fields,
     ...(membership !== undefined ? { membership } : {}),
+    // Préférences : visibles et modifiables uniquement par le membre lui-même
+    ...(isSelf ? { preferences: { notifyEmail: u.notify_email } } : {}),
     ...badges,
   };
 };

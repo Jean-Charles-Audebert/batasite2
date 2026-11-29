@@ -20,6 +20,17 @@ const SIZE_FIELDS = [
 
 const pad = (n) => String(n).padStart(2, "0");
 
+// Préférence de notification par e-mail (les notifications push viendront plus tard)
+const EMAIL_PREFERENCES = [
+  {
+    key: "si_non_lu",
+    label: "E-mail seulement si je ne l'ai pas lue sous 2 h",
+    hint: "Recommandé : pas de doublon si vous consultez l'application.",
+  },
+  { key: "toujours", label: "E-mail à chaque fois, tout de suite", hint: null },
+  { key: "jamais", label: "Jamais d'e-mail, l'application suffit", hint: null },
+];
+
 // Profil (tel que renvoyé par l'API) -> valeurs du formulaire
 const toForm = (p) => {
   const form = { nickname: p.nickname || "" };
@@ -30,6 +41,7 @@ const toForm = (p) => {
   const b = p.birthday;
   form.birthDate = b?.year ? `${b.year}-${pad(b.month)}-${pad(b.day)}` : "";
   form.birthYearPublic = b?.yearPublic ?? true;
+  form.notifyEmail = p.preferences?.notifyEmail || "si_non_lu";
   return form;
 };
 
@@ -236,6 +248,30 @@ export const MyProfilePage = () => {
           />
           <span>{form.birthYearPublic ? "Année visible par les membres" : "🔒 Année visible par les responsables seulement"}</span>
         </label>
+      </div>
+
+      <div className="card">
+        <h2>Notifications</h2>
+        <p className="muted small">
+          Elles arrivent toujours dans l'application (🔔). Choisissez quand recevoir aussi un e-mail :
+        </p>
+        <div className="radio-list" role="radiogroup" aria-label="Notifications par e-mail">
+          {EMAIL_PREFERENCES.map((pref) => (
+            <label key={pref.key} className={`radio ${form.notifyEmail === pref.key ? "selected" : ""}`}>
+              <input
+                type="radio"
+                name="notifyEmail"
+                value={pref.key}
+                checked={form.notifyEmail === pref.key}
+                onChange={() => set("notifyEmail")(pref.key)}
+              />
+              <span>
+                {pref.label}
+                {pref.hint && <span className="muted small">{pref.hint}</span>}
+              </span>
+            </label>
+          ))}
+        </div>
       </div>
 
       {profile.membership && (

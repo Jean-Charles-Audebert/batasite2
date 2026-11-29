@@ -8,6 +8,7 @@ const { requireAuth } = require("../auth/middleware");
 const { listTrombinoscope, getProfile } = require("../members/profiles");
 const { AVATAR_DIR, isAvatarFile, saveAvatar, removeAvatar } = require("../lib/avatars");
 const { PUPITRES } = require("../lib/pupitres");
+const { EMAIL_PREFERENCES } = require("../notifications/service");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -46,6 +47,7 @@ const profileSchema = Joi.object({
   costumeTopPublic: Joi.boolean(),
   costumeBottomPublic: Joi.boolean(),
   birthYearPublic: Joi.boolean(),
+  notifyEmail: Joi.string().valid(...EMAIL_PREFERENCES),
 })
   .min(1)
   .messages({ "object.min": "Aucune modification" });
@@ -65,6 +67,7 @@ const COLUMNS = {
   costumeTopPublic: "costume_top_public",
   costumeBottomPublic: "costume_bottom_public",
   birthYearPublic: "birth_year_public",
+  notifyEmail: "notify_email",
 };
 
 // PATCH /api/members/me

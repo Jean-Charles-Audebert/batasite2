@@ -60,13 +60,18 @@ export const NotificationsPage = () => {
         <div className="card demo-inbox">
           <h2>📬 Boîte de réception de démonstration</h2>
           <p className="muted small">
-            En démo, aucun e-mail n'est réellement envoyé. Voici ceux que vous auriez reçus.
+            En démo, aucun e-mail n'est réellement envoyé. Voici ceux que vous auriez reçus, selon votre réglage
+            dans « Mon profil ».
           </p>
           {!emails.length && <p className="muted">Aucun e-mail.</p>}
           {emails.map((e) => (
             <details key={e.id} className="demo-mail">
               <summary>
-                <strong>{e.subject}</strong> <span className="muted small">· {formatWhen(e.createdAt)}</span>
+                <strong>{e.subject}</strong> <span className="muted small">· {formatWhen(e.createdAt)}</span>{" "}
+                {e.status === "differe" && (
+                  <span className="chip repair-pris_en_charge">Partira le {formatWhen(e.scheduledAt)} si non lue</span>
+                )}
+                {e.status === "annule" && <span className="chip chip-off">Non envoyé : lue à temps</span>}
               </summary>
               <pre>{e.body}</pre>
             </details>

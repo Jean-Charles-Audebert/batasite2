@@ -3,6 +3,7 @@ const { HttpError } = require("../../../../shared/http");
 const { config } = require("../config");
 const { pool } = require("../db/pool");
 const { requireAuth } = require("../auth/middleware");
+const { releaseDeferred } = require("../notifications/service");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -83,12 +84,23 @@ router.get(
   "/demo-emails",
   handle(async (req, res) => {
     if (!config.demo.enabled) throw new HttpError(404, "Ressource introuvable");
+    await releaseDeferred(); // état à jour même entre deux passages de la tâche périodique
     const { rows } = await pool.query(
-      `SELECT id, subject, body_text, created_at FROM outbox_emails
+      `SELECT id, subject, body_text, status, scheduled_at, created_at FROM outbox_emails
         WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30`,
       [req.member.id]
     );
-    res.json({ emails: rows.map((e) => ({ id: e.id, subject: e.subject, body: e.body_text, createdAt: e.created_at })) });
+    res.json({
+      emails: rows.map((e) => ({
+        id: e.id,
+        subject: e.subject,
+        body: e.body_text,
+        // differe : partira si la notification n'est pas lue avant scheduledAt ; annule : lue à temps
+        status: e.status,
+        scheduledAt: e.scheduled_at,
+        createdAt: e.created_at,
+      })),
+    });
   })
 );
 
