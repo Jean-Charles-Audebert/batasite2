@@ -1,32 +1,18 @@
 import { Fragment, useState, useCallback } from "react";
-import Lottie from "lottie-react";
 import { useSite } from "../hooks/useSite";
 import { useMedia } from "../hooks/useMedia";
 import { useConsent } from "../hooks/useConsent";
-import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
-import separatorRedAnimation from "../../public/separator_red.json";
-import separatorBlackAnimation from "../../public/separator_black.json";
-import globeAnimation from "../../public/globe.json";
 import { YouTubeEmbed } from "../components/YouTubeEmbed";
 import { ConsentBanner } from "../components/ConsentBanner";
 import { ContactModal } from "../components/ContactModal";
 import { SocialLinks, SectionLinks } from "../components/SocialLinks";
+import { AnimatedImage } from "../components/AnimatedImage";
 import "./PublicPage.css";
 
-// Animation décorative : figée si le visiteur a demandé moins d'animations
-const Animation = ({ data, reducedMotion }) => (
-  <Lottie
-    animationData={data}
-    loop={!reducedMotion}
-    autoplay={!reducedMotion}
-    style={{ width: "100%", height: "auto" }}
-    aria-hidden="true"
-  />
-);
-
-const Separator = ({ data, reducedMotion }) => (
+// Séparateur animé entre deux sections (décoratif)
+const Separator = ({ name }) => (
   <div className="separator" aria-hidden="true">
-    <Animation data={data} reducedMotion={reducedMotion} />
+    <AnimatedImage name={name} width={1279} height={90} />
   </div>
 );
 
@@ -34,7 +20,6 @@ export const PublicPage = () => {
   const { site, loading, error } = useSite();
   const { getMediaUrl, placeholder } = useMedia();
   const { reset: resetConsent } = useConsent();
-  const reducedMotion = usePrefersReducedMotion();
   const [isContactOpen, setIsContactOpen] = useState(false);
   const openContact = useCallback(() => setIsContactOpen(true), []);
   const closeContact = useCallback(() => setIsContactOpen(false), []);
@@ -99,7 +84,17 @@ export const PublicPage = () => {
           <>
             <section className="section presentation-section" aria-labelledby="presentation-title">
               <div className="container">
-                <img className="presentation-img" src="/pres_deco.png" alt="" loading="lazy" decoding="async" />
+                <img
+                  className="presentation-img"
+                  src="/pres_deco-1600.webp"
+                  srcSet="/pres_deco-800.webp 800w, /pres_deco-1600.webp 1600w"
+                  sizes="(max-width: 1300px) min(100vw, 600px), 42vw"
+                  width={1600}
+                  height={855}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
                 <div className="text-content">
                   <h2 id="presentation-title">Batala La Rochelle</h2>
                   {settings.text?.map((para, i) => (
@@ -138,7 +133,7 @@ export const PublicPage = () => {
                 </div>
               </div>
             </section>
-            <Separator data={separatorRedAnimation} reducedMotion={reducedMotion} />
+            <Separator name="separator_red" />
           </>
         );
 
@@ -148,7 +143,7 @@ export const PublicPage = () => {
             <section className="section mundo-section" id="mundo" aria-labelledby="mundo-title">
               <div className="container">
                 <div className="media" aria-hidden="true">
-                  <Animation data={globeAnimation} reducedMotion={reducedMotion} />
+                  <AnimatedImage name="globe" width={1000} height={1000} />
                 </div>
                 <div className="text-content">
                   <h2 id="mundo-title">Mundo Batala</h2>
@@ -158,7 +153,7 @@ export const PublicPage = () => {
                 </div>
               </div>
             </section>
-            <Separator data={separatorBlackAnimation} reducedMotion={reducedMotion} />
+            <Separator name="separator_black" />
           </>
         );
 

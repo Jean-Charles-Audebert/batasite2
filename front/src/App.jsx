@@ -1,11 +1,14 @@
-import { useState } from 'react'
-import { LoginPage } from './pages/LoginPage'
+import { useState, lazy, Suspense } from 'react'
 import { PublicPage } from './pages/PublicPage'
-import { DashboardPage } from './pages/DashboardPage'
-import { SetPasswordPage } from './pages/SetPasswordPage'
+
 import { useAuth } from './hooks/useAuth'
 import { authService } from './services/api'
 import './App.css'
+
+// Pages d'administration chargées à la demande : les visiteurs ne téléchargent pas ce code
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })))
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const SetPasswordPage = lazy(() => import('./pages/SetPasswordPage').then((m) => ({ default: m.SetPasswordPage })))
 
 // Vue de départ selon l'URL : lien de mot de passe (?token=), session expirée (?login), session ouverte
 const initialView = (hasToken) => {
@@ -34,11 +37,13 @@ function App() {
   return (
     <div className="app">
       {view === 'public' && <PublicPage />}
-      {view === 'login' && <LoginPage onLogin={handleLogin} />}
-      {view === 'set-password' && <SetPasswordPage setView={setView} />}
-      {view === 'dashboard' && token && admin ? (
-        <DashboardPage admin={admin} onLogout={handleLogout} />
-      ) : null}
+      <Suspense fallback={<div className="loading" role="status">Chargement...</div>}>
+        {view === 'login' && <LoginPage onLogin={handleLogin} />}
+        {view === 'set-password' && <SetPasswordPage setView={setView} />}
+        {view === 'dashboard' && token && admin ? (
+          <DashboardPage admin={admin} onLogout={handleLogout} />
+        ) : null}
+      </Suspense>
 
       {/* Bouton flottant d'accès à l'administration */}
       {view === 'public' && (

@@ -168,6 +168,7 @@
 
 .presentation-section .presentation-img {
     width: 100%;
+    height: auto;
     display: block;
     grid-column: 2 / span 5;
 }
@@ -198,6 +199,17 @@
     width: 100%;
     height: auto;
     margin-top: -14rem;
+}
+
+/* Animations WebP (séparateurs, globe) : ne pas hériter des marges du décor SVG */
+.separator img.anim,
+.media img.anim {
+    /* en ligne comme l'ancien lecteur Lottie : même espace sous l'animation */
+    display: inline-block;
+    vertical-align: baseline;
+    width: 100%;
+    height: auto;
+    margin: 0;
 }
 
 .separator video {
