@@ -13,6 +13,10 @@ RUN npm ci --omit=dev
 COPY shared /app/shared
 COPY members/api/src ./src
 
+# Avatars : dossier persistant (volume), seul dossier où l'API peut écrire
+ENV AVATAR_DIR=/app/data/avatars
+RUN mkdir -p /app/data/avatars && chown -R node:node /app/data
+
 # Utilisateur non privilégié
 USER node
 EXPOSE 5100
