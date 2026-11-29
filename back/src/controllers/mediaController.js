@@ -1,70 +1,53 @@
 const { pool } = require("../config/db");
-const path = require("path");
-const fs = require("fs").promises;
-const crypto = require("crypto");
+const {
+  sha256,
+  isAllowedFile,
+  cleanOriginalName,
+  saveUploadedFile,
+  removeFileIfUnused,
+  getMediaUsages,
+} = require("../services/mediaLibrary");
 
-// Même dossier en dev (back/uploads/content) et en Docker (/app/uploads/content, volume)
-const UPLOADS_DIR = path.join(__dirname, "../../uploads/content");
+const PUBLIC_COLUMNS =
+  "id, type, filename, mime_type, size, original_name, system_key, title, description, created_at, updated_at";
 
-// Types autorisés -> extension imposée (on ne fait jamais confiance au nom d'origine)
-const ALLOWED_TYPES = {
-  "image/jpeg": { ext: ".jpg", type: "image" },
-  "image/png": { ext: ".png", type: "image" },
-  "image/gif": { ext: ".gif", type: "image" },
-  "image/webp": { ext: ".webp", type: "image" },
-  "image/avif": { ext: ".avif", type: "image" },
-  "image/svg+xml": { ext: ".svg", type: "image" },
-  "video/mp4": { ext: ".mp4", type: "video" },
-  "video/webm": { ext: ".webm", type: "video" },
-  "font/woff": { ext: ".woff", type: "font" },
-  "font/woff2": { ext: ".woff2", type: "font" },
-  "font/ttf": { ext: ".ttf", type: "font" },
-  "font/otf": { ext: ".otf", type: "font" },
-};
-
-const saveUploadedFile = async (file) => {
-  const allowed = ALLOWED_TYPES[file.mimetype];
-  const filename = `${crypto.randomBytes(12).toString("hex")}-${Date.now()}${allowed.ext}`;
-  await fs.mkdir(UPLOADS_DIR, { recursive: true });
-  await fs.writeFile(path.join(UPLOADS_DIR, filename), file.buffer);
-  return { filename, type: allowed.type };
-};
-
-// Supprime un fichier du dossier d'uploads, sans jamais en sortir
-const removeUploadedFile = async (filename) => {
-  const filePath = path.join(UPLOADS_DIR, path.basename(filename));
-  try {
-    await fs.unlink(filePath);
-  } catch {
-    // Le fichier peut déjà ne plus exister
-  }
-};
-
-const isAllowedFile = (file) => Boolean(ALLOWED_TYPES[file?.mimetype]);
+const withUrl = (media, usages) => ({
+  ...media,
+  url: `/uploads/content/${media.filename}`,
+  is_system: Boolean(media.system_key),
+  ...(usages ? { usages: usages.get(media.id) || [] } : {}),
+});
 
 /* ----------------------------------
    Upload Media
+   Si un fichier identique existe déjà, on renvoie le média existant (pas de doublon).
 ---------------------------------- */
 const uploadMedia = async (req, res) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: "No file provided" });
+      return res.status(400).json({ error: "Aucun fichier envoyé" });
     }
-
     if (!isAllowedFile(req.file)) {
       return res.status(400).json({ error: "Type de fichier non autorisé" });
     }
 
-    const { filename, type } = await saveUploadedFile(req.file);
-    const mimeType = req.file.mimetype;
+    const checksum = sha256(req.file.buffer);
+    const { rows: duplicates } = await pool.query(
+      `SELECT ${PUBLIC_COLUMNS} FROM media WHERE checksum = $1 ORDER BY system_key IS NULL, id LIMIT 1`,
+      [checksum]
+    );
+    if (duplicates.length) {
+      return res.status(200).json({ ...withUrl(duplicates[0]), duplicate: true });
+    }
 
-    // Save to DB
+    const { filename, type } = await saveUploadedFile(req.file);
     const { rows } = await pool.query(
-      "INSERT INTO media (type, filename, mime_type, size) VALUES ($1, $2, $3, $4) RETURNING *",
-      [type, filename, mimeType, req.file.size]
+      `INSERT INTO media (type, filename, mime_type, size, original_name, checksum)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${PUBLIC_COLUMNS}`,
+      [type, filename, req.file.mimetype, req.file.size, cleanOriginalName(req.file.originalname), checksum]
     );
 
-    res.status(201).json(rows[0]);
+    res.status(201).json(withUrl(rows[0]));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Erreur serveur" });
@@ -73,16 +56,25 @@ const uploadMedia = async (req, res) => {
 
 /* ----------------------------------
    Get Media
+   Public : liste simple. Avec ?usage=1 (admin), ajoute où chaque média est utilisé.
 ---------------------------------- */
 const getMedia = async (req, res) => {
   try {
-    const { rows } = await pool.query("SELECT * FROM media ORDER BY created_at DESC");
-    // Ajoute l'URL complète pour chaque média
-    const mediasWithUrl = rows.map(media => ({
-      ...media,
-      url: `/uploads/content/${media.filename}`
-    }));
-    res.json(mediasWithUrl);
+    const { rows } = await pool.query(`SELECT ${PUBLIC_COLUMNS} FROM media ORDER BY created_at DESC, id DESC`);
+    res.json(rows.map((m) => withUrl(m)));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+};
+
+const getMediaWithUsage = async (req, res) => {
+  try {
+    const [{ rows }, usages] = await Promise.all([
+      pool.query(`SELECT ${PUBLIC_COLUMNS} FROM media ORDER BY created_at DESC, id DESC`),
+      getMediaUsages(),
+    ]);
+    res.json(rows.map((m) => withUrl(m, usages)));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Erreur serveur" });
@@ -91,23 +83,35 @@ const getMedia = async (req, res) => {
 
 /* ----------------------------------
    Delete Media
+   Refusé pour un média système ou un média encore utilisé sur le site.
 ---------------------------------- */
 const deleteMedia = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const { rows } = await pool.query("SELECT filename FROM media WHERE id = $1", [id]);
-
-    if (rows.length === 0) {
-      return res.status(404).json({ error: "Media not found" });
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Identifiant invalide" });
     }
 
-    await removeUploadedFile(rows[0].filename);
+    const { rows } = await pool.query("SELECT filename, system_key FROM media WHERE id = $1", [id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Média introuvable" });
+    }
+    if (rows[0].system_key) {
+      return res.status(403).json({ error: "Ce média est indispensable au site et ne peut pas être supprimé" });
+    }
 
-    // Delete from DB
+    const usages = (await getMediaUsages()).get(id) || [];
+    if (usages.length) {
+      return res.status(409).json({
+        error: `Média utilisé sur le site (${usages.join(", ")}). Remplacez-le avant de le supprimer.`,
+        usages,
+      });
+    }
+
     await pool.query("DELETE FROM media WHERE id = $1", [id]);
+    await removeFileIfUnused(rows[0].filename);
 
-    res.json({ message: "Media deleted" });
+    res.json({ message: "Média supprimé" });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Erreur serveur" });
@@ -115,48 +119,26 @@ const deleteMedia = async (req, res) => {
 };
 
 /* ----------------------------------
-   Update Media
+   Update Media (métadonnées uniquement)
 ---------------------------------- */
 const updateMedia = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { type, title, description } = req.body;
-
-    // Check if replacing file
-    if (req.file) {
-      if (!isAllowedFile(req.file)) {
-        return res.status(400).json({ error: "Type de fichier non autorisé" });
-      }
-
-      // Get old file info
-      const { rows: oldRows } = await pool.query("SELECT filename FROM media WHERE id = $1", [id]);
-      if (oldRows.length === 0) {
-        return res.status(404).json({ error: "Media not found" });
-      }
-
-      // Remplace le fichier
-      await removeUploadedFile(oldRows[0].filename);
-      const { filename: newFilename, type: newType } = await saveUploadedFile(req.file);
-
-      const { rows } = await pool.query(
-        "UPDATE media SET type = $1, filename = $2, mime_type = $3, size = $4, updated_at = CURRENT_TIMESTAMP WHERE id = $5 RETURNING *",
-        [newType, newFilename, req.file.mimetype, req.file.size, id]
-      );
-
-      return res.json(rows[0]);
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Identifiant invalide" });
     }
+    const { title, description } = req.body || {};
 
-    // Just update metadata
     const { rows } = await pool.query(
-      "UPDATE media SET type = $1, title = $2, description = $3 WHERE id = $4 RETURNING *",
-      [type || "image", title || null, description || null, id]
+      `UPDATE media SET title = $1, description = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3 RETURNING ${PUBLIC_COLUMNS}`,
+      [title ? String(title).slice(0, 255) : null, description ? String(description).slice(0, 2000) : null, id]
     );
-
     if (rows.length === 0) {
-      return res.status(404).json({ error: "Media not found" });
+      return res.status(404).json({ error: "Média introuvable" });
     }
 
-    res.json(rows[0]);
+    res.json(withUrl(rows[0]));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Erreur serveur" });
@@ -166,6 +148,7 @@ const updateMedia = async (req, res) => {
 module.exports = {
   uploadMedia,
   getMedia,
+  getMediaWithUsage,
   updateMedia,
   deleteMedia,
 };

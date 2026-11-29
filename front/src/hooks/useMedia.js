@@ -1,36 +1,44 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { mediaService } from "../services/api";
-import { getMediaUrl } from "../config/api";
+
+// Clé du média système affiché quand un événement n'a pas d'image
+export const EVENT_PLACEHOLDER_KEY = "event-placeholder";
 
 export const useMedia = () => {
   const [medias, setMedias] = useState({});
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const data = await mediaService.getMedia();
-        // Crée un map mediaId -> media pour accès rapide
-        const mediaMap = {};
-        data.forEach(media => {
-          mediaMap[media.id] = media;
-        });
-        setMedias(mediaMap);
-      } catch (err) {
-        console.error("Error loading media:", err);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const reload = useCallback(async () => {
+    try {
+      const data = await mediaService.getMedia();
+      // Map mediaId -> media pour accès rapide
+      const mediaMap = {};
+      data.forEach((media) => {
+        mediaMap[media.id] = media;
+      });
+      setMedias(mediaMap);
+    } catch (err) {
+      console.error("Error loading media:", err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const placeholder = useMemo(
+    () => Object.values(medias).find((m) => m.system_key === EVENT_PLACEHOLDER_KEY) || null,
+    [medias]
+  );
 
   const getMediaUrl = (mediaId) => {
     if (!mediaId || !medias[mediaId]) {
       return null;
     }
-    const media = medias[mediaId];
-    return media.url; // URL relative "/uploads/..." depuis le backend
+    return medias[mediaId].url; // URL relative "/uploads/..." depuis le backend
   };
 
-  return { medias, getMediaUrl, loading };
+  return { medias, getMediaUrl, placeholder, loading, reload };
 };

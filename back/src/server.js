@@ -9,6 +9,7 @@ require("dotenv").config({
 });
 
 const { pool, testConnection, initDb, seedAdmins, seedMedia, seedContent } = require("./config/db");
+const { ensureMediaSchema, ensureSystemMedia, backfillChecksums } = require("./services/mediaLibrary");
 const { corsOrigins, trustProxy, validateEnv, IS_PRODUCTION } = require("./config/app");
 
 const authRoutes = require("./routes/auth");
@@ -102,6 +103,9 @@ const start = async () => {
     await seedAdmins();
     await seedMedia();
     await seedContent();
+    await ensureMediaSchema();
+    await ensureSystemMedia();
+    await backfillChecksums();
 
     // Start listening
     app.listen(PORT, () => {

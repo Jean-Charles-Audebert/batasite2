@@ -1,0 +1,350 @@
+/* ---------- Fenêtre (mode sélection) ---------- */
+.mm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+}
+
+.mm-dialog {
+  background: #fff;
+  border-radius: 8px;
+  width: min(1100px, 100%);
+  max-height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.media-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+}
+
+.media-manager.is-select {
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+
+.mm-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.mm-header h2 {
+  margin: 0;
+}
+
+button.mm-close {
+  padding: 0 0.25rem;
+  border: none;
+  background: none;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  color: #666;
+}
+
+/* ---------- Import ---------- */
+.mm-dropzone {
+  border: 2px dashed #c8c8d8;
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: #fafafe;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.mm-dropzone p {
+  margin: 0;
+  color: #555;
+}
+
+.mm-dropzone.is-over {
+  border-color: #667eea;
+  background: #eef0ff;
+}
+
+button.mm-btn {
+  background: #667eea;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 0.6rem 1.1rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+button.mm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.mm-btn.secondary {
+  background: #eee;
+  color: #333;
+}
+
+/* ---------- Filtres ---------- */
+.mm-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.mm-toolbar input[type="search"] {
+  flex: 1 1 220px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 0.95rem;
+}
+
+.mm-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: #444;
+}
+
+.mm-count {
+  font-size: 0.85rem;
+  color: #888;
+}
+
+.mm-empty {
+  color: #888;
+  text-align: center;
+  padding: 2rem 0;
+}
+
+/* ---------- Grille ---------- */
+.mm-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 1rem;
+}
+
+.mm-card {
+  position: relative;
+  border: 2px solid #e5e5e5;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.mm-card.is-current {
+  border-color: #b9c2f5;
+}
+
+.mm-card.is-selected {
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.35);
+}
+
+button.mm-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: none;
+  background: #f1f1f1;
+  cursor: pointer;
+}
+
+button.mm-thumb img,
+button.mm-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mm-font {
+  font-size: 2.5rem;
+  color: #666;
+}
+
+.mm-meta {
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.mm-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #333;
+}
+
+.mm-size {
+  color: #888;
+}
+
+.mm-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.mm-badge {
+  border-radius: 10px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.mm-badge.system {
+  background: #fff4d6;
+  color: #8a6100;
+}
+
+.mm-badge.used {
+  background: #e3f5e8;
+  color: #1f7a3a;
+}
+
+.mm-badge.current {
+  background: #e7eaff;
+  color: #3b4bc4;
+}
+
+button.mm-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #c0392b;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+button.mm-delete:hover {
+  background: #c0392b;
+  color: #fff;
+}
+
+button.mm-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Pied (mode sélection) ---------- */
+.mm-footer {
+  position: sticky;
+  bottom: -1.25rem;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 0.9rem 1.25rem;
+  background: #fff;
+  border-top: 1px solid #eee;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.mm-selection {
+  flex: 1;
+  font-size: 0.9rem;
+  color: #555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Champ média dans l'éditeur ---------- */
+.media-field {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.media-field-preview {
+  width: 160px;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f1f1f1;
+  border: 1px solid #ddd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+  font-size: 0.85rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.media-field-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-field-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.media-field-name {
+  font-size: 0.85rem;
+  color: #555;
+  overflow-wrap: anywhere;
+}
+
+.media-field-name.warning {
+  color: #c0392b;
+}
+
+.media-field-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .mm-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+  .media-field-preview {
+    width: 100%;
+  }
+}

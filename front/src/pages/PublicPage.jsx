@@ -44,7 +44,7 @@ const convertToEmbedUrl = (url) => {
 
 export const PublicPage = () => {
   const { site, loading, error } = useSite();
-  const { getMediaUrl } = useMedia();
+  const { getMediaUrl, placeholder } = useMedia();
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [contactForm, setContactForm] = useState({
     name: "",
@@ -237,9 +237,10 @@ export const PublicPage = () => {
                           (event) =>
                             event.visible && (
                               <div key={event.id} className="event-card">
-                                {event.mediaId && (
+                                {/* Sans image (ou image supprimée) : visuel « À venir » */}
+                                {(getMediaUrl(event.mediaId) || placeholder?.url) && (
                                   <img
-                                    src={getMediaUrl(event.mediaId)}
+                                    src={getMediaUrl(event.mediaId) || placeholder.url}
                                     alt={event.title}
                                     className="event-image"
                                   />
@@ -321,7 +322,8 @@ export const PublicPage = () => {
                     <div className="gallery-grid">
                       {section.settings.images?.map(
                         (img) =>
-                          img.visible && (
+                          img.visible &&
+                          getMediaUrl(img.mediaId) && (
                             <a
                               key={img.id}
                               className="gallery-item"

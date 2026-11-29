@@ -1,18 +1,20 @@
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useSite } from "../hooks/useSite";
 import { useMedia } from "../hooks/useMedia";
-import { siteService, mediaService } from "../services/api";
+import { siteService } from "../services/api";
 import { DragDropList } from "../components/DragDropList";
+import { MediaManager } from "../components/MediaManager";
+import { MediaField } from "../components/MediaField";
 import { AdminsPage } from "./AdminsPage";
 import "./DashboardPage.css";
 
 export const DashboardPage = ({ admin, onLogout }) => {
   const { site, setSite } = useSite();
-  const { medias } = useMedia();
+  const { medias, placeholder, reload: reloadMedias } = useMedia();
   const [selectedSection, setSelectedSection] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
-  const [view, setView] = useState('sections'); // 'sections' or 'admins'
+  const [view, setView] = useState('sections'); // 'sections', 'medias' ou 'admins'
 
   const handleSectionClick = (section) => {
     setSelectedSection(section);
@@ -83,6 +85,13 @@ export const DashboardPage = ({ admin, onLogout }) => {
           <hr style={{ margin: '1rem 0', border: 'none', borderTop: '1px solid #ddd' }} />
           
           <button
+            className={`section-btn ${view === 'medias' ? "active" : ""}`}
+            onClick={() => setView('medias')}
+          >
+            🖼️ Médiathèque
+          </button>
+
+          <button
             className={`section-btn ${view === 'admins' ? "active" : ""}`}
             onClick={() => setView('admins')}
           >
@@ -93,14 +102,18 @@ export const DashboardPage = ({ admin, onLogout }) => {
         <main className="section-editor">
           {view === 'admins' ? (
             <AdminsPage />
+          ) : view === 'medias' ? (
+            <MediaManager mode="manage" onLibraryChange={reloadMedias} />
           ) : selectedSection ? (
             <SectionEditor
+              key={selectedSection.id}
               section={selectedSection}
               onSave={handleSave}
               loading={loading}
               message={message}
-              setMessage={setMessage}
               medias={medias}
+              placeholder={placeholder}
+              onLibraryChange={reloadMedias}
             />
           ) : (
             <div className="no-selection">
@@ -113,7 +126,22 @@ export const DashboardPage = ({ admin, onLogout }) => {
   );
 };
 
-const SectionEditor = ({ section, onSave, loading, message: msgProp, setMessage, medias }) => {
+// Usages des médias dans une section en cours d'édition (mêmes libellés que l'API)
+const collectSectionUsages = (sectionId, settings) => {
+  const usages = new Map();
+  const add = (id, label) => {
+    if (!id) return;
+    if (!usages.has(id)) usages.set(id, []);
+    usages.get(id).push(label);
+  };
+  add(settings.backgroundMediaId, `${sectionId} : image de fond`);
+  add(settings.logoMediaId, `${sectionId} : logo`);
+  (settings.events || []).forEach((e) => add(e.mediaId, `Événement « ${e.title || e.id} »`));
+  (settings.images || []).forEach((img) => add(img.mediaId, `Galerie « ${img.alt || img.id} »`));
+  return usages;
+};
+
+const SectionEditor = ({ section, onSave, loading, message: msgProp, medias, placeholder, onLibraryChange }) => {
   const [visible, setVisible] = useState(section.visible);
   
   // Initialize settings with default values based on section type
@@ -130,13 +158,8 @@ const SectionEditor = ({ section, onSave, loading, message: msgProp, setMessage,
   };
   
   const [settings, setSettings] = useState(initializeSettings(section.settings));
-  const [uploading, setUploading] = useState(false);
 
-  // Re-initialize when section changes
-  useEffect(() => {
-    setVisible(section.visible);
-    setSettings(initializeSettings(section.settings));
-  }, [section]);
+  // L'éditeur est remonté à chaque changement de section (key={section.id})
 
   const handleTextChange = (index, value) => {
     const newText = [...(settings.text || [])];
@@ -189,114 +212,14 @@ const SectionEditor = ({ section, onSave, loading, message: msgProp, setMessage,
     }
   };
 
-  const handleFileUpload = async (e, field) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    setUploading(true);
-    try {
-      const media = await mediaService.uploadMedia(file);
-      
-      // Supprimer l'ancien média si présent
-      if (field === "backgroundMediaId" && settings.backgroundMediaId) {
-        await silentDeleteMedia(settings.backgroundMediaId);
-      } else if (field === "logoMediaId" && settings.logoMediaId) {
-        await silentDeleteMedia(settings.logoMediaId);
-      }
-      
-      setSettings({ ...settings, [field]: media.id });
-      
-      setMessage({ type: "success", text: "Média uploadé avec succès!" });
-    } catch (err) {
-      setMessage({ type: "error", text: err.message });
-    } finally {
-      setUploading(false);
-    }
+  const setField = (field, mediaId) => {
+    setSettings({ ...settings, [field]: mediaId });
   };
 
-  const handleFileUploadForEvent = async (e, eventId) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  // Usages non encore sauvegardés, pour prévenir la suppression d'une image choisie
+  const pendingUsages = useMemo(() => collectSectionUsages(section.id, settings), [section.id, settings]);
 
-    setUploading(true);
-    try {
-      const media = await mediaService.uploadMedia(file);
-      
-      // Supprimer l'ancien média si présent
-      const event = (settings.events || []).find((ev) => ev.id === eventId);
-      if (event?.mediaId) {
-        await silentDeleteMedia(event.mediaId);
-      }
-      
-      const newEvents = (settings.events || []).map((ev) =>
-        ev.id === eventId ? { ...ev, mediaId: media.id } : ev
-      );
-      setSettings({ ...settings, events: newEvents });
-      setMessage({ type: "success", text: "Média de l'événement uploadé avec succès!" });
-    } catch (err) {
-      setMessage({ type: "error", text: err.message });
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleFileUploadForImage = async (e, imageId) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    setUploading(true);
-    try {
-      const media = await mediaService.uploadMedia(file);
-      
-      // Supprimer l'ancien média si présent
-      const image = (settings.images || []).find((img) => img.id === imageId);
-      if (image?.mediaId) {
-        await silentDeleteMedia(image.mediaId);
-      }
-      
-      const newImages = (settings.images || []).map((img) =>
-        img.id === imageId ? { ...img, mediaId: media.id } : img
-      );
-      setSettings({ ...settings, images: newImages });
-      setMessage({ type: "success", text: "Image de la galerie uploadée avec succès!" });
-    } catch (err) {
-      setMessage({ type: "error", text: err.message });
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleDeleteMedia = async (mediaId, field) => {
-    if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce média?")) return;
-
-    setUploading(true);
-    try {
-      await mediaService.deleteMedia(mediaId);
-      
-      if (field === "backgroundMediaId") {
-        setSettings({ ...settings, backgroundMediaId: null });
-      } else if (field === "logoMediaId") {
-        setSettings({ ...settings, logoMediaId: null });
-      }
-      
-      setMessage({ type: "success", text: "Média supprimé avec succès!" });
-    } catch (err) {
-      setMessage({ type: "error", text: err.message });
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const silentDeleteMedia = async (mediaId) => {
-    try {
-      if (mediaId) {
-        await mediaService.deleteMedia(mediaId);
-      }
-    } catch (err) {
-      // Silencieuse - pas de notification
-      console.error("Erreur lors de la suppression du média:", err);
-    }
-  };
+  const mediaFieldProps = { medias, pendingUsages, onLibraryChange };
 
   const handleSectionSave = () => {
     onSave(section.id, settings, visible);
@@ -326,55 +249,19 @@ const SectionEditor = ({ section, onSave, loading, message: msgProp, setMessage,
         <div className="hero-section-editor">
           <div className="form-group">
             <label>Image de fond</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => handleFileUpload(e, "backgroundMediaId")}
-              disabled={uploading}
+            <MediaField
+              {...mediaFieldProps}
+              mediaId={settings.backgroundMediaId}
+              onChange={(id) => setField("backgroundMediaId", id)}
             />
-            {settings.backgroundMediaId && (
-              <div className="media-info">
-                <p>ID: {settings.backgroundMediaId}</p>
-                {medias[settings.backgroundMediaId] && (
-                  <p>Fichier: {medias[settings.backgroundMediaId].filename}</p>
-                )}
-                <button
-                  type="button"
-                  className="delete-btn"
-                  onClick={() => handleDeleteMedia(settings.backgroundMediaId, "backgroundMediaId")}
-                  disabled={uploading}
-                  title="Supprimer le média"
-                >
-                  <i className="fa-solid fa-trash"></i>
-                </button>
-              </div>
-            )}
           </div>
           <div className="form-group">
             <label>Logo</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => handleFileUpload(e, "logoMediaId")}
-              disabled={uploading}
+            <MediaField
+              {...mediaFieldProps}
+              mediaId={settings.logoMediaId}
+              onChange={(id) => setField("logoMediaId", id)}
             />
-            {settings.logoMediaId && (
-              <div className="media-info">
-                <p>ID: {settings.logoMediaId}</p>
-                {medias[settings.logoMediaId] && (
-                  <p>Fichier: {medias[settings.logoMediaId].filename}</p>
-                )}
-                <button
-                  type="button"
-                  className="delete-btn"
-                  onClick={() => handleDeleteMedia(settings.logoMediaId, "logoMediaId")}
-                  disabled={uploading}
-                  title="Supprimer le média"
-                >
-                  <i className="fa-solid fa-trash"></i>
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -429,37 +316,13 @@ const SectionEditor = ({ section, onSave, loading, message: msgProp, setMessage,
                   </div>
                   <div className="form-group">
                     <label>Image</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(ev) => handleFileUploadForEvent(ev, e.id)}
-                      disabled={uploading}
+                    <MediaField
+                      {...mediaFieldProps}
+                      mediaId={e.mediaId}
+                      fallback={placeholder}
+                      removeLabel="Remettre « À venir »"
+                      onChange={(id) => handleEventChange(e.id, "mediaId", id)}
                     />
-                    <div className="form-group">
-                      <label>Ou sélectionner un média existant:</label>
-                      <select
-                        value={e.mediaId || ""}
-                        onChange={(ev) =>
-                          handleEventChange(e.id, "mediaId", ev.target.value ? Number(ev.target.value) : null)
-                        }
-                        onMouseDown={(ev) => ev.stopPropagation()}
-                      >
-                        <option value="">-- Sélectionner --</option>
-                        {Object.entries(medias).map(([id, media]) => (
-                          <option key={id} value={id}>
-                            {media.filename}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {e.mediaId && (
-                      <div className="media-info">
-                        <p>Media ID: {e.mediaId}</p>
-                        {medias[e.mediaId] && (
-                          <p>Fichier: {medias[e.mediaId].filename}</p>
-                        )}
-                      </div>
-                    )}
                   </div>
                   <div className="form-group">
                     <label>
@@ -505,21 +368,12 @@ const SectionEditor = ({ section, onSave, loading, message: msgProp, setMessage,
                   </div>
                   <div className="form-group">
                     <label>Image</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleFileUploadForImage(e, img.id)}
-                      disabled={uploading}
-                      onMouseDown={(ev) => ev.stopPropagation()}
+                    <MediaField
+                      {...mediaFieldProps}
+                      mediaId={img.mediaId}
+                      emptyLabel="Aucune image (non affichée sur le site)"
+                      onChange={(id) => handleImageChange(img.id, "mediaId", id)}
                     />
-                    {img.mediaId && (
-                      <div className="media-info">
-                        <p>Media ID: {img.mediaId}</p>
-                        {medias[img.mediaId] && (
-                          <p>Fichier: {medias[img.mediaId].filename}</p>
-                        )}
-                      </div>
-                    )}
                   </div>
                   <div className="form-group">
                     <label>
@@ -559,9 +413,9 @@ const SectionEditor = ({ section, onSave, loading, message: msgProp, setMessage,
       <button
         className="save-btn"
         onClick={handleSectionSave}
-        disabled={loading || uploading}
+        disabled={loading}
       >
-        {loading ? "Sauvegarde..." : uploading ? "Upload..." : "Sauvegarder"}
+        {loading ? "Sauvegarde..." : "Sauvegarder"}
       </button>
     </div>
   );

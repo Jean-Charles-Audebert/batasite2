@@ -63,7 +63,15 @@ export const fetchWithAuth = async (url, options = {}) => {
   if (!res.ok) {
     const text = await res.text();
     console.error(`❌ API Error ${res.status}:`, text);
-    throw new Error(`API Error ${res.status}: ${text.substring(0, 100)}`);
+    let message = `Erreur ${res.status}`;
+    try {
+      message = JSON.parse(text).error || message;
+    } catch {
+      if (text) message = `${message} : ${text.substring(0, 100)}`;
+    }
+    const error = new Error(message);
+    error.status = res.status;
+    throw error;
   }
 
   return res;
@@ -161,6 +169,12 @@ export const mediaService = {
       console.error("❌ JSON Parse error:", parseErr, "Response was:", text);
       throw parseErr;
     }
+  },
+
+  // Liste admin, avec les usages de chaque média sur le site
+  async getLibrary() {
+    const res = await fetchWithAuth(`${API_URL}/media/library`);
+    return res.json();
   },
 
   async uploadMedia(file) {
