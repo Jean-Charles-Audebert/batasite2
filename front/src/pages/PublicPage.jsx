@@ -87,7 +87,7 @@ export const PublicPage = () => {
                     Contact
                   </button>
                 </nav>
-                <SocialLinks className="hero-social" />
+                <SocialLinks className="hero-social" onContact={openContact} />
               </div>
             </div>
           </header>

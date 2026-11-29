@@ -17,8 +17,22 @@ const LINKS = [
   },
 ];
 
-export const SocialLinks = ({ className }) => (
-  <nav className={className} aria-label="Réseaux sociaux">
+// onContact : ajoute un bouton enveloppe, affiché seulement sur tablette et mobile
+// (là où la navigation du bandeau est masquée)
+export const SocialLinks = ({ className, onContact }) => (
+  <nav className={className} aria-label="Réseaux sociaux et contact">
+    {onContact && (
+      <button
+        type="button"
+        className="social_link contact-mobile"
+        onClick={onContact}
+        aria-haspopup="dialog"
+        aria-controls="contact-modal"
+        aria-label="Nous contacter"
+      >
+        <i className="fa-solid fa-envelope" aria-hidden="true"></i>
+      </button>
+    )}
     {LINKS.map((link) => (
       <a
         key={link.href}
