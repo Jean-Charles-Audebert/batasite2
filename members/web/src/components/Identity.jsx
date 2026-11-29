@@ -33,7 +33,9 @@ export const Badge = ({ label, color, level, compact = false }) => {
 
 export const MemberBadges = ({ member, compact = false }) => (
   <span className="badges">
-    {member.roles.map((r) => (
+    {member.roles
+      .filter((r) => r.badge.visible !== false)
+      .map((r) => (
       <Badge key={`r-${r.key}`} label={r.label} color={r.badge.color} compact={compact} />
     ))}
     {member.commissions.map((c) => (

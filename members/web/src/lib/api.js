@@ -16,13 +16,15 @@ const parse = async (res) => {
   return data;
 };
 
-const send = (method, path, body) =>
-  fetch(`/api${path}`, {
+const send = (method, path, body) => {
+  const isForm = body instanceof FormData;
+  return fetch(`/api${path}`, {
     method,
     credentials: "same-origin",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
+    body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   });
+};
 
 let refreshing = null;
 
@@ -49,6 +51,19 @@ export const authApi = {
 export const demoApi = {
   personas: () => send("GET", "/demo/personas").then(parse),
   login: (code, persona) => send("POST", "/demo/login", { code, persona }).then(parse),
+};
+
+export const membersApi = {
+  trombinoscope: () => api("GET", "/members"),
+  profile: (id) => api("GET", `/members/${id}`),
+  updateMe: (changes) => api("PATCH", "/members/me", changes),
+  uploadAvatar: (blob) => {
+    const form = new FormData();
+    form.append("avatar", blob, "avatar.jpg");
+    return api("PUT", "/members/me/avatar", form);
+  },
+  removeAvatar: () => api("DELETE", "/members/me/avatar"),
+  onboardingDone: () => api("POST", "/members/me/onboarding"),
 };
 
 export const healthApi = () => send("GET", "/health").then(parse);
