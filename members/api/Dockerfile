@@ -14,7 +14,9 @@ COPY shared /app/shared
 COPY members/api/src ./src
 
 # Avatars : dossier persistant (volume), seul dossier où l'API peut écrire
+# (DATA_DIR peut aussi recevoir instruments.json, le parc réel exporté de Firebase)
 ENV AVATAR_DIR=/app/data/avatars
+ENV DATA_DIR=/app/data
 RUN mkdir -p /app/data/avatars && chown -R node:node /app/data
 
 # Utilisateur non privilégié
