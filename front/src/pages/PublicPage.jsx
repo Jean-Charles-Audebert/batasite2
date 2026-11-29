@@ -6,41 +6,10 @@ import separatorRedAnimation from "../../public/separator_red.json";
 import separatorBlackAnimation from "../../public/separator_black.json";
 import globeAnimation from "../../public/globe.json";
 import { contactService } from "../services/api";
+import { YouTubeEmbed } from "../components/YouTubeEmbed";
+import { ConsentBanner } from "../components/ConsentBanner";
+import { useConsent } from "../hooks/useConsent";
 import "./PublicPage.css";
-
-// Convertir n'importe quel format YouTube en URL embed (sans trackers)
-const convertToEmbedUrl = (url) => {
-  if (!url) return "";
-  
-  // Si c'est déjà une URL embed nocookie, retourner telle quelle
-  if (url.includes("youtube-nocookie.com/embed/")) return url;
-  
-  // Si c'est une URL embed normale, la convertir en nocookie
-  if (url.includes("youtube.com/embed/")) {
-    return url.replace("youtube.com/embed/", "youtube-nocookie.com/embed/");
-  }
-  
-  // Format: https://youtu.be/VIDEO_ID
-  const youtubeShortMatch = url.match(/youtu\.be\/([a-zA-Z0-9_-]+)/);
-  if (youtubeShortMatch) {
-    return `https://www.youtube-nocookie.com/embed/${youtubeShortMatch[1]}`;
-  }
-  
-  // Format: https://www.youtube.com/watch?v=VIDEO_ID
-  const youtubeMatch = url.match(/youtube\.com\/watch\?v=([a-zA-Z0-9_-]+)/);
-  if (youtubeMatch) {
-    return `https://www.youtube-nocookie.com/embed/${youtubeMatch[1]}`;
-  }
-  
-  // Format: https://www.youtube.com/watch?v=VIDEO_ID&...
-  const youtubeWithParamsMatch = url.match(/youtube\.com\/watch\?v=([a-zA-Z0-9_-]+)/);
-  if (youtubeWithParamsMatch) {
-    return `https://www.youtube-nocookie.com/embed/${youtubeWithParamsMatch[1]}`;
-  }
-  
-  // Si aucun match, retourner l'URL originale (peut-être qu'elle est déjà correcte)
-  return url;
-};
 
 export const PublicPage = () => {
   const { site, loading, error } = useSite();
@@ -55,6 +24,7 @@ export const PublicPage = () => {
   });
   const [contactLoading, setContactLoading] = useState(false);
   const [contactMessage, setContactMessage] = useState("");
+  const { reset: resetConsent } = useConsent();
 
   useEffect(() => {
     // État du modal synchronisé
@@ -344,13 +314,7 @@ export const PublicPage = () => {
                         (video) =>
                           video.visible && (
                             <div key={video.id} className="video-item">
-                              <iframe
-                                src={convertToEmbedUrl(video.src)}
-                                title={video.title}
-                                frameBorder="0"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowFullScreen
-                              />
+                              <YouTubeEmbed url={video.src} title={video.title} />
                             </div>
                           )
                       )}
@@ -537,9 +501,14 @@ export const PublicPage = () => {
             >
               motionFab
             </a>
+            &nbsp;|&nbsp;
+            <button type="button" className="consent-reopen" onClick={resetConsent}>
+              Cookies
+            </button>
           </p>
         </div>
       </div>
+      <ConsentBanner />
     </>
   );
 };
