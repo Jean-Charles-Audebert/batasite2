@@ -1,0 +1,35 @@
+/**
+ * Application Express de l'API membres (sans démarrage du serveur : utilisée aussi par les tests).
+ */
+const express = require("express");
+const cookieParser = require("cookie-parser");
+const { errorHandler, HttpError } = require("../../../shared/http");
+const { config } = require("./config");
+const { router: authRouter } = require("./routes/auth");
+const { router: demoRouter } = require("./routes/demo");
+
+const createApp = () => {
+  const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", config.trustProxy);
+
+  app.use(express.json({ limit: "100kb" }));
+  app.use(cookieParser());
+
+  // Réponses de l'API : jamais mises en cache, jamais interprétées comme autre chose que du JSON
+  app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    next();
+  });
+
+  app.get("/api/health", (req, res) => res.json({ status: "OK", demo: config.demo.enabled }));
+  app.use("/api/auth", authRouter);
+  if (config.demo.enabled) app.use("/api/demo", demoRouter);
+
+  app.use("/api", (req, res, next) => next(new HttpError(404, "Ressource introuvable")));
+  app.use(errorHandler(config.IS_PRODUCTION));
+  return app;
+};
+
+module.exports = { createApp };

@@ -1,0 +1,43 @@
+# Prototype de l'application membres — instance séparée, données FICTIVES uniquement.
+# Sur le VPS : /home/debian/proto-members/docker-compose.yml (+ .env, voir .env.example)
+# Adresse publique : https://proto-members.batala-lr.com
+services:
+  members-api:
+    image: iousco/batasite2:members-api-latest
+    pull_policy: always
+    container_name: proto_members_api
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 5100
+      DEMO_MODE: "true"
+      DB_HOST: batasite2_db
+      DB_SCHEMA: members
+    networks:
+      - default
+      - batasite2
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5100/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  members-web:
+    image: iousco/batasite2:members-web-latest
+    pull_policy: always
+    container_name: proto_members_web
+    depends_on:
+      - members-api
+    ports:
+      # Joignable uniquement par le nginx de l'hôte
+      - "127.0.0.1:5182:80"
+    networks:
+      - default
+    restart: unless-stopped
+
+networks:
+  # Réseau du site (pour joindre le serveur PostgreSQL partagé, avec un utilisateur dédié)
+  batasite2:
+    external: true
+    name: batasite2_batasite2_network
