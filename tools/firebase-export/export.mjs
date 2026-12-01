@@ -1,15 +1,16 @@
 /**
  * Export du parc d'instruments depuis l'ancienne appli Firebase « instrus ».
  *
- * N'extrait QUE les caractéristiques des instruments (code, pupitre, lumière, sticker, observation).
- * Les joueurs rattachés (playerId) ne sont jamais extraits : les attributions réelles se refont dans
- * la nouvelle application.
+ * Par défaut, n'extrait QUE les caractéristiques des instruments (code, pupitre, lumière, sticker, observation).
+ *
+ * Avec --joueurs (mise en production) : extrait aussi les joueurs (prénom, nom, surnom, instrument tenu)
+ * vers members/api/data/players.json, pour reprendre les attributions réelles. Aucune autre donnée.
  *
  * Utilisation (depuis ce dossier) :
  *   npm install
- *   npm run export -- ../../../instrus/.env
+ *   npm run export -- ../../../instrus/.env [--joueurs]
  * Identifiants Firebase demandés dans le terminal (le mot de passe n'est pas affiché).
- * Résultat : members/api/data/instruments.json (dossier ignoré par git).
+ * Résultats dans members/api/data/ (dossier ignoré par git, jamais versionné).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -20,8 +21,11 @@ import { getAuth, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, getDocs, getFirestore } from "firebase/firestore";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const envFile = process.argv[2] || path.resolve(here, "../../../instrus/.env");
+const args = process.argv.slice(2);
+const withPlayers = args.includes("--joueurs");
+const envFile = args.find((a) => !a.startsWith("--")) || path.resolve(here, "../../../instrus/.env");
 const outFile = path.resolve(here, "../../members/api/data/instruments.json");
+const playersFile = path.resolve(here, "../../members/api/data/players.json");
 
 // Configuration Firebase lue dans le .env de l'appli instrus (variables VITE_FB_*)
 const env = Object.fromEntries(
@@ -62,10 +66,13 @@ const email = await ask("E-mail Firebase : ");
 const password = await ask("Mot de passe : ", true);
 await signInWithEmailAndPassword(auth, email, password);
 
-const snapshot = await getDocs(collection(getFirestore(app), "instruments"));
+const db = getFirestore(app);
+const snapshot = await getDocs(collection(db, "instruments"));
 const instruments = [];
 const skipped = [];
+const codeById = new Map();
 for (const doc of snapshot.docs) {
+  if (doc.data().code) codeById.set(doc.id, String(doc.data().code).trim());
   const d = doc.data();
   const pupitre = PUPITRES[d.pupitre];
   if (!d.code || !pupitre) {
@@ -81,6 +88,22 @@ for (const doc of snapshot.docs) {
     observation: d.observation ? String(d.observation).trim() : null,
   });
 }
+
+// Joueurs : uniquement prénom, nom, surnom et instrument tenu
+let players = [];
+if (withPlayers) {
+  const playerDocs = await getDocs(collection(db, "players"));
+  const idOf = (ref) => (typeof ref === "string" ? ref : ref?.id);
+  players = playerDocs.docs.map((doc) => {
+    const p = doc.data();
+    return {
+      firstName: String(p.firstname || "").trim(),
+      lastName: String(p.lastname || "").trim(),
+      nickname: p.nickname ? String(p.nickname).trim() : null,
+      instrumentCode: codeById.get(idOf(p.instrumentId)) || null,
+    };
+  });
+}
 await signOut(auth);
 
 instruments.sort((a, b) => a.code.localeCompare(b.code, "fr", { numeric: true }));
@@ -91,5 +114,10 @@ const byPupitre = instruments.reduce((acc, i) => ({ ...acc, [i.pupitre]: (acc[i.
 console.log(`\n✓ ${instruments.length} instruments exportés vers ${path.relative(process.cwd(), outFile)}`);
 console.log("  par pupitre :", byPupitre);
 if (skipped.length) console.log(`  ignorés (code ou pupitre manquant) : ${skipped.join(", ")}`);
+if (withPlayers) {
+  fs.writeFileSync(playersFile, JSON.stringify({ exportedAt: new Date().toISOString(), players }, null, 2));
+  const held = players.filter((p) => p.instrumentCode).length;
+  console.log(`✓ ${players.length} joueurs exportés vers ${path.relative(process.cwd(), playersFile)} (${held} avec un instrument)`);
+}
 console.log("\n⚠ Relisez les observations du fichier : retirez-y tout nom de personne avant de l'importer.");
 process.exit(0);

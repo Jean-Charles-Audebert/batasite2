@@ -4,6 +4,7 @@ const { HttpError } = require("../../../../shared/http");
 const { requireAuth } = require("../auth/middleware");
 const { hasPermission } = require("../auth/permissions");
 const members = require("../admin/members");
+const { PUPITRE_KEYS } = require("../lib/pupitres");
 const organisation = require("../admin/organisation");
 
 const router = express.Router();
@@ -47,6 +48,7 @@ const memberFields = {
   costumeBottomSize: Joi.string().valid(...SIZES).allow("", null),
   birthDate: Joi.date().iso().min("1920-01-01").max(today()).allow(null, ""),
   joinedYear: Joi.number().integer().min(1990).max(2100).allow(null),
+  homePupitre: Joi.string().valid(...PUPITRE_KEYS).allow("", null),
 };
 
 const canRead = requireAny("members.read_private", "dues.manage");
@@ -90,6 +92,15 @@ router.patch(
   handle(async (req, res) => {
     const changes = validate(Joi.object(memberFields).min(1).messages({ "object.min": "Aucune modification" }), req.body);
     res.json({ member: await members.updateMember(parseId(req.params.id), changes, req.member) });
+  })
+);
+
+// Avant /members/:id/invite : « invite-all » n'est pas un identifiant
+router.post(
+  "/members/invite-all",
+  requireAny("members.manage"),
+  handle(async (req, res) => {
+    res.json(await members.inviteAllPending(req.member));
   })
 );
 

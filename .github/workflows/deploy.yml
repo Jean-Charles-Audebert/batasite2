@@ -118,4 +118,10 @@ jobs:
               docker compose pull
               docker compose up -d --remove-orphans
             fi
+            if [ -d /home/debian/members ]; then
+              echo "🟢 Appli membres : mise à jour…"
+              cd /home/debian/members
+              docker compose pull
+              docker compose up -d --remove-orphans
+            fi
             echo "✅ Deployment finished"

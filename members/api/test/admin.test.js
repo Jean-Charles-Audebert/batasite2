@@ -85,6 +85,32 @@ test("créer et inviter un membre, puis activation du compte par le lien", async
   assert.equal(login.status, 200);
 });
 
+test("invitation groupée : seuls les membres « à inviter » ; pupitre de rattachement", async () => {
+  const bureau = await loginAs("bureau");
+  const a = await bureau.post("/api/admin/members").send({ firstName: "Groupe", lastName: "Un", email: "groupe.un@exemple.org", homePupitre: "caixa" });
+  const b = await bureau.post("/api/admin/members").send({ firstName: "Groupe", lastName: "Deux", email: "groupe.deux@exemple.org" });
+  assert.equal(a.body.member.account, "a_inviter");
+  assert.equal(a.body.member.pupitre, "caixa", "pupitre de rattachement sans instrument");
+  assert.equal(a.body.member.homePupitre, "caixa");
+  assert.equal((await bureau.patch(`/api/admin/members/${b.body.member.id}`).send({ homePupitre: "trompette" })).status, 400);
+
+  // Le trombinoscope et le profil utilisent le pupitre de rattachement
+  const trombi = await bureau.get("/api/members");
+  assert.equal(trombi.body.members.find((m) => m.id === a.body.member.id).pupitre, "caixa");
+  assert.equal((await bureau.get(`/api/members/${a.body.member.id}`)).body.profile.pupitreLabel, "Caixa");
+
+  assert.equal((await (await loginAs("meneur")).post("/api/admin/members/invite-all")).status, 403);
+  const pending = (await pool.query(
+    "SELECT count(*)::int AS n FROM users WHERE status = 'actif' AND email IS NOT NULL AND password_hash IS NULL AND (token_purpose IS NULL OR password_reset_expires < now())"
+  )).rows[0].n;
+  const res = await bureau.post("/api/admin/members/invite-all");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.invited, pending);
+  const after = (await bureau.get(`/api/admin/members/${a.body.member.id}`)).body.member;
+  assert.equal(after.account, "invite");
+  assert.equal((await bureau.post("/api/admin/members/invite-all")).body.invited, 0, "pas de second envoi");
+});
+
 test("mot de passe oublié : réponse identique, compte existant ou non", async () => {
   const anon = request(app);
   const a = await anon.post("/api/auth/forgot").send({ email: "nouvelle.recrue@exemple.org" });

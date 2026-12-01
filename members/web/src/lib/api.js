@@ -117,6 +117,7 @@ export const adminApi = {
   create: (data) => api("POST", "/admin/members", data),
   update: (id, changes) => api("PATCH", `/admin/members/${id}`, changes),
   invite: (id) => api("POST", `/admin/members/${id}/invite`),
+  inviteAll: () => api("POST", "/admin/members/invite-all"),
   archive: (id) => api("POST", `/admin/members/${id}/archive`),
   reactivate: (id) => api("POST", `/admin/members/${id}/reactivate`),
   remove: (id) => api("DELETE", `/admin/members/${id}`),

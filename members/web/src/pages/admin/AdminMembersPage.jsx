@@ -24,6 +24,9 @@ export const AdminMembersPage = () => {
   const [dues, setDues] = useState("tous");
   const [deposit, setDeposit] = useState("tous");
   const [account, setAccount] = useState("tous");
+  const [reload, setReload] = useState(0);
+  const [notice, setNotice] = useState(null);
+  const [inviting, setInviting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,7 +37,7 @@ export const AdminMembersPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [status]);
+  }, [status, reload]);
 
   const data = result?.status === status ? result : null;
 
@@ -58,8 +61,24 @@ export const AdminMembersPage = () => {
       partial: list.filter((m) => m.membership?.duesStatus === "partielle").length,
       unpaid: list.filter((m) => (m.membership?.duesStatus || "non_payee") === "non_payee").length,
       deposits: list.filter((m) => m.membership?.depositGiven).length,
+      toInvite: list.filter((m) => m.account === "a_inviter").length,
     };
   }, [data]);
+
+  const inviteAll = async () => {
+    if (!window.confirm(`Envoyer une invitation par e-mail aux ${totals.toInvite} membre(s) « à inviter » ? Chacun recevra un lien pour choisir son mot de passe, valable 7 jours.`)) return;
+    setInviting(true);
+    setNotice(null);
+    try {
+      const r = await adminApi.inviteAll();
+      setNotice({ type: "success", text: `${r.invited} invitation(s) envoyée(s).` });
+      setReload((n) => n + 1);
+    } catch (err) {
+      setNotice({ type: "error", text: err.message });
+    } finally {
+      setInviting(false);
+    }
+  };
 
   return (
     <section className="admin">
@@ -74,6 +93,21 @@ export const AdminMembersPage = () => {
       <AdminNav />
 
       {error && <p className="form-error">{error}</p>}
+      {notice && (
+        <p className={`notice ${notice.type}`} role="status">
+          {notice.text}
+        </p>
+      )}
+      {can("members.manage") && status === "actif" && totals?.toInvite > 0 && (
+        <div className="card invite-banner">
+          <p>
+            <strong>{totals.toInvite}</strong> membre(s) n'ont pas encore reçu d'invitation pour accéder à l'application.
+          </p>
+          <button type="button" className="btn btn-secondary" disabled={inviting} onClick={inviteAll}>
+            Inviter les {totals.toInvite} membre(s)
+          </button>
+        </div>
+      )}
       {totals && status === "actif" && (
         <ul className="summary summary-4">
           <li><div className="summary-card static"><strong>{totals.paid}</strong><span>cotisations payées</span></div></li>
