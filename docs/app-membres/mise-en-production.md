@@ -40,10 +40,12 @@ Résultat : `instruments.json` et `players.json`. Le second ne contient que le p
 
 ### A2. Préparer l'import à partir du fichier des adhérents
 
+Le fichier actuel contient les adhérents de la saison **2025-2026**, bien qu'il porte « 2026-2027 » dans son nom. On l'importe donc comme saison 2025-2026. La saison 2026-2027 est ouverte ensuite dans l'appli (étape E1), puis mise à jour à la main.
+
 ```powershell
 cd C:\Workspaces\Perso\batasite2\tools\members-import
 npm install
-npm run prepare-import -- "C:/Workspaces/Perso/instrus/Références/ADHERENTS BATALA LR 2026-2027.xlsx"
+npm run prepare-import -- "C:/Workspaces/Perso/instrus/Références/ADHERENTS BATALA LR 2026-2027.xlsx" --saison 2025-2026
 ```
 
 La console n'affiche que des totaux. Ouvre ensuite **`members/api/data/import-rapport.txt`**. Il liste les points à vérifier :
@@ -63,8 +65,8 @@ Ce que l'import reprend :
 | Arrivée Batala | année d'arrivée |
 | B1, B2, 2B, Rep, CC | pupitre de rattachement (le pupitre de l'instrument attribué l'emporte) |
 | Meneur = X | rôle Meneur |
-| Co-prez = commission | rôle Bureau et élu de cette commission pour 2026-2027 |
-| (toute la liste) | adhésion 2026-2027, cotisation « payée » |
+| Co-prez = commission | rôle Bureau et élu de cette commission pour 2025-2026 |
+| (toute la liste) | adhésion 2025-2026, cotisation « payée » |
 
 Viennent de Firebase : les instruments attribués et les surnoms. La feuille « Anciens » n'est pas importée.
 
@@ -201,15 +203,21 @@ Sur ton PC, supprime aussi `players.json`, `members-import.json`, `transfert-vps
 
 ## E. Avant d'inviter les membres
 
-1. **Contrôle** dans Gestion › Membres :
-   - corrige les points du rapport (dates de naissance…) ;
-   - vérifie les attributions d'instruments ;
-   - ajoute les suppléants de commission (par exemple toi pour Instru, côté lumières).
-2. **Sauvegardes** : mets à jour le script, qui sauvegarde désormais aussi la base membres et les photos.
+1. **Ouvrir la saison 2026-2027.** Dans Gestion › Saisons, clique sur « Ouvrir la saison 2026-2027 », case « Reconduire les commissions » cochée. Chaque membre reçoit une adhésion 2026-2027 « non payée », avec sa caution et son poste en commission reconduits. La saison 2025-2026 reste consultable dans l'historique.
+2. **Mettre la liste à jour** dans Gestion › Membres :
+   - **archive** ceux qui sont partis : ils restent dans l'historique de 2025-2026 ;
+   - **ajoute** les nouveaux avec « + Nouveau membre », sans cocher l'invitation pour l'instant ;
+   - **corrige les élus** si le bureau a changé. Mets aussi à jour les rôles Bureau et Meneur : ils ne dépendent pas de la saison ;
+   - **ajoute** les suppléants de commission (par exemple toi pour Instru, côté lumières) ;
+   - **corrige** les points du rapport (dates de naissance…) ;
+   - **vérifie** les attributions d'instruments, qui reflètent déjà la situation actuelle.
+
+   La trésorerie marque les cotisations 2026-2027 au fil de l'eau.
+3. **Sauvegardes** : mets à jour le script, qui sauvegarde désormais aussi la base membres et les photos.
    ```bash
    sudo curl -fsSL https://raw.githubusercontent.com/Jean-Charles-Audebert/batasite2/main/scripts/backup.sh -o /usr/local/bin/batasite2-backup.sh
    sudo chmod +x /usr/local/bin/batasite2-backup.sh
    /usr/local/bin/batasite2-backup.sh
    ```
-3. **Test d'envoi** : invite 2 ou 3 personnes du bureau depuis leur fiche. Vérifie que l'e-mail arrive, et pas dans les indésirables, puis que le lien fonctionne.
-4. **Lancement** : le bouton « Inviter les N membres » de Gestion › Membres envoie le reste. Les e-mails partent par lots de 50 toutes les 5 minutes.
+4. **Test d'envoi** : invite 2 ou 3 personnes du bureau depuis leur fiche. Vérifie que l'e-mail arrive, et pas dans les indésirables, puis que le lien fonctionne.
+5. **Lancement** : le bouton « Inviter les N membres » de Gestion › Membres envoie le reste. Les e-mails partent par lots de 50 toutes les 5 minutes.
