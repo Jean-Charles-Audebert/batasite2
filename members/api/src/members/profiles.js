@@ -56,7 +56,7 @@ const listTrombinoscope = async (viewer) => {
     `SELECT u.id, u.first_name, u.last_name, u.nickname, u.avatar_path,
             EXTRACT(MONTH FROM u.birth_date)::int AS birth_month,
             EXTRACT(DAY FROM u.birth_date)::int AS birth_day,
-            i.pupitre, i.code AS instrument_code
+            coalesce(i.pupitre, u.pupitre) AS pupitre, i.code AS instrument_code
        FROM users u
        LEFT JOIN instrument_assignments a ON a.user_id = u.id AND a.end_date IS NULL AND a.is_primary
        LEFT JOIN instruments i ON i.id = a.instrument_id
@@ -146,8 +146,8 @@ const getProfile = async (userId, viewer) => {
     nickname: u.nickname,
     avatarPath: avatarUrl(u.avatar_path),
     joinedYear: u.joined_year,
-    pupitre: primary?.pupitre || null,
-    pupitreLabel: pupitreLabel(primary?.pupitre),
+    pupitre: primary?.pupitre || u.pupitre || null,
+    pupitreLabel: pupitreLabel(primary?.pupitre || u.pupitre),
     instruments: instruments.map((i) => ({
       id: i.id,
       code: i.code,

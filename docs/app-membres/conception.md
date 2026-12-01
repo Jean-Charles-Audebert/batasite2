@@ -354,7 +354,7 @@ Qui a modifié quoi et quand : attributions, champs masqués, rôles, cotisation
 | **3. Réparations** | Assistant de signalement, liste de tâches, affectation, acquittement, e-mails | Le bouton « Signaler » fonctionne |
 | **4. Matériel lumière** | Équipements (batteries, modules, câbles), prêts | Remplace la page « stock lumières » |
 | **5. Bureau** | Membres, saisons et cotisations, rôles, suppression anonymisée | Le bureau gère tout |
-| **6. Mise en service** | Vraies données (avec l'accord des membres), fin du mode démo, fusion avec l'admin du site | Production |
+| **6. Mise en service** | Vraies données (import du fichier des adhérents et des attributions Firebase), instance séparée sans mode démo, invitations groupées. Voir [mise-en-production.md](mise-en-production.md) | Production |
 | *Plus tard* | Tâches génériques, événements et statistiques, notifications push | – |
 
 ## 10. Questions restantes

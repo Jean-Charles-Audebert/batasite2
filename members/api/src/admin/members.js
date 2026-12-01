@@ -69,7 +69,8 @@ const toAdminMember = (u, badges) => ({
   joinedYear: u.joined_year,
   archivedAt: u.archived_at,
   instrumentCode: u.instrument_code,
-  pupitre: u.pupitre,
+  pupitre: u.instrument_pupitre || u.pupitre,
+  homePupitre: u.pupitre,
   membership: u.season_label
     ? { season: u.season_label, duesStatus: u.dues_status || "non_payee", duesAmountPaid: u.dues_amount_paid === null ? null : Number(u.dues_amount_paid), depositGiven: Boolean(u.deposit_given) }
     : null,
@@ -77,7 +78,7 @@ const toAdminMember = (u, badges) => ({
 });
 
 const SELECT = `
-  SELECT u.*, i.code AS instrument_code, i.pupitre, s.label AS season_label,
+  SELECT u.*, i.code AS instrument_code, i.pupitre AS instrument_pupitre, s.label AS season_label,
          m.dues_status, m.dues_amount_paid, m.deposit_given
     FROM users u
     LEFT JOIN instrument_assignments a ON a.user_id = u.id AND a.end_date IS NULL AND a.is_primary
@@ -114,6 +115,7 @@ const COLUMNS = {
   costumeBottomSize: "costume_bottom_size",
   birthDate: "birth_date",
   joinedYear: "joined_year",
+  homePupitre: "pupitre",
 };
 
 const normalizeValues = (data) =>
@@ -221,6 +223,26 @@ const inviteMember = async (id, actor) => {
   return result;
 };
 
+// Invitation groupée : membres actifs avec une adresse, sans mot de passe, jamais invités
+// ou dont l'invitation a expiré. Les e-mails partent par la file d'envoi (50 par passage).
+const inviteAllPending = async (actor) => {
+  const count = await withTransaction(async (db) => {
+    const { rows } = await db.query(
+      `SELECT id, first_name, email FROM users
+        WHERE status = 'actif' AND email IS NOT NULL AND password_hash IS NULL
+          AND (token_purpose IS NULL OR password_reset_expires < now())
+        ORDER BY id`
+    );
+    for (const u of rows) {
+      await sendAccountLink(db, u, "invitation", actor);
+      await audit(db, { actorId: actor.id, action: "member.invite", targetType: "member", targetId: u.id });
+    }
+    return rows.length;
+  });
+  flushOutboxLater();
+  return { invited: count };
+};
+
 // Archiver : accès coupé, instruments libérés, matériel lumière récupéré, données conservées
 const archiveMember = (id, actor) =>
   withTransaction(async (db) => {
@@ -320,6 +342,7 @@ module.exports = {
   createMember,
   updateMember,
   inviteMember,
+  inviteAllPending,
   archiveMember,
   reactivateMember,
   deleteMember,

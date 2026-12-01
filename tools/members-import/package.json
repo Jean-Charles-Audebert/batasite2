@@ -1,0 +1,12 @@
+{
+  "name": "batala-members-import",
+  "private": true,
+  "description": "Préparation locale de l'import des vrais membres (fichier Excel des adhérents) pour l'appli membres",
+  "type": "module",
+  "scripts": {
+    "prepare-import": "node prepare.mjs"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

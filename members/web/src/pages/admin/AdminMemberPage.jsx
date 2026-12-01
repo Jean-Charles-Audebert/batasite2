@@ -6,6 +6,7 @@ import { Avatar, MemberBadges } from "../../components/Identity";
 import { ACCOUNT_LABELS, DUES_LABELS } from "./labels";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+const PUPITRE_LABELS = { basse1: "Basse 1", basse2: "Basse 2", dobra: "Dobra", caixa: "Caixa", repinique: "Répinique" };
 const FIELDS = [
   { key: "firstName", label: "Prénom", required: true },
   { key: "lastName", label: "Nom", required: true },
@@ -18,7 +19,7 @@ const FIELDS = [
   { key: "joinedYear", label: "Année d'arrivée", type: "number" },
 ];
 
-const emptyForm = () => Object.fromEntries([...FIELDS.map((f) => [f.key, ""]), ["costumeTopSize", ""], ["costumeBottomSize", ""]]);
+const emptyForm = () => Object.fromEntries([...FIELDS.map((f) => [f.key, ""]), ["costumeTopSize", ""], ["costumeBottomSize", ""], ["homePupitre", ""]]);
 const toForm = (m) => Object.fromEntries(Object.keys(emptyForm()).map((k) => [k, m[k] ?? ""]));
 
 /**
@@ -162,6 +163,20 @@ export const AdminMemberPage = () => {
                 <input id={`am-${f.key}`} type={f.type || "text"} value={form[f.key]} onChange={set(f.key)} required={f.required} />
               </div>
             ))}
+            <div>
+              <label htmlFor="am-homePupitre">Pupitre de rattachement</label>
+              <select id="am-homePupitre" value={form.homePupitre} onChange={set("homePupitre")} aria-describedby="am-homePupitre-help">
+                <option value="">—</option>
+                {Object.entries(PUPITRE_LABELS).map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+              <p id="am-homePupitre-help" className="muted small">
+                Utilisé tant qu'aucun instrument principal n'est attribué.
+              </p>
+            </div>
             {[
               ["costumeTopSize", "Costume (haut)"],
               ["costumeBottomSize", "Costume (bas)"],

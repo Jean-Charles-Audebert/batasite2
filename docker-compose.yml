@@ -28,6 +28,10 @@ services:
       - .env
     environment:
       FRONTEND_URL: ${FRONTEND_URL}
+      # Utilisateur applicatif sans privilège particulier (APP_DB_*), distinct du super-utilisateur
+      # PostgreSQL (DB_USER) réservé à l'administration et aux sauvegardes
+      DB_USER: ${APP_DB_USER:-${DB_USER}}
+      DB_PASSWORD: ${APP_DB_PASSWORD:-${DB_PASSWORD}}
     volumes:
       - ./uploads:/app/uploads
     networks:

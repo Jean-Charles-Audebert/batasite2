@@ -44,6 +44,32 @@ if [ "$(date +%u)" = "7" ] || [ -z "$(ls -A "$BACKUP_DIR/uploads")" ]; then
   echo "Médias sauvegardés : $UP_FILE ($(du -h "$UP_FILE" | cut -f1))"
 fi
 
-# 3. Rotation
+# 3. Appli membres (si installée) : base tous les jours, photos le dimanche
+MEMBERS_DB="${MEMBERS_DB:-members}"
+MEMBERS_CONTAINER="${MEMBERS_CONTAINER:-members_api}"
+if docker exec "$DB_CONTAINER" psql -U "$DB_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$MEMBERS_DB'" | grep -q 1; then
+  mkdir -p "$BACKUP_DIR/members"
+  M_FILE="$BACKUP_DIR/members/members_$STAMP.sql.gz"
+  docker exec "$DB_CONTAINER" pg_dump -U "$DB_USER" -d "$MEMBERS_DB" --no-owner | gzip > "$M_FILE.tmp"
+  if [ "$(gzip -dc "$M_FILE.tmp" | grep -c 'CREATE TABLE')" -lt 10 ]; then
+    echo "ERREUR : sauvegarde de la base membres incomplète" >&2
+    rm -f "$M_FILE.tmp"
+    exit 1
+  fi
+  mv "$M_FILE.tmp" "$M_FILE"
+  chmod 600 "$M_FILE"
+  echo "Base membres sauvegardée : $M_FILE ($(du -h "$M_FILE" | cut -f1))"
+
+  if docker inspect "$MEMBERS_CONTAINER" >/dev/null 2>&1 &&
+    { [ "$(date +%u)" = "7" ] || ! ls "$BACKUP_DIR/members"/avatars_*.tar.gz >/dev/null 2>&1; }; then
+    A_FILE="$BACKUP_DIR/members/avatars_$STAMP.tar.gz"
+    docker cp "$MEMBERS_CONTAINER":/app/data/avatars - | gzip > "$A_FILE"
+    echo "Photos des membres sauvegardées : $A_FILE ($(du -h "$A_FILE" | cut -f1))"
+  fi
+  find "$BACKUP_DIR/members" -name 'members_*.sql.gz' -mtime +30 -delete
+  find "$BACKUP_DIR/members" -name 'avatars_*.tar.gz' -mtime +56 -delete
+fi
+
+# 4. Rotation
 find "$BACKUP_DIR/db" -name 'db_*.sql.gz' -mtime +30 -delete
 find "$BACKUP_DIR/uploads" -name 'uploads_*.tar.gz' -mtime +56 -delete
