@@ -229,6 +229,13 @@ export const MyProfilePage = () => {
         ))}
       </div>
       <MemberAttendance memberId={member.id} isMe />
+      <div className="card">
+        <h2>Défraiements</h2>
+        <p className="small">
+          <Link to="/moi/defraiements">Mes demandes de défraiement</Link> : leur suivi, y compris celles établies pour vous
+          par la trésorerie.
+        </p>
+      </div>
       <MemberCostumes memberId={member.id} isMe />
 
       <div className="card">

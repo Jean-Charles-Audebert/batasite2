@@ -48,7 +48,7 @@ test("un membre présent demande un trajet (barème du véhicule) ou un frais, e
   const mine = res.body.claims;
   assert.ok(mine.length >= 2 && mine.every((c) => c.member.name === mine[0].member.name));
   const car = res.body.vehicleTypes.find((v) => v.minPassengers === 3);
-  const eventId = mine[0].event.id;
+  const eventId = mine.find((c) => c.event).event.id;
 
   const trip = { eventId, kind: "trajet", vehicleTypeId: car.id };
   assert.equal((await membre.post("/api/defraiements").send({ ...trip, passengers: 2 })).status, 400);
@@ -232,4 +232,32 @@ test("km : ceux de la prestation, sinon fixés par la trésorerie (ils priment) 
   // Démo : une demande hors prestation attend sa validation
   const demo = (await tresorerie.get("/api/defraiements?statut=demandee")).body.claims;
   assert.ok(demo.some((c) => !c.event && c.label.includes("luthier")));
+});
+
+test("mes défraiements : seulement les miens, même pour la trésorerie ; une demande établie pour moi me prévient", async () => {
+  const tresorerie = await loginAs("elu_tresorerie");
+  const membre = await loginAs("membre");
+  const mine = (await membre.get("/api/defraiements")).body.claims;
+  const treasurerAll = (await tresorerie.get("/api/defraiements")).body.claims;
+  const treasurerOwn = (await tresorerie.get("/api/defraiements?mien=true")).body.claims;
+  const treasurerId = (await tresorerie.get("/api/auth/me")).body.member.id;
+  assert.ok(treasurerAll.length > treasurerOwn.length && treasurerOwn.every((c) => c.member.id === treasurerId));
+
+  const membreId = mine[0].member.id;
+  const { vehicleTypes } = (await membre.get("/api/defraiements")).body;
+  await tresorerie.post("/api/defraiements").send({ userId: membreId, kind: "frais", label: "Achat de baguettes", amount: 12.5 });
+  const notes = (await membre.get("/api/notifications")).body.notifications;
+  const note = notes.find((n) => n.title === "Défraiement établi par la trésorerie");
+  assert.ok(note && note.link === "/moi/defraiements" && vehicleTypes.length);
+  const made = (await membre.get("/api/defraiements?mien=true")).body.claims;
+  assert.equal(made.length, mine.length + 1);
+  const forMe = made.find((c) => c.label === "Achat de baguettes");
+  assert.equal(forMe.byTreasury, true);
+  assert.equal((await membre.delete(`/api/defraiements/${forMe.id}`)).status, 409, "établie par la trésorerie");
+  assert.equal((await membre.put(`/api/defraiements/${forMe.id}`).send({ kind: "frais", label: "X", amount: 1 })).status, 409);
+  const pdf = Buffer.from("%PDF-1.4\n%fictif\n");
+  const res = await membre
+    .post(`/api/defraiements/${forMe.id}/justificatifs`)
+    .attach("fichier", pdf, { filename: "ticket.pdf", contentType: "application/pdf" });
+  assert.equal(res.status, 201, "mais il y joint son justificatif");
 });

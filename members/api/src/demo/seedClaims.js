@@ -3,7 +3,7 @@
  * distance aller-retour est fixée), dont celles du profil « Membre » (présent à la prestation) avec un ticket de
  * péage fictif. Les km du camion ont été corrigés par la trésorerie. Le cachet de la prestation est encaissé et la
  * demande du camion déjà validée, pour montrer le solde de la prestation. Une demande hors prestation, établie par
- * la trésorerie, attend sa validation.
+ * la trésorerie pour le profil « Membre », attend sa validation.
  */
 const { receiptImage } = require("./receiptImage");
 const { displayName } = require("../auth/permissions");
@@ -82,7 +82,7 @@ const seedClaims = async (db) => {
     count += 1;
   }
   await settlePrestation(db, event);
-  return count + (await claimOutsidePrestation(db, others[0]?.user_id, vehicles[0]));
+  return count + (await claimOutsidePrestation(db, member[0].id, vehicles[0]));
 };
 
 // Cachet encaissé une semaine après la prestation, et demande du camion validée (dépense prévue)
@@ -118,7 +118,7 @@ const settlePrestation = async (db, event) => {
   ]);
 };
 
-// Hors prestation : la trésorerie établit la demande d'un membre allé chercher des instruments réparés
+// Hors prestation : la trésorerie établit la demande du profil « Membre », allé chercher des instruments réparés
 const claimOutsidePrestation = async (db, userId, car) => {
   if (!userId) return 0;
   const { rows: treasurer } = await db.query("SELECT id FROM users WHERE demo_persona = 'elu_tresorerie'");

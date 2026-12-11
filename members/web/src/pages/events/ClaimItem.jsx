@@ -18,7 +18,8 @@ const tripDetails = (c) =>
     .join(" · ");
 
 /**
- * Une demande de défraiement : son auteur la modifie ou la retire tant qu'elle n'est pas traitée ; la trésorerie
+ * Une demande de défraiement : son auteur la modifie ou la retire tant qu'elle n'est pas traitée (celle que la
+ * trésorerie a établie pour lui, il n'y joint que ses justificatifs) ; la trésorerie
  * (canDecide) la valide, la refuse ou la rouvre.
  */
 export const ClaimItem = ({ claim, mine, statuses, vehicleTypes, showMember, showEvent, canDecide, onChanged }) => {
@@ -62,7 +63,8 @@ export const ClaimItem = ({ claim, mine, statuses, vehicleTypes, showMember, sho
       </p>
       {claim.status === "refusee" && claim.decisionNote && <p className="small">Motif : {claim.decisionNote}</p>}
       <Attachments files={claim.attachments} api={claimsApi.attachments(claim.id)} canManage={pending} onChanged={onChanged} />
-      {pending && (
+      {claim.byTreasury && <p className="muted small">Établie par la trésorerie.</p>}
+      {pending && !claim.byTreasury && (
         <div className="row-actions">
           <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(true)}>
             Modifier

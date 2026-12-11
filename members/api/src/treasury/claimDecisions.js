@@ -18,12 +18,14 @@ const lockClaim = async (db, id) => {
   return rows[0];
 };
 
+const MY_CLAIMS = "/moi/defraiements";
+
 const tell = (db, claim, title, body) =>
   notify(db, [{ id: claim.member.id }], {
     type: "expense_claim.decision",
     title,
     body,
-    link: claim.event ? `/agenda/${claim.event.id}` : null,
+    link: MY_CLAIMS,
   });
 
 const validateClaim = (id, { dueOn }, actor) =>

@@ -6,6 +6,7 @@ import { DemoPage } from "./pages/DemoPage";
 import { TrombiPage } from "./pages/TrombiPage";
 import { MemberPage } from "./pages/MemberPage";
 import { MyProfilePage } from "./pages/MyProfilePage";
+import { MyClaimsPage } from "./pages/MyClaimsPage";
 import { InstrumentsPage } from "./pages/instruments/InstrumentsPage";
 import { InstrumentPage } from "./pages/instruments/InstrumentPage";
 import { ReportWizard } from "./pages/repairs/ReportWizard";
@@ -87,6 +88,7 @@ export const App = () => (
           <Route index element={<TrombiPage />} />
           <Route path="membres/:id" element={<MemberPage />} />
           <Route path="moi" element={<MyProfilePage />} />
+          <Route path="moi/defraiements" element={<MyClaimsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="gestion" element={adminRoute(<AdminMembersPage />)} />
           <Route path="gestion/membres/nouveau" element={adminRoute(<AdminMemberPage />)} />

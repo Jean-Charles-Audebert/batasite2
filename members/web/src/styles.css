@@ -2520,3 +2520,7 @@ input[type="color"] {
 .sync-banner p {
   margin: 0.25rem 0 0;
 }
+
+.summary.summary-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

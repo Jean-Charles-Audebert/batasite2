@@ -12,6 +12,7 @@ const { audit } = require("../lib/audit");
 const { displayName } = require("../auth/permissions");
 const { attachmentsOf } = require("./attachments");
 const { config } = require("../config");
+const { notify, flushOutboxLater } = require("../notifications/service");
 
 const STATUSES = Object.freeze([
   { key: "demandee", label: "Demandée" },
@@ -39,6 +40,8 @@ const toClaim = (r, attachments = []) => ({
   vehicle: r.vehicle_type_id ? { id: r.vehicle_type_id, label: r.vehicle } : null,
   distanceKm: numberOrNull(r.distance_km),
   kmByTreasury: r.km_by_treasury,
+  // Établie par la trésorerie pour le membre : lui n'y joint que ses justificatifs
+  byTreasury: Boolean(r.created_by) && r.created_by !== r.user_id,
   passengers: r.passengers,
   ratePerKm: numberOrNull(r.rate_per_km),
   amount: r.amount === null ? null : round(r.amount),
@@ -190,7 +193,20 @@ const createClaimFor = ({ userId, eventId, distanceKm, ...data }, actor) =>
     const km = distanceKm || (await eventKm(db, eventId));
     if (data.kind === "trajet" && !km) throw new HttpError(400, "Indiquez les km aller-retour du trajet");
     const columns = await columnsOf(db, data, km);
-    return insertClaim(db, { event_id: eventId || null, user_id: userId, km_by_treasury: Boolean(distanceKm), ...columns }, actor);
+    const claim = await insertClaim(
+      db,
+      { event_id: eventId || null, user_id: userId, km_by_treasury: Boolean(distanceKm), ...columns },
+      actor,
+    );
+    // Le membre est prévenu : la demande apparaît dans « Mes défraiements »
+    await notify(db, [{ id: userId }], {
+      type: "expense_claim.created",
+      title: "Défraiement établi par la trésorerie",
+      body: `${claim.label}${claim.event ? ` (${claim.event.title})` : ""} : demande à votre nom, en attente de validation.`,
+      link: "/moi/defraiements",
+    });
+    flushOutboxLater();
+    return claim;
   });
 
 // Une demande se modifie ou se retire par son auteur tant qu'elle n'est pas traitée
@@ -201,9 +217,18 @@ const ownPending = async (id, actor, db = pool) => {
   return rows[0];
 };
 
+// Modifier ou retirer : seulement une demande faite par soi-même
+const ownMade = async (id, actor, db) => {
+  const current = await ownPending(id, actor, db);
+  if (current.created_by && current.created_by !== current.user_id) {
+    throw new HttpError(409, "Demande établie par la trésorerie : demandez-lui de la modifier");
+  }
+  return current;
+};
+
 const updateClaim = (id, data, actor) =>
   withTransaction(async (db) => {
-    const current = await ownPending(id, actor, db);
+    const current = await ownMade(id, actor, db);
     // Les km fixés par la trésorerie restent ; sinon, ceux de la prestation
     const km = current.km_by_treasury ? numberOrNull(current.distance_km) : await eventKm(db, current.event_id);
     const columns = await columnsOf(db, data, km);
@@ -254,7 +279,7 @@ const followEventDistance = (db, eventId, km) =>
 
 const deleteClaim = (id, actor) =>
   withTransaction(async (db) => {
-    await ownPending(id, actor, db);
+    await ownMade(id, actor, db);
     await db.query("DELETE FROM expense_claims WHERE id = $1", [id]);
     await audit(db, { actorId: actor.id, action: "expense_claim.delete", targetType: "expense_claim", targetId: id });
   });

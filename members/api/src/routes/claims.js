@@ -42,7 +42,12 @@ const createForSchema = claimSchema.keys({
   eventId: id.allow(null),
   distanceKm: km.when("kind", { is: "trajet", otherwise: Joi.forbidden() }),
 });
-const listSchema = Joi.object({ evenement: id, statut: Joi.string().valid(...claims.STATUSES.map((s) => s.key)) });
+// mien : seulement ses propres demandes (« Mes défraiements », même pour la trésorerie)
+const listSchema = Joi.object({
+  evenement: id,
+  statut: Joi.string().valid(...claims.STATUSES.map((s) => s.key)),
+  mien: Joi.boolean(),
+});
 
 const claimId = (req) => parseId(req.params.id, "Demande introuvable");
 
@@ -52,7 +57,7 @@ router.get(
   handle(async (req, res) => {
     const q = validate(listSchema, req.query);
     const [list, vehicleTypes] = await Promise.all([
-      claims.listClaims({ eventId: q.evenement, status: q.statut, userId: readsAll(req) ? null : req.member.id }),
+      claims.listClaims({ eventId: q.evenement, status: q.statut, userId: readsAll(req) && !q.mien ? null : req.member.id }),
       claims.listVehicleTypes(),
     ]);
     res.json({ claims: list, vehicleTypes, statuses: claims.STATUSES });
