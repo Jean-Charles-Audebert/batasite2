@@ -49,6 +49,9 @@ export const AgendaPage = () => {
       <div className="page-head">
         <h1>Agenda</h1>
         <div className="page-actions">
+          <Link to="/agenda/abonnement" className="btn btn-secondary">
+            S'abonner
+          </Link>
           <Link to="/agenda/statistiques" className="btn btn-secondary">
             Statistiques
           </Link>

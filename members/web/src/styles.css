@@ -61,6 +61,7 @@ a {
   padding: 0.7rem 1.1rem;
   font: inherit;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -1908,4 +1909,11 @@ input[type="color"] {
   font-size: 0.85rem;
   color: var(--muted);
   font-weight: 500;
+}
+
+.help-list {
+  margin: 0.75rem 0 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
 }

@@ -15,6 +15,7 @@ const { router: lightsRouter } = require("./routes/lights");
 const { router: adminRouter } = require("./routes/admin");
 const { router: eventsRouter } = require("./routes/events");
 const { router: eventSeriesRouter } = require("./routes/eventSeries");
+const { router: calendarRouter } = require("./routes/calendar");
 const { router: eventResponsesRouter } = require("./routes/eventResponses");
 
 const createApp = () => {
@@ -41,6 +42,7 @@ const createApp = () => {
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/lights", lightsRouter);
   app.use("/api/admin", adminRouter);
+  app.use("/api/calendrier", calendarRouter);
   app.use("/api/events/series", eventSeriesRouter);
   app.use("/api/events/:id", eventResponsesRouter);
   app.use("/api/events", eventsRouter);

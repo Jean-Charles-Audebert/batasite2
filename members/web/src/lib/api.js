@@ -111,6 +111,13 @@ export const lightsApi = {
   giveBack: (id) => api("POST", `/lights/${id}/return`),
 };
 
+export const calendarApi = {
+  status: () => api("GET", "/calendrier/abonnement"),
+  create: () => api("POST", "/calendrier/abonnement"),
+  remove: () => api("DELETE", "/calendrier/abonnement"),
+  eventFileUrl: (id) => `/api/calendrier/evenements/${id}.ics`,
+};
+
 export const eventsApi = {
   list: (past = false) => api("GET", `/events${past ? "?passes=1" : ""}`),
   get: (id) => api("GET", `/events/${id}`),

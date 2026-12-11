@@ -103,6 +103,12 @@ const listEvents = async (viewerId, { past = false } = {}) => {
   return list.map((e) => ({ ...e, responses: summaries.get(e.id) }));
 };
 
+// Flux d'abonnement : les deux derniers mois et tout l'avenir
+const listForCalendar = async () => {
+  const { rows } = await pool.query(`${SELECT} WHERE e.starts_at >= now() - interval '60 days' ORDER BY e.starts_at LIMIT 1000`);
+  return withLeaders(pool, rows);
+};
+
 const getEvent = async (id, db = pool) => {
   const { rows } = await db.query(`${SELECT} WHERE e.id = $1`, [id]);
   if (!rows.length) throw new HttpError(404, "Événement introuvable");
@@ -236,4 +242,4 @@ const deleteEvent = (id, actor) =>
 // Les notes du bureau ne sont lues que par les meneurs et le bureau
 const forViewer = (member) => (event) => (hasPermission(member, "events.manage") ? event : { ...event, bureauNotes: undefined });
 
-module.exports = { KINDS, KIND_KEYS, STATUSES, STATUS_KEYS, forViewer, listEvents, getEvent, createEvent, updateEvent, deleteEvent, setLeaders, setSets };
+module.exports = { KINDS, KIND_KEYS, STATUSES, STATUS_KEYS, forViewer, listEvents, listForCalendar, getEvent, createEvent, updateEvent, deleteEvent, setLeaders, setSets };

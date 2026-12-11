@@ -12,6 +12,7 @@ import { PrestationFacts } from "./PrestationFacts";
 import { SetsCard } from "./SetsCard";
 import { PlaceMap } from "./PlaceMap";
 import { WeatherCard } from "./WeatherCard";
+import { AddToCalendar } from "./AddToCalendar";
 
 /**
  * Fiche d'un événement : informations pour tous ; modification, annulation et suppression
@@ -160,6 +161,7 @@ export const EventPage = () => {
               </>
             )}
           </dl>
+          <AddToCalendar eventId={e.id} />
           {e.description && <p className="event-description">{e.description}</p>}
           {e.practicalInfo && (
             <>
