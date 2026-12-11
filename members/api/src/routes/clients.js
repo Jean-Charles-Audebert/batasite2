@@ -23,7 +23,7 @@ const clientFields = {
     .pattern(/^[\d ]{9,17}$/)
     .allow("", null)
     .messages({ "string.pattern.base": "SIRET : 14 chiffres" }),
-  email: Joi.string().trim().email().max(160).allow("", null),
+  email: Joi.string().trim().email().max(160).allow("", null).messages({ "string.email": "Adresse e-mail invalide" }),
   phone: text(30),
   notes: text(2000),
   archived: Joi.boolean(),
@@ -33,7 +33,7 @@ const clientUpdate = Joi.object(clientFields).min(1).messages({ "object.min": "A
 const contactFields = {
   name: Joi.string().trim().min(1).max(120),
   role: text(120),
-  email: Joi.string().trim().email().max(160).allow("", null),
+  email: Joi.string().trim().email().max(160).allow("", null).messages({ "string.email": "Adresse e-mail invalide" }),
   phone: text(30),
   isPrimary: Joi.boolean(),
 };

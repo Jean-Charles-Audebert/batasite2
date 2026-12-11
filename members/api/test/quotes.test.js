@@ -123,3 +123,26 @@ test("envoi, relances, acceptation ; un devis envoyé est figé ; le bureau cons
       s,
     );
 });
+
+test("devis en PDF avec les coordonnées de l'association ; coordonnées modifiables par la Com' Tour seulement", async () => {
+  const tour = await loginAs("elu_tour");
+  const [sent] = (await tour.get("/api/tour/devis?statut=envoye")).body.quotes;
+  const res = await tour.get(`/api/tour/devis/${sent.id}/pdf`).buffer(true).parse((r, done) => {
+    const chunks = [];
+    r.on("data", (c) => chunks.push(c));
+    r.on("end", () => done(null, Buffer.concat(chunks)));
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.headers["content-type"], /application\/pdf/);
+  assert.match(res.headers["content-disposition"], new RegExp(`${sent.number}\\.pdf`));
+  assert.equal(res.body.subarray(0, 5).toString(), "%PDF-");
+
+  const org = (await tour.get("/api/tour/association")).body;
+  assert.equal(org.name, "Batala Démo");
+  const bureau = await loginAs("bureau");
+  assert.equal((await bureau.patch("/api/tour/association").send({ phone: "05 11 11 11 11" })).status, 403);
+  assert.equal((await tour.patch("/api/tour/association").send({ siret: "abc" })).status, 400);
+  const saved = (await tour.patch("/api/tour/association").send({ phone: "05 11 11 11 11", website: "" })).body;
+  assert.deepEqual([saved.phone, saved.website, saved.name], ["05 11 11 11 11", null, "Batala Démo"]);
+  assert.equal((await (await loginAs("membre")).get(`/api/tour/devis/${sent.id}/pdf`)).status, 403);
+});

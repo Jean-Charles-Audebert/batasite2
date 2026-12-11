@@ -4,6 +4,9 @@ const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const quotes = require("../tour/quotes");
 const reminders = require("../tour/quoteReminders");
+const { getClient } = require("../tour/clients");
+const { getOrganization } = require("../tour/organization");
+const { quotePdf } = require("../tour/quotePdf");
 
 /**
  * Tour : devis et leurs relances. Le bureau consulte, la commission Tour gère.
@@ -63,6 +66,18 @@ router.get(
 router.get(
   "/:id",
   handle(async (req, res) => res.json(await quotes.getQuote(quoteId(req)))),
+);
+
+// Le devis en PDF, à envoyer au client (un brouillon porte un filigrane)
+router.get(
+  "/:id/pdf",
+  handle(async (req, res) => {
+    const quote = await quotes.getQuote(quoteId(req));
+    const [client, org] = await Promise.all([getClient(quote.client.id), getOrganization()]);
+    res.type("application/pdf");
+    res.set("Content-Disposition", `inline; filename="${quote.number}.pdf"`);
+    quotePdf(quote, client, org).pipe(res);
+  }),
 );
 
 router.post(

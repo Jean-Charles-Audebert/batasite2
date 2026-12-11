@@ -53,7 +53,28 @@ const QUOTES = [
   ],
 ];
 
+// Coordonnées fictives de l'association, pour l'en-tête et le pied de page des devis
+const ORGANIZATION = {
+  name: "Batala Démo",
+  address: "1 rue de l'Exemple",
+  postal_code: "17000",
+  city: "La Rochelle",
+  email: "contact@batala-exemple.fr",
+  phone: "05 00 00 00 00",
+  siret: "000 000 000 00000",
+  rna: "W000000000",
+  legal_notes: "Association loi 1901 (coordonnées fictives de démonstration) — TVA non applicable, article 293 B du CGI.",
+  quote_terms:
+    "Repas et boissons pour les musiciens à la charge de l'organisateur. Acompte de 30 % à la signature, solde à réception " +
+    "de la facture. Devis à retourner daté et signé, avec la mention « Bon pour accord ».",
+};
+
 const seedQuotes = async (db) => {
+  const keys = Object.keys(ORGANIZATION);
+  await db.query(
+    `UPDATE organization SET ${keys.map((k, i) => `${k} = $${i + 1}`).join(", ")}`,
+    keys.map((k) => ORGANIZATION[k]),
+  );
   const counters = {};
   for (const [clientName, eventTitle, title, created, status, sentAfter, lines] of QUOTES) {
     const { rows: client } = await db.query(

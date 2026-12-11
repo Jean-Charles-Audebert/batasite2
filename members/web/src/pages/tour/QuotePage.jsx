@@ -127,6 +127,11 @@ export const QuotePage = () => {
             🥁 <Link to={`/agenda/${quote.event.id}`}>{quote.event.title}</Link>
           </p>
         )}
+        <p>
+          <a className="btn btn-secondary btn-small" href={tourApi.quotePdfUrl(quote.id)} target="_blank" rel="noreferrer">
+            📄 {draft ? "Aperçu PDF" : "PDF du devis"}
+          </a>
+        </p>
         {canManage && (
           <div className="form-actions start">
             {ACTIONS[quote.status].map(([status, label, style]) => (
