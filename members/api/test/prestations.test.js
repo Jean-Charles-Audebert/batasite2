@@ -89,3 +89,57 @@ test("modifier et vider les détails ; validation", async () => {
   assert.equal((await meneur.patch(`/api/events/${id}`).send({ status: "reporte" })).status, 400);
   assert.equal((await (await loginAs("membre")).patch(`/api/events/${id}`).send({ meal: "X" })).status, 403);
 });
+
+test("logistique : programme, covoiturage, parking et camion visibles de tous", async () => {
+  const membre = await loginAs("membre");
+  const { id } = await prestation(membre, "Carnaval de Ville-Exemple");
+  const { event, setKinds } = (await membre.get(`/api/events/${id}`)).body;
+  assert.deepEqual(
+    event.sets.map((s) => [s.startTime, s.kind]),
+    [["14:00", "deambulation"], ["16:00", "statique"], ["17:15", "deambulation"]]
+  );
+  assert.equal(setKinds.length, 2);
+  assert.equal(event.carpoolPoint, "Parking du stade, La Rochelle");
+  assert.ok(event.parking);
+  assert.equal(event.truck, true);
+  assert.ok(event.truckDriver.displayName);
+  const fete = await prestation(membre, "Fête de quartier");
+  assert.equal(fete.truck, true);
+  assert.equal(fete.truckDriver, null, "chauffeur à trouver");
+});
+
+test("programme : remplacé en entier et rangé par horaire ; validation", async () => {
+  const meneur = await loginAs("meneur");
+  const { id } = await prestation(meneur, "Fête de quartier");
+  const res = await meneur.put(`/api/events/${id}/sets`).send({
+    sets: [
+      { startTime: "18:00", kind: "statique", place: "Scène du parc" },
+      { startTime: "16:30", endTime: "17:30", kind: "deambulation", place: "" },
+    ],
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    res.body.event.sets.map((s) => [s.startTime, s.endTime, s.place]),
+    [["16:30", "17:30", null], ["18:00", null, "Scène du parc"]]
+  );
+  const bad = (sets) => meneur.put(`/api/events/${id}/sets`).send({ sets });
+  assert.equal((await bad([{ startTime: "18:00", endTime: "17:00", kind: "statique" }])).status, 400);
+  assert.equal((await bad([{ startTime: "18:00", kind: "parade" }])).status, 400);
+  assert.equal((await (await loginAs("membre")).put(`/api/events/${id}/sets`).send({ sets: [] })).status, 403);
+  assert.deepEqual((await bad([])).body.event.sets, []);
+});
+
+test("camion : un chauffeur suppose un camion ; retirer le camion retire le chauffeur", async () => {
+  const meneur = await loginAs("meneur");
+  const me = (await meneur.get("/api/auth/me")).body.member.id;
+  const { id } = await prestation(meneur, "Fête de quartier");
+  let res = await meneur.patch(`/api/events/${id}`).send({ truckDriverId: me });
+  assert.equal(res.body.event.truckDriver.id, me);
+  res = await meneur.patch(`/api/events/${id}`).send({ truck: false });
+  assert.equal(res.body.event.truckDriver, null);
+  assert.equal((await meneur.patch(`/api/events/${id}`).send({ truckDriverId: me })).status, 400);
+  assert.equal((await meneur.patch(`/api/events/${id}`).send({ truck: true, truckDriverId: 999999 })).status, 400);
+  res = await meneur.patch(`/api/events/${id}`).send({ truck: true, carpoolPoint: "Place de Verdun", parking: "" });
+  assert.equal(res.body.event.carpoolPoint, "Place de Verdun");
+  assert.equal(res.body.event.parking, null);
+});

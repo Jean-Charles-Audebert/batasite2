@@ -29,12 +29,22 @@ const DETAILS = {
     costume_bottom: "Pantalon noir",
     meal: "Goûter offert par l'organisateur après la prestation",
     drinks: "Eau fournie sur le parcours",
-    practical_info: "Parking réservé derrière la mairie : donner le nom de l'association à l'entrée.",
+    practical_info: "Prévoir des bouchons d'oreille et une gourde.",
+    carpool_point: "Parking du stade, La Rochelle",
+    parking: "Parking réservé derrière la mairie : donner le nom de l'association à l'entrée.",
+    truck: true,
     bureau_notes: "Contrat signé. Facture à envoyer au service animation de la mairie après la prestation.",
   },
-  "Fête de quartier": { meeting_time: "15:30", fee_note: "Au chapeau", costume_top: "T-shirt noir", costume_bottom: "Jean" },
+  "Fête de quartier": { meeting_time: "15:30", fee_note: "Au chapeau", costume_top: "T-shirt noir", costume_bottom: "Jean", truck: true },
   "Marché de Noël": { fee_amount: 200, costume_top: "Pull de Noël", costume_bottom: "Pantalon noir" },
 };
+
+// Programme du Carnaval : [début, fin, type, lieu]
+const CARNAVAL_SETS = [
+  ["14:00", "15:30", "deambulation", "Centre-ville, départ place de la Mairie"],
+  ["16:00", "16:45", "statique", "Place de la Mairie"],
+  ["17:15", "18:00", "deambulation", "Retour vers le parc"],
+];
 
 // Jour J (heure de Paris) + n jours, à l'heure donnée
 const at = (time) => `((now() AT TIME ZONE 'Europe/Paris')::date + $1::int + ${time}::time) AT TIME ZONE 'Europe/Paris'`;
@@ -158,6 +168,17 @@ const seedEvents = async (db, creatorId) => {
     await db.query(`UPDATE events SET ${keys.map((k, n) => `${k} = $${n + 2}`).join(", ")} WHERE title = $1`, [
       title,
       ...Object.values(details),
+    ]);
+  }
+  const { rows: carnaval } = await db.query("SELECT id FROM events WHERE title = 'Carnaval de Ville-Exemple'");
+  await db.query("UPDATE events SET truck_driver_id = $2 WHERE id = $1", [carnaval[0].id, creatorId]);
+  for (const [start, end, kind, place] of CARNAVAL_SETS) {
+    await db.query("INSERT INTO event_sets (event_id, start_time, end_time, kind, place) VALUES ($1, $2, $3, $4, $5)", [
+      carnaval[0].id,
+      start,
+      end,
+      kind,
+      place,
     ]);
   }
   await seedSeries(db, venueIds, creatorId);

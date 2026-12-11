@@ -1779,3 +1779,17 @@ input[type="color"] {
   margin-top: 1rem;
   padding: 0.25rem 0.9rem 0.5rem;
 }
+
+.sets {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.set-row {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 0.75rem;
+  padding: 0 0 0.5rem;
+}

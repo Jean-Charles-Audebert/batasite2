@@ -41,7 +41,8 @@ export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
       .catch(() => {});
   }, []);
 
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setValue = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+  const set = (key) => (e) => setValue(key, e.target.value);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -159,7 +160,7 @@ export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
           </div>
         )}
       </div>
-      {form.kind === "prestation" && <PrestationFields form={form} set={set} />}
+      {form.kind === "prestation" && <PrestationFields form={form} set={set} setValue={setValue} />}
       <label htmlFor="ef-desc">Description</label>
       <textarea id="ef-desc" rows="3" maxLength={2000} value={form.description} onChange={set("description")} />
       <p className="form-error" role="alert">

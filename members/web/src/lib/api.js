@@ -121,6 +121,7 @@ export const eventsApi = {
   withdraw: (id) => api("DELETE", `/events/${id}/reponse`),
   addGuest: (id, name) => api("POST", `/events/${id}/invites`, { name }),
   removeGuest: (id, guestId) => api("DELETE", `/events/${id}/invites/${guestId}`),
+  setSets: (id, sets) => api("PUT", `/events/${id}/sets`, { sets }),
   setLeaders: (id, leaders) => api("PUT", `/events/${id}/leaders`, { leaders }),
   venues: () => api("GET", "/events/venues"),
   createVenue: (data) => api("POST", "/events/venues", data),

@@ -12,7 +12,9 @@ export const PrestationFacts = ({ event: e }) => {
   const costume = [e.costumeTop, e.costumeBottom].filter(Boolean).join(" · ");
   const rows = [
     ["Rendez-vous", hour(e.meetingTime)],
-    ["Départ", hour(e.departureTime)],
+    ["Départ", [hour(e.departureTime), e.carpoolPoint].filter(Boolean).join(" · ")],
+    ["Parking", e.parking],
+    ["Camion", e.truck && (e.truckDriver ? `Oui, conduit par ${e.truckDriver.displayName}` : "Oui, chauffeur à trouver")],
     ["Cachet", feeLabel(e)],
     ["Costume", costume],
     ["Repas", e.meal],

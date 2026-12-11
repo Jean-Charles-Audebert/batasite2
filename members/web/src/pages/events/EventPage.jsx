@@ -8,6 +8,7 @@ import { ResponsesPanel } from "./ResponsesPanel";
 import { Avatar } from "../../components/Identity";
 import { KIND_ICONS, STATUS_CHIPS, dayLabel, hoursLabel, isClosed } from "./format";
 import { PrestationFacts } from "./PrestationFacts";
+import { SetsCard } from "./SetsCard";
 
 /**
  * Fiche d'un événement : informations pour tous ; modification, annulation et suppression
@@ -186,7 +187,10 @@ export const EventPage = () => {
         </div>
       )}
       {!editing && (
-        <ResponsesPanel event={e} responses={data.responses} pupitres={data.pupitres} onChange={(responses) => setData({ ...data, responses })} />
+        <>
+          {e.kind === "prestation" && <SetsCard event={e} setKinds={data.setKinds} canManage={canManage} onSaved={(event) => setData({ ...data, event })} />}
+          <ResponsesPanel event={e} responses={data.responses} pupitres={data.pupitres} onChange={(responses) => setData({ ...data, responses })} />
+        </>
       )}
     </article>
   );

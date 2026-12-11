@@ -7,6 +7,7 @@ const { displayName, hasPermission } = require("../auth/permissions");
 const { audit } = require("../lib/audit");
 const { leadersOf, replaceLeaders } = require("./leaders");
 const { summariesOf } = require("./responses");
+const { setsOf, replaceSets } = require("./sets");
 
 const KINDS = Object.freeze([
   { key: "repetition", label: "Répétition" },
@@ -17,11 +18,13 @@ const KIND_KEYS = KINDS.map((k) => k.key);
 
 const SELECT = `
   SELECT e.*, v.name AS venue_name, v.address AS venue_address, s.title AS series_title,
-         u.first_name, u.last_name, u.nickname
+         u.first_name, u.last_name, u.nickname,
+         td.first_name AS driver_first_name, td.last_name AS driver_last_name, td.nickname AS driver_nickname
     FROM events e
     LEFT JOIN venues v ON v.id = e.venue_id
     LEFT JOIN event_series s ON s.id = e.series_id
-    LEFT JOIN users u ON u.id = e.created_by`;
+    LEFT JOIN users u ON u.id = e.created_by
+    LEFT JOIN users td ON td.id = e.truck_driver_id`;
 
 // Statuts : « à confirmer » sert à recueillir les dispos d'une prestation ; « sans suite » la clôt sans qu'elle ait lieu
 const STATUSES = Object.freeze([
@@ -57,6 +60,15 @@ const toEvent = (row) => ({
   drinks: row.drinks,
   practicalInfo: row.practical_info,
   bureauNotes: row.bureau_notes,
+  carpoolPoint: row.carpool_point,
+  parking: row.parking,
+  truck: row.truck,
+  truckDriver: row.truck_driver_id
+    ? {
+        id: row.truck_driver_id,
+        displayName: displayName({ first_name: row.driver_first_name, last_name: row.driver_last_name, nickname: row.driver_nickname }),
+      }
+    : null,
   createdBy: row.created_by ? { id: row.created_by, displayName: displayName(row) } : null,
 });
 
@@ -81,7 +93,8 @@ const listEvents = async (viewerId, { past = false } = {}) => {
 const getEvent = async (id, db = pool) => {
   const { rows } = await db.query(`${SELECT} WHERE e.id = $1`, [id]);
   if (!rows.length) throw new HttpError(404, "Événement introuvable");
-  return (await withLeaders(db, rows))[0];
+  const [event] = await withLeaders(db, rows);
+  return { ...event, sets: await setsOf(db, id) };
 };
 
 const setLeaders = (id, leaders, actor) =>
@@ -89,6 +102,14 @@ const setLeaders = (id, leaders, actor) =>
     await getEvent(id, db);
     await replaceLeaders(db, id, leaders);
     await audit(db, { actorId: actor.id, action: "event.leaders", targetType: "event", targetId: id, details: { count: leaders.length } });
+    return getEvent(id, db);
+  });
+
+const setSets = (id, sets, actor) =>
+  withTransaction(async (db) => {
+    await getEvent(id, db);
+    await replaceSets(db, id, sets);
+    await audit(db, { actorId: actor.id, action: "event.sets", targetType: "event", targetId: id, details: { count: sets.length } });
     return getEvent(id, db);
   });
 
@@ -113,6 +134,10 @@ const COLUMNS = {
   drinks: "drinks",
   practicalInfo: "practical_info",
   bureauNotes: "bureau_notes",
+  carpoolPoint: "carpool_point",
+  parking: "parking",
+  truck: "truck",
+  truckDriverId: "truck_driver_id",
 };
 
 const checkVenue = async (db, venueId) => {
@@ -121,9 +146,19 @@ const checkVenue = async (db, venueId) => {
   if (!rows.length) throw new HttpError(400, "Lieu inconnu");
 };
 
+// Chauffeur du camion : un membre actif ; sans camion, pas de chauffeur
+const checkTruck = async (db, data, current) => {
+  if (data.truck === false) data.truckDriverId = null;
+  if (!data.truckDriverId) return;
+  if (!("truck" in data ? data.truck : current?.truck)) throw new HttpError(400, "Un chauffeur suppose qu'un camion est prévu");
+  const { rows } = await db.query("SELECT 1 FROM users WHERE id = $1 AND status = 'actif'", [data.truckDriverId]);
+  if (!rows.length) throw new HttpError(400, "Chauffeur inconnu ou inactif");
+};
+
 const createEvent = (data, actor) =>
   withTransaction(async (db) => {
     await checkVenue(db, data.venueId);
+    await checkTruck(db, data);
     const keys = Object.keys(COLUMNS).filter((k) => k in data);
     const { rows } = await db.query(
       `INSERT INTO events (${keys.map((k) => COLUMNS[k]).join(", ")}, created_by)
@@ -138,6 +173,7 @@ const updateEvent = (id, changes, actor) =>
   withTransaction(async (db) => {
     const current = await getEvent(id, db);
     await checkVenue(db, changes.venueId);
+    await checkTruck(db, changes, current);
     // Un lieu habituel et un lieu ponctuel s'excluent
     if (changes.venueId) changes.place = null;
     if (changes.place) changes.venueId = null;
@@ -166,4 +202,4 @@ const deleteEvent = (id, actor) =>
 // Les notes du bureau ne sont lues que par les meneurs et le bureau
 const forViewer = (member) => (event) => (hasPermission(member, "events.manage") ? event : { ...event, bureauNotes: undefined });
 
-module.exports = { KINDS, KIND_KEYS, STATUSES, STATUS_KEYS, forViewer, listEvents, getEvent, createEvent, updateEvent, deleteEvent, setLeaders };
+module.exports = { KINDS, KIND_KEYS, STATUSES, STATUS_KEYS, forViewer, listEvents, getEvent, createEvent, updateEvent, deleteEvent, setLeaders, setSets };

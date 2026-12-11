@@ -7,6 +7,7 @@ const { responsesOf } = require("../events/responses");
 const { PUPITRES } = require("../lib/pupitres");
 const { pool } = require("../db/pool");
 const venues = require("../events/venues");
+const { SET_KINDS, SET_KIND_KEYS } = require("../events/sets");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -37,9 +38,13 @@ const fields = {
   drinks: text(200),
   practicalInfo: text(2000),
   bureauNotes: text(2000),
+  carpoolPoint: text(200),
+  parking: text(200),
+  truck: Joi.boolean(),
+  truckDriverId: Joi.number().integer().positive().allow(null),
 };
 // Textes qu'on peut vider en modification
-const CLEARABLE = { place: 200, theme: 120, description: 2000, feeNote: 120, costumeTop: 120, costumeBottom: 120, meal: 200, drinks: 200, practicalInfo: 2000, bureauNotes: 2000 };
+const CLEARABLE = { place: 200, theme: 120, description: 2000, feeNote: 120, costumeTop: 120, costumeBottom: 120, meal: 200, drinks: 200, practicalInfo: 2000, bureauNotes: 2000, carpoolPoint: 200, parking: 200 };
 // Un lieu habituel ou un autre lieu, pas les deux (un champ vide ou null ne compte pas)
 const onePlace = (value, helpers) =>
   value.venueId && value.place ? helpers.message("Choisissez un lieu habituel ou un autre lieu, pas les deux") : value;
@@ -103,6 +108,7 @@ router.get(
     res.json({
       kinds: events.KINDS,
       statuses: events.STATUSES,
+      setKinds: SET_KINDS,
       pupitres: PUPITRES,
       event: events.forViewer(req.member)(event),
       responses: await responsesOf(pool, event.id, req.member.id),
@@ -141,6 +147,29 @@ router.put(
   handle(async (req, res) => {
     const { leaders } = validate(leaderSchema, req.body);
     res.json({ event: await events.setLeaders(parseId(req.params.id, "Événement introuvable"), leaders, req.member) });
+  })
+);
+
+// PUT /api/events/:id/sets : programme complet, rangé par horaire
+const setSchema = Joi.object({
+  sets: Joi.array()
+    .items(
+      Joi.object({
+        startTime: time.required(),
+        endTime: time.allow(null, ""),
+        kind: Joi.string().valid(...SET_KIND_KEYS).required(),
+        place: Joi.string().trim().max(200).allow(null, ""),
+      }).custom((s, helpers) => (s.endTime && s.endTime <= s.startTime ? helpers.message("La fin d'un passage doit suivre son début") : s))
+    )
+    .max(20)
+    .required(),
+});
+router.put(
+  "/:id/sets",
+  canManage,
+  handle(async (req, res) => {
+    const { sets } = validate(setSchema, req.body);
+    res.json({ event: await events.setSets(parseId(req.params.id, "Événement introuvable"), sets, req.member) });
   })
 );
 
