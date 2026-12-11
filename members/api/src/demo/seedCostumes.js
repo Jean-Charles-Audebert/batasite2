@@ -1,6 +1,7 @@
 /**
  * Jeu de démo des costumes : trois collections fictives (dont une retirée), leurs pièces par variante
- * et un stock par taille ; les photos sont des dessins simples générés (jamais de vraies photos).
+ * un stock par taille (taille unique pour les accessoires) et la tenue « Rouge et noir » attribuée à la plupart
+ * des membres ; les photos sont des dessins simples générés (jamais de vraies photos).
  */
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const SPREAD = [2, 5, 9, 9, 5, 2]; // répartition habituelle des tailles, à multiplier
@@ -67,8 +68,12 @@ const seedCostumes = async (db, rand) => {
         "INSERT INTO costume_pieces (collection_id, name, part, variant) VALUES ($1, $2, $3, $4) RETURNING id",
         [rows[0].id, pieceName, part, variant],
       );
-      for (const [i, size] of SIZES.entries()) {
-        const quantity = Math.max(0, Math.round(SPREAD[i] * factor * (0.6 + rand() * 0.6)) - (retired ? 2 : 0));
+      const stock = SIZES.map((size, i) => [
+        size,
+        Math.max(0, Math.round(SPREAD[i] * factor * (0.6 + rand() * 0.6)) - (retired ? 2 : 0)),
+      ]);
+      const sizes = part === "accessoire" ? [["UNIQUE", stock.reduce((sum, [, q]) => sum + q, 0)]] : stock;
+      for (const [size, quantity] of sizes) {
         if (quantity)
           await db.query("INSERT INTO costume_stock (piece_id, size, quantity) VALUES ($1, $2, $3)", [
             piece[0].id,
@@ -82,4 +87,41 @@ const seedCostumes = async (db, rand) => {
   return created;
 };
 
-module.exports = { seedCostumes, svgCostume };
+/**
+ * Tenue « Rouge et noir » de la saison pour ~80 % des membres actifs (dont « Membre »), dans la taille de leur profil
+ * si elle reste en stock ; deux membres n'ont pas rendu celle de la saison passée.
+ */
+const seedAssignments = async (db, rand) => {
+  const { rows: seasons } = await db.query("SELECT id, is_current FROM seasons ORDER BY start_date");
+  const current = seasons.find((s) => s.is_current).id;
+  const previous = seasons.find((s) => !s.is_current).id;
+  const { rows: pieces } = await db.query(
+    `SELECT p.id, p.part, p.variant, s.size, s.quantity FROM costume_pieces p
+       JOIN costume_collections c ON c.id = p.collection_id JOIN costume_stock s ON s.piece_id = p.id
+      WHERE c.name = 'Rouge et noir'`,
+  );
+  const left = new Map(pieces.map((p) => [`${p.id}:${p.size}`, p.quantity]));
+  const { rows: users } = await db.query(
+    "SELECT id, demo_persona, costume_top_size, costume_bottom_size FROM users WHERE status = 'actif' ORDER BY id",
+  );
+  let count = 0;
+  for (const [i, u] of users.entries()) {
+    if (u.demo_persona !== "membre" && rand() > 0.8) continue;
+    const variant = rand() < 0.6 ? "Filles" : "Garçons";
+    const season = i % 29 === 3 ? previous : current;
+    const wanted = { haut: u.costume_top_size, bas: u.costume_bottom_size, accessoire: "UNIQUE" };
+    for (const p of pieces.filter((x) => (!x.variant || x.variant === variant) && x.size === wanted[x.part])) {
+      const key = `${p.id}:${p.size}`;
+      if (!left.get(key)) continue;
+      left.set(key, left.get(key) - 1);
+      await db.query(
+        "INSERT INTO costume_assignments (piece_id, size, user_id, season_id, assigned_on) VALUES ($1, $2, $3, $4, $5)",
+        [p.id, p.size, u.id, season, season === current ? "2026-10-05" : "2025-10-06"],
+      );
+      count += 1;
+    }
+  }
+  return count;
+};
+
+module.exports = { seedCostumes, seedAssignments, svgCostume };

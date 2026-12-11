@@ -5,6 +5,7 @@ const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const { imageUpload } = require("../lib/imageUpload");
 const collections = require("../costumes/collections");
+const assignments = require("../costumes/assignments");
 
 /**
  * Costumes : collections, pièces et stock. Consultables par tous les membres, gérés par la commission Costume.
@@ -125,6 +126,59 @@ router.put(
   handle(async (req, res) => {
     const { sizes } = validate(stockSchema, req.body);
     res.json({ collection: await collections.setStock(pieceId(req), sizes, req.member) });
+  }),
+);
+
+// ------------------------------------------------------------------ Attributions de la saison
+const assignSchema = Joi.object({
+  userId: Joi.number().integer().positive().required(),
+  items: Joi.array()
+    .items(
+      Joi.object({ pieceId: Joi.number().integer().positive().required(), size: Joi.string().trim().min(1).max(20).required() }),
+    )
+    .min(1)
+    .max(20)
+    .unique("pieceId")
+    .required()
+    .messages({ "array.min": "Choisissez au moins une pièce", "array.unique": "Une même pièce est choisie deux fois" }),
+});
+const suggestionSchema = Joi.object({
+  userId: Joi.number().integer().positive().required(),
+  variant: Joi.string().trim().max(40).allow(""),
+});
+
+// Qui porte quoi dans cette collection (attributions pas encore rendues)
+router.get(
+  "/:id/attributions",
+  handle(async (req, res) => res.json({ assignments: await assignments.listForCollection(collectionId(req)) })),
+);
+
+// Tailles proposées pour habiller un membre (d'après son profil et le stock disponible)
+router.get(
+  "/:id/suggestion",
+  canManage,
+  handle(async (req, res) => {
+    const { userId, variant } = validate(suggestionSchema, req.query);
+    res.json(await assignments.suggest(collectionId(req), userId, variant || null));
+  }),
+);
+
+router.post(
+  "/:id/attributions",
+  canManage,
+  handle(async (req, res) => {
+    const { userId, items } = validate(assignSchema, req.body);
+    const created = await assignments.assign(collectionId(req), userId, items, req.member);
+    res.status(201).json({ created, collection: await collections.getCollection(collectionId(req)) });
+  }),
+);
+
+router.post(
+  "/attributions/:assignmentId/retour",
+  canManage,
+  handle(async (req, res) => {
+    await assignments.giveBack(parseId(req.params.assignmentId, "Attribution introuvable"), req.member);
+    res.json({ ok: true });
   }),
 );
 

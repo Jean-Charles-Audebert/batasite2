@@ -3,13 +3,13 @@ import { costumesApi } from "../../lib/api";
 import { PieceForm } from "./PieceForm";
 import { StockEditor } from "./StockEditor";
 
-// Stock d'une pièce : « S ×4 · M ×9 … »
+// Stock d'une pièce, par taille : disponibles / total
 export const StockChips = ({ stock }) =>
   stock.length ? (
     <span className="stock-chips">
       {stock.map((s) => (
-        <span key={s.size} className="chip">
-          {s.size} <span className="muted">×{s.quantity}</span>
+        <span key={s.size} className={`chip ${s.available ? "" : "chip-off"}`} title={`${s.available} disponible(s) sur ${s.quantity}`}>
+          {s.size} <span className="muted">{s.available}/{s.quantity}</span>
         </span>
       ))}
     </span>
@@ -43,7 +43,9 @@ export const PieceRow = ({ collection, piece, parts, canManage, onChange }) => {
         <span>
           <strong>{piece.name}</strong> <span className="muted small">{part}</span>
         </span>
-        <span className="small">{piece.total} en stock</span>
+        <span className="small">
+          {piece.available} dispo sur {piece.total}
+        </span>
       </div>
       {mode === null && <StockChips stock={piece.stock} />}
       {mode === "stock" && <StockEditor piece={piece} onCancel={() => setMode(null)} onSaved={saved} />}

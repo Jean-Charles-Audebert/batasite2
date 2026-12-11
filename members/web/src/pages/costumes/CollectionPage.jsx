@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from "react-router";
 import { costumesApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { CollectionForm } from "./CollectionForm";
+import { DressMember } from "./DressMember";
 import { PieceForm } from "./PieceForm";
 import { PieceRow } from "./PieceRow";
+import { WearersCard } from "./WearersCard";
 
 /**
  * Fiche d'une collection : photo, description, pièces par variante et stock par taille.
@@ -16,13 +18,20 @@ export const CollectionPage = () => {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [mode, setMode] = useState(null); // "edit" | "piece"
+  const [mode, setMode] = useState(null); // "edit" | "piece" | "dress"
+  const [assignments, setAssignments] = useState([]);
 
-  useEffect(() => {
-    costumesApi
-      .get(id)
-      .then(setData)
+  // Collection (stock disponible compris) et qui la porte, rechargés après chaque attribution ou retour
+  const reload = () =>
+    Promise.all([costumesApi.get(id), costumesApi.assignments(id)])
+      .then(([collection, list]) => {
+        setData(collection);
+        setAssignments(list.assignments);
+      })
       .catch((err) => setError(err.message));
+  useEffect(() => {
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   if (error && !data) return <p className="form-error">{error}</p>;
@@ -61,8 +70,26 @@ export const CollectionPage = () => {
           <CollectionForm collection={c} onCancel={() => setMode(null)} onSaved={update} />
         </div>
       )}
+      {canManage && mode === "dress" && (
+        <div className="card">
+          <h2>Habiller un membre</h2>
+          <DressMember
+            collection={c}
+            onCancel={() => setMode(null)}
+            onDone={() => {
+              setMode(null);
+              reload();
+            }}
+          />
+        </div>
+      )}
       {canManage && mode === null && (
         <div className="form-actions start">
+          {!c.retired && (
+            <button type="button" className="btn btn-primary btn-small" onClick={() => setMode("dress")}>
+              Habiller un membre
+            </button>
+          )}
           <button type="button" className="btn btn-secondary btn-small" onClick={() => setMode("edit")}>
             Modifier
           </button>
@@ -112,6 +139,7 @@ export const CollectionPage = () => {
           </div>
         ))}
       {!c.pieces.length && <p className="muted">Aucune pièce dans cette collection.</p>}
+      {c.pieces.length > 0 && <WearersCard assignments={assignments} canManage={canManage} onChange={reload} />}
 
       {canManage &&
         (mode === "piece" ? (

@@ -13,7 +13,7 @@ const path = require("path");
 const { AVATAR_DIR, saveAvatar } = require("../lib/avatars");
 const { svgAvatar } = require("./avatarArt");
 const { seedEvents } = require("./seedEvents");
-const { seedCostumes, svgCostume } = require("./seedCostumes");
+const { seedCostumes, seedAssignments, svgCostume } = require("./seedCostumes");
 
 // Générateur pseudo-aléatoire déterministe : la démo est identique à chaque réinitialisation
 const makeRandom = (seed) => () => {
@@ -467,7 +467,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     log(`✓ Démo : agenda avec ${agenda.venues} lieux et ${agenda.events} événements`);
 
     costumes = await seedCostumes(db, rand);
-    log(`✓ Démo : ${costumes.length} collections de costumes`);
+    log(`✓ Démo : ${costumes.length} collections de costumes, ${await seedAssignments(db, rand)} pièces attribuées`);
 
     log(`✓ Démo : ${members.length} membres fictifs, 2 saisons (2026-2027 en cours), ${PERSONA_MEMBERS.length} profils de démonstration`);
   });

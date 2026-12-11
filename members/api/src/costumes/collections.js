@@ -7,6 +7,7 @@ const { pool, withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
 const { avatarUrl, saveAvatar, removeAvatar } = require("../lib/avatars");
 const { compareSizes, normalizeSize } = require("../lib/sizes");
+const { outCounts } = require("./usage");
 
 const PARTS = Object.freeze([
   { key: "haut", label: "Haut" },
@@ -37,8 +38,21 @@ const loadPieces = async (collectionIds, db = pool) => {
       ORDER BY p.variant NULLS FIRST, array_position($2::text[], p.part), p.name`,
     [collectionIds, PART_KEYS],
   );
+  const out = await outCounts(
+    rows.map((r) => r.id),
+    db,
+  );
   return rows.map((r) => {
-    const stock = r.stock.sort((a, b) => compareSizes(a.size, b.size));
+    // Tailles en stock, plus celles encore sorties alors qu'elles n'y sont plus
+    const sizes = new Map(r.stock.map((s) => [s.size, s.quantity]));
+    for (const size of out.get(r.id)?.keys() || []) if (!sizes.has(size)) sizes.set(size, 0);
+    const stock = [...sizes]
+      .map(([size, quantity]) => {
+        const taken = out.get(r.id)?.get(size) || 0;
+        return { size, quantity, out: taken, available: Math.max(0, quantity - taken) };
+      })
+      .sort((a, b) => compareSizes(a.size, b.size));
+    const sum = (key) => stock.reduce((total, s) => total + s[key], 0);
     return {
       id: r.id,
       collectionId: r.collection_id,
@@ -46,7 +60,9 @@ const loadPieces = async (collectionIds, db = pool) => {
       part: r.part,
       variant: r.variant,
       stock,
-      total: stock.reduce((sum, s) => sum + s.quantity, 0),
+      total: sum("quantity"),
+      out: sum("out"),
+      available: sum("available"),
     };
   });
 };
@@ -61,6 +77,7 @@ const listCollections = async () => {
       variants: variantsOf(own),
       pieceCount: own.length,
       total: own.reduce((s, p) => s + p.total, 0),
+      available: own.reduce((s, p) => s + p.available, 0),
     };
   });
 };

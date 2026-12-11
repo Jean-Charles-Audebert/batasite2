@@ -96,6 +96,11 @@ export const costumesApi = {
   updatePiece: (pieceId, changes) => api("PATCH", `/costumes/pieces/${pieceId}`, changes),
   removePiece: (pieceId) => api("DELETE", `/costumes/pieces/${pieceId}`),
   setStock: (pieceId, sizes) => api("PUT", `/costumes/pieces/${pieceId}/stock`, { sizes }),
+  assignments: (id) => api("GET", `/costumes/${id}/attributions`),
+  suggestion: (id, userId, variant) =>
+    api("GET", `/costumes/${id}/suggestion?${new URLSearchParams({ userId, variant: variant || "" })}`),
+  assign: (id, userId, items) => api("POST", `/costumes/${id}/attributions`, { userId, items }),
+  giveBack: (assignmentId) => api("POST", `/costumes/attributions/${assignmentId}/retour`),
 };
 
 export const repairsApi = {

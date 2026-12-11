@@ -2022,3 +2022,36 @@ input[type="color"] {
   min-width: 0;
   font-size: clamp(0.72rem, 3.2vw, 1rem);
 }
+
+.dress-list,
+.wearer-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.dress-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dress-list select {
+  width: auto;
+}
+
+.wearer-list li {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.chip-action {
+  border: 0;
+  background: none;
+  padding: 0 0 0 0.35rem;
+  cursor: pointer;
+  color: var(--red);
+  font-weight: 700;
+}
