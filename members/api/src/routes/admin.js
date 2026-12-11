@@ -7,6 +7,7 @@ const members = require("../admin/members");
 const membersCsv = require("../admin/membersCsv");
 const { PUPITRE_KEYS } = require("../lib/pupitres");
 const organisation = require("../admin/organisation");
+const auditLog = require("../admin/auditLog");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -303,6 +304,25 @@ router.delete(
     await organisation.removeCommissionMember(req.params.key, parseId(req.params.userId), req.member);
     res.json({ ok: true });
   })
+);
+
+// Journal des modifications : qui a fait quoi, quand (admin du site)
+const auditSchema = Joi.object({
+  domaine: Joi.string().pattern(/^[a-z_]+$/),
+  membre: Joi.number().integer().positive(),
+  avant: Joi.number().integer().positive(),
+});
+router.get(
+  "/journal",
+  requireAny("audit.read"),
+  handle(async (req, res) => {
+    const q = validate(auditSchema, req.query);
+    const [page, domains] = await Promise.all([
+      auditLog.listAudit({ domain: q.domaine, actorId: q.membre, before: q.avant }),
+      auditLog.listDomains(),
+    ]);
+    res.json({ ...page, domains });
+  }),
 );
 
 module.exports = { router };

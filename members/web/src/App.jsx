@@ -18,6 +18,7 @@ import { LightPage } from "./pages/lights/LightPage";
 import { AdminMembersPage } from "./pages/admin/AdminMembersPage";
 import { AdminMemberPage } from "./pages/admin/AdminMemberPage";
 import { SeasonsPage } from "./pages/admin/SeasonsPage";
+import { AuditLogPage } from "./pages/admin/AuditLogPage";
 import { RolesPage } from "./pages/admin/RolesPage";
 import { ActivatePage, ForgotPage } from "./pages/AccountPages";
 import { AgendaPage } from "./pages/events/AgendaPage";
@@ -95,6 +96,14 @@ export const App = () => (
           <Route path="gestion/membres/:id" element={adminRoute(<AdminMemberPage />)} />
           <Route path="gestion/saisons" element={adminRoute(<SeasonsPage />)} />
           <Route path="gestion/roles" element={adminRoute(<RolesPage />)} />
+          <Route
+            path="gestion/journal"
+            element={
+              <RequirePermission permission="audit.read">
+                <AuditLogPage />
+              </RequirePermission>
+            }
+          />
           <Route
             path="gestion/tresorerie"
             element={

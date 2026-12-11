@@ -278,6 +278,7 @@ export const claimsApi = {
 export const adminApi = {
   members: (status = "actif") => api("GET", `/admin/members?status=${status}`),
   member: (id) => api("GET", `/admin/members/${id}`),
+  auditLog: (filters) => api("GET", `/admin/journal?${toQuery(filters)}`),
   create: (data) => api("POST", "/admin/members", data),
   update: (id, changes) => api("PATCH", `/admin/members/${id}`, changes),
   invite: (id) => api("POST", `/admin/members/${id}/invite`),

@@ -81,7 +81,7 @@ const EXPECTED = {
     "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage", "tour.read", "treasury.read",
   ],
   admin_site: [
-    "costumes.manage", "dues.manage", "events.manage", "instruments.manage", "instruments.read", "members.delete", "members.manage",
+    "audit.read", "costumes.manage", "dues.manage", "events.manage", "instruments.manage", "instruments.read", "members.delete", "members.manage",
     "members.read_private", "roles.manage", "seasons.manage", "tour.manage", "tour.read", "treasury.manage", "treasury.read",
   ],
   elu_tour: [
