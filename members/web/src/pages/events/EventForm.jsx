@@ -1,0 +1,129 @@
+import { useEffect, useState } from "react";
+import { eventsApi } from "../../lib/api";
+import { fromInputs, toInputs } from "./format";
+
+const OTHER_PLACE = "autre";
+
+// Valeurs initiales du formulaire, à partir d'un événement existant ou vides
+const initialForm = (event) => {
+  const start = event ? toInputs(event.startsAt) : { date: "", time: "19:00" };
+  return {
+    kind: event?.kind || "repetition",
+    title: event?.title || "",
+    date: start.date,
+    start: start.time,
+    end: event?.endsAt ? toInputs(event.endsAt).time : "",
+    venue: event?.venue ? String(event.venue.id) : event?.place ? OTHER_PLACE : "",
+    place: event?.place || "",
+    description: event?.description || "",
+  };
+};
+
+/**
+ * Création ou modification d'un événement (meneurs et bureau).
+ */
+export const EventForm = ({ event, kinds, onCancel, onSaved }) => {
+  const [form, setForm] = useState(() => initialForm(event));
+  const [venues, setVenues] = useState([]);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    eventsApi.venues().then((d) => setVenues(d.venues)).catch(() => {});
+  }, []);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const otherPlace = form.venue === OTHER_PLACE;
+      const payload = {
+        kind: form.kind,
+        title: form.title,
+        startsAt: fromInputs(form.date, form.start),
+        endsAt: form.end ? fromInputs(form.date, form.end) : null,
+        venueId: form.venue && !otherPlace ? Number(form.venue) : null,
+        place: otherPlace ? form.place : null,
+        description: form.description,
+      };
+      const { event: saved } = event ? await eventsApi.update(event.id, payload) : await eventsApi.create(payload);
+      await onSaved(saved);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Un lieu archivé reste proposé s'il est déjà celui de l'événement
+  const choices = venues.filter((v) => !v.archived || String(v.id) === form.venue);
+
+  return (
+    <form className="event-form" onSubmit={submit}>
+      <div className="grid-2">
+        <div>
+          <label htmlFor="ef-kind">Type</label>
+          <select id="ef-kind" value={form.kind} onChange={set("kind")}>
+            {kinds.map((k) => (
+              <option key={k.key} value={k.key}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="ef-title">Titre</label>
+          <input id="ef-title" value={form.title} onChange={set("title")} maxLength={120} required />
+        </div>
+        <div>
+          <label htmlFor="ef-date">Date</label>
+          <input id="ef-date" type="date" value={form.date} onChange={set("date")} required />
+        </div>
+        <div className="grid-2">
+          <div>
+            <label htmlFor="ef-start">Début</label>
+            <input id="ef-start" type="time" value={form.start} onChange={set("start")} required />
+          </div>
+          <div>
+            <label htmlFor="ef-end">Fin</label>
+            <input id="ef-end" type="time" value={form.end} onChange={set("end")} />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="ef-venue">Lieu</label>
+          <select id="ef-venue" value={form.venue} onChange={set("venue")}>
+            <option value="">—</option>
+            {choices.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+            <option value={OTHER_PLACE}>Autre lieu…</option>
+          </select>
+        </div>
+        {form.venue === OTHER_PLACE && (
+          <div>
+            <label htmlFor="ef-place">Adresse du lieu</label>
+            <input id="ef-place" value={form.place} onChange={set("place")} maxLength={200} required />
+          </div>
+        )}
+      </div>
+      <label htmlFor="ef-desc">Description</label>
+      <textarea id="ef-desc" rows="3" maxLength={2000} value={form.description} onChange={set("description")} />
+      <p className="form-error" role="alert">
+        {error}
+      </p>
+      <div className="form-actions end">
+        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+          Annuler
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
+    </form>
+  );
+};

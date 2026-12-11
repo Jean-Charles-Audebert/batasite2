@@ -1,0 +1,111 @@
+/**
+ * Agenda : événements de l'association (répétitions, prestations, autres), visibles par tous les membres.
+ */
+const { HttpError } = require("../../../../shared/http");
+const { pool, withTransaction } = require("../db/pool");
+const { displayName } = require("../auth/permissions");
+const { audit } = require("../lib/audit");
+
+const KINDS = Object.freeze([
+  { key: "repetition", label: "Répétition" },
+  { key: "prestation", label: "Prestation" },
+  { key: "autre", label: "Autre" },
+]);
+const KIND_KEYS = KINDS.map((k) => k.key);
+
+const SELECT = `
+  SELECT e.*, v.name AS venue_name, v.address AS venue_address,
+         u.first_name, u.last_name, u.nickname
+    FROM events e
+    LEFT JOIN venues v ON v.id = e.venue_id
+    LEFT JOIN users u ON u.id = e.created_by`;
+
+const toEvent = (row) => ({
+  id: row.id,
+  kind: row.kind,
+  title: row.title,
+  startsAt: row.starts_at,
+  endsAt: row.ends_at,
+  venue: row.venue_id ? { id: row.venue_id, name: row.venue_name, address: row.venue_address } : null,
+  place: row.place,
+  description: row.description,
+  status: row.status,
+  createdBy: row.created_by ? { id: row.created_by, displayName: displayName(row) } : null,
+});
+
+// À venir : du début de la journée, dans l'ordre ; passés : les plus récents d'abord
+const listEvents = async ({ past = false } = {}) => {
+  const { rows } = await pool.query(
+    past
+      ? `${SELECT} WHERE e.starts_at < date_trunc('day', now()) ORDER BY e.starts_at DESC LIMIT 100`
+      : `${SELECT} WHERE e.starts_at >= date_trunc('day', now()) ORDER BY e.starts_at LIMIT 200`
+  );
+  return rows.map(toEvent);
+};
+
+const getEvent = async (id, db = pool) => {
+  const { rows } = await db.query(`${SELECT} WHERE e.id = $1`, [id]);
+  if (!rows.length) throw new HttpError(404, "Événement introuvable");
+  return toEvent(rows[0]);
+};
+
+const COLUMNS = {
+  kind: "kind",
+  title: "title",
+  startsAt: "starts_at",
+  endsAt: "ends_at",
+  venueId: "venue_id",
+  place: "place",
+  description: "description",
+  status: "status",
+};
+
+const checkVenue = async (db, venueId) => {
+  if (!venueId) return;
+  const { rows } = await db.query("SELECT 1 FROM venues WHERE id = $1", [venueId]);
+  if (!rows.length) throw new HttpError(400, "Lieu inconnu");
+};
+
+const createEvent = (data, actor) =>
+  withTransaction(async (db) => {
+    await checkVenue(db, data.venueId);
+    const keys = Object.keys(COLUMNS).filter((k) => k in data);
+    const { rows } = await db.query(
+      `INSERT INTO events (${keys.map((k) => COLUMNS[k]).join(", ")}, created_by)
+       VALUES (${keys.map((_, i) => `$${i + 1}`).join(", ")}, $${keys.length + 1}) RETURNING id`,
+      [...keys.map((k) => data[k]), actor.id]
+    );
+    await audit(db, { actorId: actor.id, action: "event.create", targetType: "event", targetId: rows[0].id });
+    return getEvent(rows[0].id, db);
+  });
+
+const updateEvent = (id, changes, actor) =>
+  withTransaction(async (db) => {
+    const current = await getEvent(id, db);
+    await checkVenue(db, changes.venueId);
+    // Un lieu habituel et un lieu ponctuel s'excluent
+    if (changes.venueId) changes.place = null;
+    if (changes.place) changes.venueId = null;
+    const startsAt = changes.startsAt || current.startsAt;
+    const endsAt = "endsAt" in changes ? changes.endsAt : current.endsAt;
+    if (endsAt && new Date(endsAt) <= new Date(startsAt)) throw new HttpError(400, "La fin doit suivre le début");
+
+    const keys = Object.keys(COLUMNS).filter((k) => k in changes);
+    if (keys.length) {
+      await db.query(
+        `UPDATE events SET ${keys.map((k, i) => `${COLUMNS[k]} = $${i + 2}`).join(", ")}, updated_at = now() WHERE id = $1`,
+        [id, ...keys.map((k) => changes[k])]
+      );
+    }
+    await audit(db, { actorId: actor.id, action: "event.update", targetType: "event", targetId: id, details: changes });
+    return getEvent(id, db);
+  });
+
+const deleteEvent = (id, actor) =>
+  withTransaction(async (db) => {
+    const { rowCount } = await db.query("DELETE FROM events WHERE id = $1", [id]);
+    if (!rowCount) throw new HttpError(404, "Événement introuvable");
+    await audit(db, { actorId: actor.id, action: "event.delete", targetType: "event", targetId: id });
+  });
+
+module.exports = { KINDS, KIND_KEYS, listEvents, getEvent, createEvent, updateEvent, deleteEvent };

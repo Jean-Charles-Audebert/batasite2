@@ -1,0 +1,111 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { eventsApi } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { KIND_ICONS, dayNumber, hoursLabel, monthLabel, placeLabel, weekdayShort } from "./format";
+
+const VIEWS = [
+  { key: false, label: "À venir" },
+  { key: true, label: "Passés" },
+];
+
+// Regroupe les événements par mois, dans l'ordre reçu
+const byMonth = (events) =>
+  events.reduce((groups, e) => {
+    const month = monthLabel(e.startsAt);
+    const last = groups.at(-1);
+    if (last?.month === month) last.events.push(e);
+    else groups.push({ month, events: [e] });
+    return groups;
+  }, []);
+
+/**
+ * Agenda de l'association : événements à venir ou passés, par mois.
+ */
+export const AgendaPage = () => {
+  const { can } = useSession();
+  const [past, setPast] = useState(false);
+  const [loaded, setLoaded] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    eventsApi
+      .list(past)
+      .then((d) => setLoaded({ past, events: d.events }))
+      .catch((err) => setError(err.message));
+  }, [past]);
+  // Liste de la période affichée (rien tant qu'elle n'est pas chargée)
+  const events = loaded?.past === past ? loaded.events : null;
+
+  return (
+    <section className="agenda">
+      <div className="page-head">
+        <h1>Agenda</h1>
+        {can("events.manage") && (
+          <Link to="/agenda/nouveau" className="btn btn-primary">
+            + Nouvel événement
+          </Link>
+        )}
+      </div>
+
+      <div className="tabs" role="tablist" aria-label="Période">
+        {VIEWS.map((v) => (
+          <button
+            key={v.label}
+            type="button"
+            role="tab"
+            aria-selected={past === v.key}
+            className={past === v.key ? "active" : ""}
+            onClick={() => setPast(v.key)}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+
+      {error && <p className="form-error">{error}</p>}
+      {!events && !error && (
+        <p className="muted" role="status">
+          Chargement…
+        </p>
+      )}
+      {events?.length === 0 && <p className="muted empty">Aucun événement.</p>}
+
+      {events &&
+        byMonth(events).map((g) => (
+          <div key={g.month}>
+            <h2 className="month-title">{g.month}</h2>
+            <ul className="event-list">
+              {g.events.map((e) => (
+                <li key={e.id}>
+                  <Link to={`/agenda/${e.id}`} className={`event-row ${e.status === "annule" ? "event-cancelled" : ""}`}>
+                    <span className="event-date">
+                      <span className="small">{weekdayShort(e.startsAt)}</span>
+                      <strong>{dayNumber(e.startsAt)}</strong>
+                    </span>
+                    <span className="event-main">
+                      <strong>
+                        <span aria-hidden="true">{KIND_ICONS[e.kind]} </span>
+                        {e.title}
+                      </strong>
+                      <span className="muted small">
+                        {hoursLabel(e)}
+                        {placeLabel(e) ? ` · ${placeLabel(e)}` : ""}
+                      </span>
+                    </span>
+                    {e.status === "annule" && <span className="chip chip-taken">Annulé</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+
+      {can("events.manage") && (
+        <p className="agenda-foot">
+          <Link to="/agenda/lieux">Gérer les lieux habituels</Link>
+        </p>
+      )}
+    </section>
+  );
+};

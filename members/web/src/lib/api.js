@@ -111,6 +111,17 @@ export const lightsApi = {
   giveBack: (id) => api("POST", `/lights/${id}/return`),
 };
 
+export const eventsApi = {
+  list: (past = false) => api("GET", `/events${past ? "?passes=1" : ""}`),
+  get: (id) => api("GET", `/events/${id}`),
+  create: (data) => api("POST", "/events", data),
+  update: (id, changes) => api("PATCH", `/events/${id}`, changes),
+  remove: (id) => api("DELETE", `/events/${id}`),
+  venues: () => api("GET", "/events/venues"),
+  createVenue: (data) => api("POST", "/events/venues", data),
+  updateVenue: (id, changes) => api("PATCH", `/events/venues/${id}`, changes),
+};
+
 export const adminApi = {
   members: (status = "actif") => api("GET", `/admin/members?status=${status}`),
   member: (id) => api("GET", `/admin/members/${id}`),

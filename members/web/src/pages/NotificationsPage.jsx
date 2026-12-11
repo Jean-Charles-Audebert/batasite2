@@ -61,7 +61,7 @@ export const NotificationsPage = () => {
           <h2>📬 Boîte de réception de démonstration</h2>
           <p className="muted small">
             En démo, aucun e-mail n'est réellement envoyé. Voici ceux que vous auriez reçus, selon votre réglage
-            dans « Mon profil ».
+            dans « Profil ».
           </p>
           {!emails.length && <p className="muted">Aucun e-mail.</p>}
           {emails.map((e) => (

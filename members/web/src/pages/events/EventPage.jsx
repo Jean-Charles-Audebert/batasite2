@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { eventsApi } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { EventForm } from "./EventForm";
+import { KIND_ICONS, dayLabel, hoursLabel } from "./format";
+
+/**
+ * Fiche d'un événement : informations pour tous ; modification, annulation et suppression
+ * pour les meneurs et le bureau.
+ */
+export const EventPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { can } = useSession();
+  const [data, setData] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const canManage = can("events.manage");
+
+  const load = useCallback(() => eventsApi.get(id).then(setData).catch((err) => setError(err.message)), [id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const run = async (action) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setStatus = (status) => run(async () => setData({ ...data, event: (await eventsApi.update(id, { status })).event }));
+  const remove = () => {
+    if (!window.confirm("Supprimer définitivement cet événement ?")) return;
+    run(async () => {
+      await eventsApi.remove(id);
+      navigate("/agenda");
+    });
+  };
+
+  if (!data) return <p className={error ? "form-error" : "muted"}>{error || "Chargement…"}</p>;
+  const e = data.event;
+  const kindLabel = data.kinds.find((k) => k.key === e.kind)?.label;
+
+  return (
+    <article className="event-detail">
+      <Link to="/agenda" className="back-link">
+        ← Agenda
+      </Link>
+
+      <header className="event-head">
+        <h1>
+          <span aria-hidden="true">{KIND_ICONS[e.kind]} </span>
+          {e.title}
+        </h1>
+        {e.status === "annule" && <span className="chip chip-taken">Annulé</span>}
+        <p className="muted">{kindLabel}</p>
+      </header>
+
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {editing ? (
+        <div className="card">
+          <EventForm
+            event={e}
+            kinds={data.kinds}
+            onCancel={() => setEditing(false)}
+            onSaved={(saved) => {
+              setData({ ...data, event: saved });
+              setEditing(false);
+            }}
+          />
+        </div>
+      ) : (
+        <div className="card">
+          <dl className="facts">
+            <dt>Quand</dt>
+            <dd>
+              {dayLabel(e.startsAt)}, {hoursLabel(e)}
+            </dd>
+            {(e.venue || e.place) && (
+              <>
+                <dt>Où</dt>
+                <dd>
+                  {e.venue ? (
+                    <>
+                      {e.venue.name}
+                      {e.venue.address && <span className="muted small"> · {e.venue.address}</span>}
+                    </>
+                  ) : (
+                    e.place
+                  )}
+                </dd>
+              </>
+            )}
+          </dl>
+          {e.description && <p className="event-description">{e.description}</p>}
+          {canManage && (
+            <div className="form-actions start">
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing(true)} disabled={busy}>
+                Modifier
+              </button>
+              {e.status === "annule" ? (
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("confirme")} disabled={busy}>
+                  Rétablir
+                </button>
+              ) : (
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("annule")} disabled={busy}>
+                  Annuler l'événement
+                </button>
+              )}
+              <button type="button" className="btn btn-ghost btn-small" onClick={remove} disabled={busy}>
+                Supprimer
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+};

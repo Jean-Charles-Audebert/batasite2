@@ -19,6 +19,10 @@ import { AdminMemberPage } from "./pages/admin/AdminMemberPage";
 import { SeasonsPage } from "./pages/admin/SeasonsPage";
 import { RolesPage } from "./pages/admin/RolesPage";
 import { ActivatePage, ForgotPage } from "./pages/AccountPages";
+import { AgendaPage } from "./pages/events/AgendaPage";
+import { EventPage } from "./pages/events/EventPage";
+import { NewEventPage } from "./pages/events/NewEventPage";
+import { VenuesPage } from "./pages/events/VenuesPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -69,6 +73,24 @@ export const App = () => (
           <Route path="gestion/membres/:id" element={adminRoute(<AdminMemberPage />)} />
           <Route path="gestion/saisons" element={adminRoute(<SeasonsPage />)} />
           <Route path="gestion/roles" element={adminRoute(<RolesPage />)} />
+          <Route path="agenda" element={<AgendaPage />} />
+          <Route
+            path="agenda/nouveau"
+            element={
+              <RequirePermission permission="events.manage">
+                <NewEventPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="agenda/lieux"
+            element={
+              <RequirePermission permission="events.manage">
+                <VenuesPage />
+              </RequirePermission>
+            }
+          />
+          <Route path="agenda/:id" element={<EventPage />} />
           <Route path="signaler" element={<ReportWizard />} />
           <Route path="signaler/:instrumentId" element={<ReportWizard />} />
           <Route path="reparations/:id" element={<RepairPage />} />

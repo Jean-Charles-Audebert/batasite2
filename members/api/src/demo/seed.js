@@ -12,6 +12,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const { AVATAR_DIR, saveAvatar } = require("../lib/avatars");
 const { svgAvatar } = require("./avatarArt");
+const { seedEvents } = require("./seedEvents");
 
 // Générateur pseudo-aléatoire déterministe : la démo est identique à chaque réinitialisation
 const makeRandom = (seed) => () => {
@@ -181,7 +182,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, outbox_emails, notifications, repair_requests, light_loans, light_equipment,
+      TRUNCATE audit_log, outbox_emails, notifications, repair_requests, light_loans, light_equipment, events, venues,
                instrument_assignments, instruments,
                user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
     `);
@@ -458,6 +459,9 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
         );
       }
     }
+
+    const agenda = await seedEvents(db, await personaId("meneur"));
+    log(`✓ Démo : agenda avec ${agenda.venues} lieux et ${agenda.events} événements`);
 
     log(`✓ Démo : ${members.length} membres fictifs, 2 saisons (2026-2027 en cours), ${PERSONA_MEMBERS.length} profils de démonstration`);
   });

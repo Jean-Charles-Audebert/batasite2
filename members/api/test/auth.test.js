@@ -60,21 +60,21 @@ test("les cookies de session sont HttpOnly et SameSite=Strict", async () => {
 
 const EXPECTED = {
   membre: [],
-  meneur: ["instruments.read", "members.read_private"],
+  meneur: ["events.manage", "instruments.read", "members.read_private"],
   suppleant_instru: [
-    "instruments.manage", "instruments.read", "members.manage", "members.read_private",
+    "events.manage", "instruments.manage", "instruments.read", "members.manage", "members.read_private",
     "repairs.notify", "roles.manage", "seasons.manage",
   ],
   elu_instru: [
-    "instruments.manage", "instruments.read", "members.manage", "members.read_private",
+    "events.manage", "instruments.manage", "instruments.read", "members.manage", "members.read_private",
     "repairs.notify", "roles.manage", "seasons.manage",
   ],
   elu_tresorerie: [
-    "dues.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage",
+    "dues.manage", "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage",
   ],
-  bureau: ["instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage"],
+  bureau: ["events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage"],
   admin_site: [
-    "dues.manage", "instruments.manage", "instruments.read", "members.delete", "members.manage",
+    "dues.manage", "events.manage", "instruments.manage", "instruments.read", "members.delete", "members.manage",
     "members.read_private", "roles.manage", "seasons.manage",
   ],
 };
