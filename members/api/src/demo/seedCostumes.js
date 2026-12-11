@@ -176,4 +176,21 @@ const seedLoans = async (db) => {
   return LOANS.length;
 };
 
-module.exports = { seedCostumes, seedAssignments, seedLoans, svgCostume };
+// Costume des prestations : [titre, collection du haut, collection du bas] (les autres gardent un costume en clair)
+const EVENT_COSTUMES = [
+  ["Carnaval de Ville-Exemple", "Carnaval", "Rouge et noir"],
+  ["Inauguration de la médiathèque", "Rouge et noir", "Rouge et noir"],
+];
+
+const seedEventCostumes = async (db) => {
+  for (const [title, top, bottom] of EVENT_COSTUMES) {
+    await db.query(
+      `UPDATE events SET costume_top_collection_id = (SELECT id FROM costume_collections WHERE name = $2),
+              costume_bottom_collection_id = (SELECT id FROM costume_collections WHERE name = $3)
+        WHERE title = $1`,
+      [title, top, bottom],
+    );
+  }
+};
+
+module.exports = { seedCostumes, seedAssignments, seedLoans, seedEventCostumes, svgCostume };

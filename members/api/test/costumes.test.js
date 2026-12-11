@@ -182,3 +182,26 @@ test("la fiche d'un membre montre ses costumes et ses prêts ; la commission a u
   assert.ok(overview.without.length > 0, "des membres sans costume cette saison");
   assert.ok(!overview.without.some((m) => m.id === camille.id));
 });
+
+test("le costume d'une prestation se choisit dans les collections, ou en clair", async () => {
+  const meneur = await loginAs("meneur");
+  const { collections } = (await meneur.get("/api/costumes")).body;
+  const rougeNoir = collections.find((c) => c.name === "Rouge et noir");
+  const startsAt = new Date(Date.now() + 60 * 86400000).toISOString();
+  const base = { kind: "prestation", title: "Fête de la musique", startsAt, place: "Vieux port" };
+
+  assert.equal((await meneur.post("/api/events").send({ ...base, costumeTopCollectionId: 999999 })).status, 400);
+  const created = await meneur
+    .post("/api/events")
+    .send({ ...base, costumeTopCollectionId: rougeNoir.id, costumeBottom: "Jean bleu" });
+  assert.equal(created.status, 201);
+  const event = created.body.event;
+  assert.deepEqual(event.costumeTopCollection, { id: rougeNoir.id, name: "Rouge et noir" });
+  assert.equal(event.costumeBottomCollection, null);
+  assert.equal(event.costumeBottom, "Jean bleu");
+
+  const updated = await meneur.patch(`/api/events/${event.id}`).send({ costumeTopCollectionId: null, costumeTop: "T-shirt blanc" });
+  assert.equal(updated.body.event.costumeTopCollection, null);
+  assert.equal(updated.body.event.costumeTop, "T-shirt blanc");
+  await meneur.delete(`/api/events/${event.id}`);
+});

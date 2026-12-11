@@ -1,3 +1,5 @@
+import { PrestationCostume } from "./PrestationCostume";
+
 const hour = (time) => time?.replace(":", "h");
 const day = (iso) => iso && new Date(`${iso}T12:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const euros = (amount) => amount.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
@@ -10,7 +12,7 @@ const feeLabel = (e) => [e.feeAmount !== null ? euros(e.feeAmount) : null, e.fee
  * Seules les lignes renseignées s'affichent.
  */
 export const PrestationFacts = ({ event: e }) => {
-  const costume = [e.costumeTop, e.costumeBottom].filter(Boolean).join(" · ");
+  const hasCostume = [e.costumeTop, e.costumeBottom, e.costumeTopCollection, e.costumeBottomCollection].some(Boolean);
   const rows = [
     ["Réponse avant le", day(e.respondBy)],
     ["Rendez-vous", hour(e.meetingTime)],
@@ -18,7 +20,7 @@ export const PrestationFacts = ({ event: e }) => {
     ["Parking", e.parking],
     ["Camion", e.truck && (e.truckDriver ? `Oui, conduit par ${e.truckDriver.displayName}` : "Oui, chauffeur à trouver")],
     ["Cachet", feeLabel(e)],
-    ["Costume", costume],
+    ["Costume", hasCostume && <PrestationCostume event={e} />],
     ["Repas", e.meal],
     ["Boissons", e.drinks],
   ];

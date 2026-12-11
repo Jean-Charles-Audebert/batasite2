@@ -40,6 +40,8 @@ const fields = {
   feeNote: text(120),
   costumeTop: text(120),
   costumeBottom: text(120),
+  costumeTopCollectionId: Joi.number().integer().positive().allow(null),
+  costumeBottomCollectionId: Joi.number().integer().positive().allow(null),
   meal: text(200),
   drinks: text(200),
   practicalInfo: text(2000),

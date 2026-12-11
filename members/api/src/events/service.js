@@ -25,12 +25,15 @@ const KIND_KEYS = KINDS.map((k) => k.key);
 const SELECT = `
   SELECT e.*, to_char(e.respond_by, 'YYYY-MM-DD') AS respond_by_day, v.name AS venue_name, v.address AS venue_address, v.latitude AS venue_latitude, v.longitude AS venue_longitude, s.title AS series_title,
          u.first_name, u.last_name, u.nickname,
-         td.first_name AS driver_first_name, td.last_name AS driver_last_name, td.nickname AS driver_nickname
+         td.first_name AS driver_first_name, td.last_name AS driver_last_name, td.nickname AS driver_nickname,
+         ct.name AS costume_top_collection, cb.name AS costume_bottom_collection
     FROM events e
     LEFT JOIN venues v ON v.id = e.venue_id
     LEFT JOIN event_series s ON s.id = e.series_id
     LEFT JOIN users u ON u.id = e.created_by
-    LEFT JOIN users td ON td.id = e.truck_driver_id`;
+    LEFT JOIN users td ON td.id = e.truck_driver_id
+    LEFT JOIN costume_collections ct ON ct.id = e.costume_top_collection_id
+    LEFT JOIN costume_collections cb ON cb.id = e.costume_bottom_collection_id`;
 
 // Statuts : « à confirmer » sert à recueillir les dispos d'une prestation ; « sans suite » la clôt sans qu'elle ait lieu
 const STATUSES = Object.freeze([
@@ -72,6 +75,11 @@ const toEvent = (row) => ({
   feeNote: row.fee_note,
   costumeTop: row.costume_top,
   costumeBottom: row.costume_bottom,
+  // Haut et bas choisis dans les collections (les pièces dépendent de la variante de chacun)
+  costumeTopCollection: row.costume_top_collection_id ? { id: row.costume_top_collection_id, name: row.costume_top_collection } : null,
+  costumeBottomCollection: row.costume_bottom_collection_id
+    ? { id: row.costume_bottom_collection_id, name: row.costume_bottom_collection }
+    : null,
   meal: row.meal,
   drinks: row.drinks,
   practicalInfo: row.practical_info,
@@ -154,6 +162,8 @@ const COLUMNS = {
   feeNote: "fee_note",
   costumeTop: "costume_top",
   costumeBottom: "costume_bottom",
+  costumeTopCollectionId: "costume_top_collection_id",
+  costumeBottomCollectionId: "costume_bottom_collection_id",
   meal: "meal",
   drinks: "drinks",
   practicalInfo: "practical_info",
@@ -169,6 +179,13 @@ const checkVenue = async (db, venueId) => {
   if (!venueId) return;
   const { rows } = await db.query("SELECT 1 FROM venues WHERE id = $1", [venueId]);
   if (!rows.length) throw new HttpError(400, "Lieu inconnu");
+};
+
+const checkCostumes = async (db, data) => {
+  const ids = [data.costumeTopCollectionId, data.costumeBottomCollectionId].filter(Boolean);
+  if (!ids.length) return;
+  const { rows } = await db.query("SELECT COUNT(DISTINCT id)::int AS n FROM costume_collections WHERE id = ANY($1)", [ids]);
+  if (rows[0].n !== new Set(ids).size) throw new HttpError(400, "Collection de costumes inconnue");
 };
 
 // La date limite de réponse précède le jour de l'événement (comparées en dates AAAA-MM-JJ, heure de l'association)
@@ -193,6 +210,7 @@ const createEvent = async (input, actor) => {
   if (data.venueId) Object.assign(data, { latitude: null, longitude: null });
   const event = await withTransaction(async (db) => {
     await checkVenue(db, data.venueId);
+    await checkCostumes(db, data);
     await checkTruck(db, data);
     checkRespondBy(data.respondBy, data.startsAt);
     const keys = Object.keys(COLUMNS).filter((k) => k in data);
@@ -215,6 +233,7 @@ const updateEvent = (id, input, actor) =>
     const changes = expandPosition(input);
     const current = await getEvent(id, db);
     await checkVenue(db, changes.venueId);
+    await checkCostumes(db, changes);
     await checkTruck(db, changes, current);
     checkRespondBy("respondBy" in changes ? changes.respondBy : current.respondBy, changes.startsAt || current.startsAt);
     // Un lieu habituel et un lieu ponctuel s'excluent

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { membersApi } from "../../lib/api";
-import { FIELDS } from "./prestationForm";
+import { costumesApi, membersApi } from "../../lib/api";
+import { COSTUME_PARTS, FIELDS } from "./prestationForm";
 
 /**
  * Détails pratiques d'une prestation dans le formulaire d'événement.
@@ -8,11 +8,16 @@ import { FIELDS } from "./prestationForm";
  */
 export const PrestationFields = ({ form, set, setValue }) => {
   const [members, setMembers] = useState([]);
+  const [collections, setCollections] = useState([]);
 
   useEffect(() => {
     membersApi
       .trombinoscope()
       .then((d) => setMembers(d.members))
+      .catch(() => {});
+    costumesApi
+      .list()
+      .then((d) => setCollections(d.collections.filter((c) => !c.retired)))
       .catch(() => {});
   }, []);
 
@@ -32,6 +37,35 @@ export const PrestationFields = ({ form, set, setValue }) => {
               placeholder={placeholder}
               {...(type === "number" ? { min: 0, step: "0.01" } : {})}
             />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid-2">
+        {COSTUME_PARTS.map(([part, label, placeholder]) => (
+          <div key={part}>
+            <label htmlFor={`ef-costume${part}`}>Costume : {label}</label>
+            <select
+              id={`ef-costume${part}`}
+              value={form[`costume${part}CollectionId`]}
+              onChange={set(`costume${part}CollectionId`)}
+            >
+              <option value="">Hors collections</option>
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            {!form[`costume${part}CollectionId`] && (
+              <input
+                aria-label={`Costume : ${label}, en clair`}
+                value={form[`costume${part}`]}
+                onChange={set(`costume${part}`)}
+                maxLength={120}
+                placeholder={placeholder}
+              />
+            )}
           </div>
         ))}
       </div>

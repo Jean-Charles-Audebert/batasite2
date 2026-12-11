@@ -33,8 +33,6 @@ const DETAILS = {
     meeting_time: "13:15",
     departure_time: "12:30",
     fee_amount: 350,
-    costume_top: "T-shirt rouge Batala",
-    costume_bottom: "Pantalon noir",
     meal: "Goûter offert par l'organisateur après la prestation",
     drinks: "Eau fournie sur le parcours",
     practical_info: "Prévoir des bouchons d'oreille et une gourde.",

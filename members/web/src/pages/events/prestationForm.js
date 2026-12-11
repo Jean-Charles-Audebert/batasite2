@@ -7,17 +7,29 @@ export const FIELDS = [
   ["parking", "Parking sur place", "text", 200],
   ["feeAmount", "Cachet (€)", "number"],
   ["feeNote", "Ou cachet en clair", "text", 120, "Au chapeau, défraiement…"],
-  ["costumeTop", "Costume : haut", "text", 120, "T-shirt rouge Batala"],
-  ["costumeBottom", "Costume : bas", "text", 120, "Pantalon noir"],
   ["meal", "Repas", "text", 200],
   ["drinks", "Boissons", "text", 200],
 ];
 
-const TEXT_KEYS = [...FIELDS.map(([key]) => key), "practicalInfo", "bureauNotes"];
+// Costume : haut et bas choisis dans les collections, ou décrits en clair
+export const COSTUME_PARTS = [
+  ["Top", "haut", "T-shirt rouge Batala"],
+  ["Bottom", "bas", "Pantalon noir"],
+];
+const COLLECTION_KEYS = COSTUME_PARTS.map(([part]) => `costume${part}CollectionId`);
+const TEXT_KEYS = [
+  ...FIELDS.map(([key]) => key),
+  ...COSTUME_PARTS.map(([part]) => `costume${part}`),
+  "practicalInfo",
+  "bureauNotes",
+];
 
 // Valeurs du formulaire à partir d'un événement
 export const prestationForm = (event) => ({
   ...Object.fromEntries(TEXT_KEYS.map((k) => [k, event?.[k] ?? ""])),
+  ...Object.fromEntries(
+    COSTUME_PARTS.map(([part]) => [`costume${part}CollectionId`, String(event?.[`costume${part}Collection`]?.id ?? "")]),
+  ),
   truck: event?.truck ?? false,
   truckDriverId: event?.truckDriver ? String(event.truckDriver.id) : "",
 });
@@ -25,6 +37,7 @@ export const prestationForm = (event) => ({
 // Valeurs envoyées à l'API : vide = effacé ; le cachet est un nombre ; sans camion, pas de chauffeur
 export const prestationPayload = (form) => ({
   ...Object.fromEntries(TEXT_KEYS.map((k) => [k, form[k] === "" ? null : k === "feeAmount" ? Number(form[k]) : form[k]])),
+  ...Object.fromEntries(COLLECTION_KEYS.map((k) => [k, form[k] ? Number(form[k]) : null])),
   truck: form.truck,
   truckDriverId: form.truck && form.truckDriverId ? Number(form.truckDriverId) : null,
 });
