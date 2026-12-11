@@ -24,6 +24,7 @@ import { EventPage } from "./pages/events/EventPage";
 import { NewEventPage } from "./pages/events/NewEventPage";
 import { VenuesPage } from "./pages/events/VenuesPage";
 import { SeriesPage } from "./pages/events/SeriesPage";
+import { StatsPage } from "./pages/events/StatsPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -99,6 +100,7 @@ export const App = () => (
               </RequirePermission>
             }
           />
+          <Route path="agenda/statistiques" element={<StatsPage />} />
           <Route path="agenda/:id" element={<EventPage />} />
           <Route path="signaler" element={<ReportWizard />} />
           <Route path="signaler/:instrumentId" element={<ReportWizard />} />

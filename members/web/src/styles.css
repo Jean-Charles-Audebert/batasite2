@@ -1849,3 +1849,63 @@ input[type="color"] {
 .weather p {
   margin: 0;
 }
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.attendance-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.attendance-stats p {
+  margin: 0.25rem 0 0;
+}
+
+.attendance-stats-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.meter {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--red);
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 0.4rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+
+.stats-table th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+
+.stats-table thead th {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 500;
+}

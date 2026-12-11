@@ -2,8 +2,11 @@ const express = require("express");
 const Joi = require("joi");
 const { positionSchema } = require("../lib/position");
 const { weatherFor } = require("../events/weather");
+const stats = require("../events/stats");
 const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
+const { HttpError } = require("../../../../shared/http");
+const { hasPermission } = require("../auth/permissions");
 const events = require("../events/service");
 const { responsesOf } = require("../events/responses");
 const { PUPITRES } = require("../lib/pupitres");
@@ -82,6 +85,24 @@ router.get(
 );
 
 // Lieux habituels (déclarés avant /:id)
+// GET /api/events/stats : récap de la saison pour le groupe et par pupitre (tous les membres)
+router.get(
+  "/stats",
+  handle(async (req, res) => res.json(await stats.seasonStats()))
+);
+
+// GET /api/events/stats/membres/:userId : présences d'un membre, pour lui-même, les meneurs et le bureau
+router.get(
+  "/stats/membres/:userId",
+  handle(async (req, res) => {
+    const userId = parseId(req.params.userId, "Membre introuvable");
+    if (userId !== req.member.id && !hasPermission(req.member, "events.manage")) {
+      throw new HttpError(403, "Réservé au membre, aux meneurs et au bureau");
+    }
+    res.json(await stats.memberStats(userId));
+  })
+);
+
 router.get(
   "/venues",
   handle(async (req, res) => {

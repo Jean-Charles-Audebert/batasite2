@@ -48,11 +48,16 @@ export const AgendaPage = () => {
     <section className="agenda">
       <div className="page-head">
         <h1>Agenda</h1>
-        {can("events.manage") && (
-          <Link to="/agenda/nouveau" className="btn btn-primary">
-            + Nouvel événement
+        <div className="page-actions">
+          <Link to="/agenda/statistiques" className="btn btn-secondary">
+            Statistiques
           </Link>
-        )}
+          {can("events.manage") && (
+            <Link to="/agenda/nouveau" className="btn btn-primary">
+              + Nouvel événement
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Période">

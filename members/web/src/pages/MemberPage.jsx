@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { lightsApi, membersApi } from "../lib/api";
 import { formatBirthday } from "../lib/dates";
 import { Avatar, MemberBadges } from "../components/Identity";
+import { MemberAttendance } from "./events/MemberAttendance";
 
 const FIELD_LABELS = {
   phone: "Téléphone",
@@ -160,6 +161,8 @@ export const MemberPage = () => {
           </ul>
         </div>
       )}
+
+      {(p.isMe || can("events.manage")) && <MemberAttendance memberId={p.id} isMe={p.isMe} />}
 
       {p.membership && (
         <div className="card">
