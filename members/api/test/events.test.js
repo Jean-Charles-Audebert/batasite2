@@ -54,10 +54,10 @@ test("tout membre consulte l'agenda (à venir et passés) et la fiche d'un évé
   assert.equal((await agent.get("/api/events/999999")).status, 404);
 });
 
-test("un membre ne crée ni ne modifie d'événement ni de lieu", async () => {
+test("un membre ne crée que des événements de membres, et pas de lieu", async () => {
   const agent = await loginAs("membre");
   const payload = { kind: "autre", title: "Pique-nique", startsAt: inDays(5, 12) };
-  assert.equal((await agent.post("/api/events").send(payload)).status, 403);
+  assert.equal((await agent.post("/api/events").send(payload)).status, 400);
   assert.equal((await agent.post("/api/events/venues").send({ name: "Chez moi" })).status, 403);
 });
 
@@ -125,7 +125,7 @@ test("lieux : création, nom unique, archivage", async () => {
 
 test("les meneurs de démo sont affichés dans l'agenda", async () => {
   const events = (await (await loginAs("membre")).get("/api/events")).body.events;
-  assert.ok(events.filter((e) => e.status === "confirme").every((e) => e.leaders.length >= 1));
+  assert.ok(events.filter((e) => e.status === "confirme" && e.kind !== "membre").every((e) => e.leaders.length >= 1));
   assert.ok(events.some((e) => e.leaders.some((l) => l.name === "Mestre Lucas (invité)")));
 });
 
