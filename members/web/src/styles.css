@@ -1921,3 +1921,15 @@ input[type="color"] {
 .add-calendar {
   margin-top: 0.75rem;
 }
+
+.push-settings {
+  margin-bottom: 1rem;
+}
+
+.push-prompt {
+  border-left: 4px solid var(--red);
+}
+
+.push-prompt p {
+  margin: 0 0 0.5rem;
+}

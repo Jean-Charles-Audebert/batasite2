@@ -4,6 +4,7 @@ import { membersApi, repairsApi } from "../lib/api";
 import { useSession } from "../lib/session";
 import { Avatar, MemberBadges } from "../components/Identity";
 import { AvatarEditor } from "../components/AvatarEditor";
+import { PushSettings } from "../components/PushSettings";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
@@ -20,7 +21,7 @@ const SIZE_FIELDS = [
 
 const pad = (n) => String(n).padStart(2, "0");
 
-// Préférence de notification par e-mail (les notifications push viendront plus tard)
+// Préférence de notification par e-mail (les notifications push se règlent par appareil)
 const EMAIL_PREFERENCES = [
   {
     key: "si_non_lu",
@@ -250,8 +251,10 @@ export const MyProfilePage = () => {
         </label>
       </div>
 
-      <div className="card">
+      <div className="card" id="notifications">
         <h2>Notifications</h2>
+        <PushSettings />
+        <h3 className="small">Par e-mail</h3>
         <p className="muted small">
           Elles arrivent toujours dans l'application (🔔). Choisissez quand recevoir aussi un e-mail :
         </p>

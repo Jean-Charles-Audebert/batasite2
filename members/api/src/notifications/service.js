@@ -8,10 +8,11 @@
  *  - « differe »   : en attente du délai ; annulé (« annule ») si la notification est lue entre-temps ;
  *  - « demo »      : mode démo ou SMTP absent, jamais envoyé, visible dans la boîte de démonstration ;
  *  - « en_attente » -> « envoye » / « echec » : envoi réel.
- * Les notifications push s'ajouteront ici plus tard.
+ * Les notifications push (push.js) partent juste après, sur les appareils où le membre les a activées.
  */
 const { config } = require("../config");
 const { pool } = require("../db/pool");
+const { flushPush } = require("./push");
 
 const EMAIL_DELAY_MINUTES = Number(process.env.NOTIFY_EMAIL_DELAY_MINUTES) || 120;
 const EMAIL_PREFERENCES = Object.freeze(["si_non_lu", "toujours", "jamais"]);
@@ -104,15 +105,19 @@ const flushOutbox = async () => {
   }
 };
 
-// Lancé en arrière-plan : la réponse à l'utilisateur n'attend pas l'envoi des e-mails
+// Lancé en arrière-plan, une fois la transaction validée : la réponse n'attend ni le push ni les e-mails
 const flushOutboxLater = () => {
-  setImmediate(() => flushOutbox().catch((err) => console.error("Envoi des e-mails :", err.message)));
+  setImmediate(() => {
+    flushPush().catch((err) => console.error("Envoi des push :", err.message));
+    flushOutbox().catch((err) => console.error("Envoi des e-mails :", err.message));
+  });
 };
 
-// Tâche périodique (toutes les 5 minutes) : e-mails différés puis envoi
+// Tâche périodique (toutes les 5 minutes) : e-mails différés, push restés en attente, puis envoi
 const startEmailScheduler = () => {
   const tick = () =>
     releaseDeferred()
+      .then(flushPush)
       .then(flushOutbox)
       .catch((err) => console.error("E-mails différés :", err.message));
   const timer = setInterval(tick, 5 * 60 * 1000);

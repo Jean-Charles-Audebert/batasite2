@@ -5,6 +5,7 @@ import { Avatar } from "../../components/Identity";
 import { dayLabel, isClosed } from "./format";
 import { LockedNotice } from "./LockedNotice";
 import { AccompanistsCard } from "./AccompanistsCard";
+import { PushPrompt } from "../../components/PushPrompt";
 
 const ACCOMPANY = "accompagne";
 
@@ -77,6 +78,7 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
   return (
     <>
       {open && locked && <LockedNotice event={event} mine={mine} pupitres={pupitres} />}
+      {canAnswer && mine && <PushPrompt />}
       {canAnswer && (
         <div className="card">
           <h2>Ma présence</h2>

@@ -29,6 +29,8 @@ export default defineConfig({
         // L'API n'est jamais mise en cache par le service worker (données personnelles, sessions)
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
+        // Réception et ouverture des notifications push
+        importScripts: ["/push-sw.js"],
       },
     }),
   ],

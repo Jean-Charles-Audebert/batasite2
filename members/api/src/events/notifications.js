@@ -6,7 +6,7 @@
  */
 const { config } = require("../config");
 const { pool, withTransaction } = require("../db/pool");
-const { notify } = require("../notifications/service");
+const { notify, flushOutboxLater } = require("../notifications/service");
 
 const REMINDER_START_HOURS = 72;
 const REMINDER_EVERY_HOURS = 24;
@@ -82,7 +82,10 @@ const sendReminders = () =>
 
 // Tâche périodique : relances vérifiées toutes les 15 minutes
 const startReminderScheduler = () => {
-  const tick = () => sendReminders().catch((err) => console.error("Relances de l'agenda :", err.message));
+  const tick = () =>
+    sendReminders()
+      .then(flushOutboxLater)
+      .catch((err) => console.error("Relances de l'agenda :", err.message));
   const timer = setInterval(tick, 15 * 60 * 1000);
   timer.unref();
   tick();
