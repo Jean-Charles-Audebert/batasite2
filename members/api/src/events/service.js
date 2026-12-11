@@ -10,6 +10,7 @@ const { leadersOf, replaceLeaders } = require("./leaders");
 const { summariesOf } = require("./responses");
 const { setsOf, replaceSets } = require("./sets");
 const { notifyCreated } = require("./notifications");
+const { checkEventClient } = require("../tour/clients");
 const { deletesAt } = require("./cleanup");
 const { expandPosition, positionOf } = require("../lib/position");
 const { flushOutboxLater } = require("../notifications/service");
@@ -26,8 +27,11 @@ const SELECT = `
   SELECT e.*, to_char(e.respond_by, 'YYYY-MM-DD') AS respond_by_day, v.name AS venue_name, v.address AS venue_address, v.latitude AS venue_latitude, v.longitude AS venue_longitude, s.title AS series_title,
          u.first_name, u.last_name, u.nickname,
          td.first_name AS driver_first_name, td.last_name AS driver_last_name, td.nickname AS driver_nickname,
-         ct.name AS costume_top_collection, cb.name AS costume_bottom_collection
+         ct.name AS costume_top_collection, cb.name AS costume_bottom_collection,
+         cl.name AS client_name, cc.name AS contact_name, cc.role AS contact_role, cc.phone AS contact_phone, cc.email AS contact_email
     FROM events e
+    LEFT JOIN clients cl ON cl.id = e.client_id
+    LEFT JOIN client_contacts cc ON cc.id = e.client_contact_id
     LEFT JOIN venues v ON v.id = e.venue_id
     LEFT JOIN event_series s ON s.id = e.series_id
     LEFT JOIN users u ON u.id = e.created_by
@@ -94,6 +98,11 @@ const toEvent = (row) => ({
       }
     : null,
   createdBy: row.created_by ? { id: row.created_by, displayName: displayName(row) } : null,
+  // Client de la prestation, et son contact qui organise sur place (coordonnées réservées au bureau et aux meneurs)
+  client: row.client_id ? { id: row.client_id, name: row.client_name } : null,
+  organizer: row.client_contact_id
+    ? { id: row.client_contact_id, name: row.contact_name, role: row.contact_role, phone: row.contact_phone, email: row.contact_email }
+    : null,
 });
 
 // Événements complets : ligne de base et meneurs
@@ -173,6 +182,8 @@ const COLUMNS = {
   parking: "parking",
   truck: "truck",
   truckDriverId: "truck_driver_id",
+  clientId: "client_id",
+  clientContactId: "client_contact_id",
 };
 
 const checkVenue = async (db, venueId) => {
@@ -212,6 +223,7 @@ const createEvent = async (input, actor) => {
     await checkVenue(db, data.venueId);
     await checkCostumes(db, data);
     await checkTruck(db, data);
+    await checkEventClient(db, data.clientId, data.clientContactId);
     checkRespondBy(data.respondBy, data.startsAt);
     const keys = Object.keys(COLUMNS).filter((k) => k in data);
     const { rows } = await db.query(
@@ -235,6 +247,10 @@ const updateEvent = (id, input, actor) =>
     await checkVenue(db, changes.venueId);
     await checkCostumes(db, changes);
     await checkTruck(db, changes, current);
+    // Changer de client retire l'organisateur de l'ancien
+    const clientId = "clientId" in changes ? changes.clientId : current.client?.id;
+    if ("clientId" in changes && !("clientContactId" in changes) && clientId !== current.client?.id) changes.clientContactId = null;
+    await checkEventClient(db, clientId, "clientContactId" in changes ? changes.clientContactId : current.organizer?.id);
     checkRespondBy("respondBy" in changes ? changes.respondBy : current.respondBy, changes.startsAt || current.startsAt);
     // Un lieu habituel et un lieu ponctuel s'excluent
     if (changes.venueId) Object.assign(changes, { place: null, latitude: null, longitude: null });
@@ -262,6 +278,10 @@ const deleteEvent = (id, actor) =>
   });
 
 // Les notes du bureau ne sont lues que par les meneurs et le bureau
-const forViewer = (member) => (event) => (hasPermission(member, "events.manage") ? event : { ...event, bureauNotes: undefined });
+const forViewer = (member) => (event) => {
+  const visible = hasPermission(member, "events.manage") ? event : { ...event, bureauNotes: undefined };
+  const seesContact = hasPermission(member, "events.manage") || hasPermission(member, "tour.read");
+  return seesContact || !visible.organizer ? visible : { ...visible, organizer: { id: visible.organizer.id, name: visible.organizer.name, role: visible.organizer.role } };
+};
 
 module.exports = { KINDS, KIND_KEYS, STATUSES, STATUS_KEYS, forViewer, listEvents, listForCalendar, getEvent, createEvent, updateEvent, deleteEvent, setLeaders, setSets };

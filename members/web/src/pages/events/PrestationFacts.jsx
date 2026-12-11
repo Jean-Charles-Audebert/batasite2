@@ -4,6 +4,20 @@ const hour = (time) => time?.replace(":", "h");
 const day = (iso) => iso && new Date(`${iso}T12:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const euros = (amount) => amount.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
 
+// Organisateur : nom, rôle, et téléphone cliquable pour le bureau et les meneurs
+const organizerLabel = ({ name, role, phone }) => (
+  <>
+    {name}
+    {role && <span className="muted"> ({role})</span>}
+    {phone && (
+      <>
+        {" · "}
+        <a href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a>
+      </>
+    )}
+  </>
+);
+
 // Cachet : montant et/ou mention (« au chapeau »)
 const feeLabel = (e) => [e.feeAmount !== null ? euros(e.feeAmount) : null, e.feeNote].filter(Boolean).join(" · ") || null;
 
@@ -14,6 +28,8 @@ const feeLabel = (e) => [e.feeAmount !== null ? euros(e.feeAmount) : null, e.fee
 export const PrestationFacts = ({ event: e }) => {
   const hasCostume = [e.costumeTop, e.costumeBottom, e.costumeTopCollection, e.costumeBottomCollection].some(Boolean);
   const rows = [
+    ["Client", e.client?.name],
+    ["Organisateur", e.organizer && organizerLabel(e.organizer)],
     ["Réponse avant le", day(e.respondBy)],
     ["Rendez-vous", hour(e.meetingTime)],
     ["Départ", [hour(e.departureTime), e.carpoolPoint].filter(Boolean).join(" · ")],

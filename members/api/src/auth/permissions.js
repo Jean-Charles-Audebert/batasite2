@@ -21,6 +21,8 @@ const PERMISSIONS = Object.freeze([
   "costumes.manage",
   "treasury.read",
   "treasury.manage",
+  "tour.read",
+  "tour.manage",
 ]);
 
 // Permission spéciale ('*') d'un rôle secret : toutes les permissions, présentes et futures.

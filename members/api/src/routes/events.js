@@ -54,6 +54,8 @@ const fields = {
   parking: text(200),
   truck: Joi.boolean(),
   truckDriverId: Joi.number().integer().positive().allow(null),
+  clientId: Joi.number().integer().positive().allow(null),
+  clientContactId: Joi.number().integer().positive().allow(null),
 };
 // Textes qu'on peut vider en modification
 const CLEARABLE = { place: 200, theme: 120, description: 2000, feeNote: 120, costumeTop: 120, costumeBottom: 120, meal: 200, drinks: 200, practicalInfo: 2000, bureauNotes: 2000, carpoolPoint: 200, parking: 200 };

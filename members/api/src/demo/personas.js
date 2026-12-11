@@ -34,6 +34,11 @@ const PERSONAS = [
     description: "Gère les collections de costumes et leur stock.",
   },
   {
+    key: "elu_tour",
+    label: "Élu Com' Tour (Bureau)",
+    description: "Gère les clients des prestations et leurs organisateurs, puis les devis et les factures.",
+  },
+  {
     key: "bureau",
     label: "Élu Com' Communication (Bureau)",
     description: "Comme tout le bureau : gère les membres, les saisons, les rôles et les commissions. Consulte les instruments.",

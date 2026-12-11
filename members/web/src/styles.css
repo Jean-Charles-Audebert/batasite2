@@ -2374,3 +2374,21 @@ input[type="color"] {
 .claim-decision {
   margin-top: 0.4rem;
 }
+
+.client-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.8rem 0 0;
+}
+
+.client-card.is-archived {
+  opacity: 0.6;
+}
+
+.client-form {
+  margin: 0.8rem 0;
+}
+
+.contact-primary {
+  margin-left: 0.4rem;
+}

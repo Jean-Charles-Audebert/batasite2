@@ -15,6 +15,7 @@ const { svgAvatar } = require("./avatarArt");
 const { seedEvents } = require("./seedEvents");
 const { seedTreasury } = require("./seedTreasury");
 const { seedClaims } = require("./seedClaims");
+const { seedClients } = require("./seedClients");
 const { seedCostumes, seedAssignments, seedLoans, seedEventCostumes, svgCostume } = require("./seedCostumes");
 
 // Générateur pseudo-aléatoire déterministe : la démo est identique à chaque réinitialisation
@@ -53,6 +54,7 @@ const PERSONA_MEMBERS = [
   { persona: "suppleant_instru", first: "Lou", last: "Démo", nickname: "Watt", commissions: [["instru", "suppleant"]] },
   { persona: "elu_tresorerie", first: "Tess", last: "Démo", nickname: null, commissions: [["tresorerie", "elu"]] },
   { persona: "elu_costume", first: "Coline", last: "Démo", nickname: "Paillettes", commissions: [["costume", "elu"]] },
+  { persona: "elu_tour", first: "Théo", last: "Démo", nickname: "Roadie", commissions: [["tour", "elu"]] },
   { persona: "bureau", first: "Bruno", last: "Démo", nickname: "Président", commissions: [["communication", "elu"]] },
   { persona: "admin_site", first: "Ada", last: "Démo", nickname: "Admin", roles: ["admin_site"] },
 ];
@@ -65,6 +67,7 @@ const PERSONA_PUPITRE = {
   suppleant_instru: "dobra",
   elu_tresorerie: "basse2",
   elu_costume: "caixa",
+  elu_tour: "repinique",
   bureau: "caixa",
   admin_site: "dobra",
 };
@@ -83,7 +86,7 @@ const DISTRIBUTION = ["basse1", "basse1", "basse2", "basse2", "dobra", "dobra", 
 // Autres élus et quelques suppléants (tous au bureau)
 const OTHER_COMMISSIONS = [
   { commissions: [["secretariat", "elu"]] },
-  { commissions: [["tour", "elu"]] },
+  { commissions: [["tour", "suppleant"]] },
   { commissions: [["evenement", "elu"]] },
   { commissions: [["costume", "suppleant"]] },
   { commissions: [["evenement", "suppleant"]] },
@@ -187,7 +190,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, costume_collections, treasury_entries, treasury_categories, outbox_emails, notifications, repair_requests, light_loans, light_equipment, event_reminders, event_guests, event_responses, events, event_series, venues,
+      TRUNCATE audit_log, clients, costume_collections, treasury_entries, treasury_categories, outbox_emails, notifications, repair_requests, light_loans, light_equipment, event_reminders, event_guests, event_responses, events, event_series, venues,
                instrument_assignments, instruments,
                user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
     `);
@@ -467,6 +470,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
 
     const agenda = await seedEvents(db, await personaId("meneur"));
     log(`✓ Démo : agenda avec ${agenda.venues} lieux et ${agenda.events} événements`);
+    log(`✓ Démo : ${await seedClients(db)} clients du Tour`);
 
     costumes = await seedCostumes(db, rand);
     await seedEventCostumes(db);

@@ -241,3 +241,13 @@ export const adminApi = {
 };
 
 export const healthApi = () => send("GET", "/health").then(parse);
+
+// Tour : clients des prestations et leurs contacts
+export const tourApi = {
+  clients: (q) => api("GET", `/tour/clients?${toQuery({ q })}`),
+  client: (id) => api("GET", `/tour/clients/${id}`),
+  saveClient: (id, data) => (id ? api("PATCH", `/tour/clients/${id}`, data) : api("POST", "/tour/clients", data)),
+  saveContact: (clientId, id, data) =>
+    id ? api("PATCH", `/tour/clients/${clientId}/contacts/${id}`, data) : api("POST", `/tour/clients/${clientId}/contacts`, data),
+  removeContact: (clientId, id) => api("DELETE", `/tour/clients/${clientId}/contacts/${id}`),
+};

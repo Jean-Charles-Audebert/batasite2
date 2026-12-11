@@ -32,6 +32,8 @@ export const prestationForm = (event) => ({
   ),
   truck: event?.truck ?? false,
   truckDriverId: event?.truckDriver ? String(event.truckDriver.id) : "",
+  clientId: event?.client ? String(event.client.id) : "",
+  clientContactId: event?.organizer ? String(event.organizer.id) : "",
 });
 
 // Valeurs envoyées à l'API : vide = effacé ; le cachet est un nombre ; sans camion, pas de chauffeur
@@ -40,4 +42,6 @@ export const prestationPayload = (form) => ({
   ...Object.fromEntries(COLLECTION_KEYS.map((k) => [k, form[k] ? Number(form[k]) : null])),
   truck: form.truck,
   truckDriverId: form.truck && form.truckDriverId ? Number(form.truckDriverId) : null,
+  clientId: form.clientId ? Number(form.clientId) : null,
+  clientContactId: form.clientId && form.clientContactId ? Number(form.clientContactId) : null,
 });

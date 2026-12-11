@@ -35,6 +35,8 @@ import { EntriesPage } from "./pages/treasury/EntriesPage";
 import { SummaryPage } from "./pages/treasury/SummaryPage";
 import { AccountsPage } from "./pages/treasury/AccountsPage";
 import { PrestationsPage } from "./pages/treasury/PrestationsPage";
+import { ClientsPage } from "./pages/tour/ClientsPage";
+import { ClientPage } from "./pages/tour/ClientPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -106,6 +108,22 @@ export const App = () => (
             element={
               <RequirePermission permission="treasury.read">
                 <AccountsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="gestion/tour"
+            element={
+              <RequirePermission permission="tour.read">
+                <ClientsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="gestion/tour/clients/:id"
+            element={
+              <RequirePermission permission="tour.read">
+                <ClientPage />
               </RequirePermission>
             }
           />

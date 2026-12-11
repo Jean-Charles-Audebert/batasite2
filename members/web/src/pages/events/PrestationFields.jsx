@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { costumesApi, membersApi } from "../../lib/api";
 import { COSTUME_PARTS, FIELDS } from "./prestationForm";
+import { ClientPicker } from "./ClientPicker";
 
 /**
  * Détails pratiques d'une prestation dans le formulaire d'événement.
@@ -24,6 +25,7 @@ export const PrestationFields = ({ form, set, setValue }) => {
   return (
     <fieldset className="prestation-fields">
       <legend>Détails de la prestation</legend>
+      <ClientPicker form={form} setValue={setValue} />
       <div className="grid-2">
         {FIELDS.map(([key, label, type, max, placeholder]) => (
           <div key={key}>
