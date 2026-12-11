@@ -39,6 +39,7 @@ const createSchema = Joi.object({
 const updateSchema = Joi.object(fields).min(1).messages({ "object.min": "Aucune modification" });
 const settleSchema = Joi.object({
   paidOn: day.required(),
+  accountId: id,
   paymentMethodId: id.required(),
   reference: Joi.string().trim().max(80).allow("", null),
 });
@@ -48,6 +49,7 @@ const filterSchema = Joi.object({
   commission: id,
   categorie: id,
   statut: Joi.string().valid("prevue", "reglee"),
+  compte: id,
 });
 
 const entryId = (req) => parseId(req.params.id, "Écriture introuvable");
@@ -58,7 +60,10 @@ const readFilters = (req) => {
   const q = validate(filterSchema, req.query);
   const fiscalYear = q.exercice || fiscalYearOf(new Date());
   if (!isFiscalYear(fiscalYear)) throw new HttpError(400, "Exercice invalide");
-  return [fiscalYear, { kind: q.type, commissionId: q.commission, categoryId: q.categorie, status: q.statut }];
+  return [
+    fiscalYear,
+    { kind: q.type, commissionId: q.commission, categoryId: q.categorie, status: q.statut, accountId: q.compte },
+  ];
 };
 
 router.get(

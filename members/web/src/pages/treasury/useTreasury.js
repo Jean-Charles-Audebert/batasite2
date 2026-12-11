@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { treasuryApi } from "../../lib/api";
 
-const FILTER_KEYS = ["type", "commission", "categorie", "statut"];
+// L'exercice en cours et les deux précédents : « 2026-2027 », « 2025-2026 »…
+export const recentYears = (current) => {
+  const first = Number(current.slice(0, 4));
+  return [0, 1, 2].map((n) => (current.length === 4 ? String(first - n) : `${first - n}-${first - n + 1}`));
+};
+
+const FILTER_KEYS = ["type", "commission", "categorie", "statut", "compte"];
 
 // Référentiel de la trésorerie (catégories, commissions, modes, exercice en cours)
 export const useTreasuryReferences = () => {

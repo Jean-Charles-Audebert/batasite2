@@ -33,6 +33,7 @@ import { CostumesOverviewPage } from "./pages/costumes/CostumesOverviewPage";
 import { TreasurySettingsPage } from "./pages/treasury/TreasurySettingsPage";
 import { EntriesPage } from "./pages/treasury/EntriesPage";
 import { SummaryPage } from "./pages/treasury/SummaryPage";
+import { AccountsPage } from "./pages/treasury/AccountsPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -96,6 +97,14 @@ export const App = () => (
             element={
               <RequirePermission permission="treasury.read">
                 <SummaryPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="gestion/tresorerie/comptes"
+            element={
+              <RequirePermission permission="treasury.read">
+                <AccountsPage />
               </RequirePermission>
             }
           />

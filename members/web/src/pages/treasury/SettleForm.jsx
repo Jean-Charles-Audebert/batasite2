@@ -3,12 +3,14 @@ import { treasuryApi } from "../../lib/api";
 import { todayIso } from "./money";
 
 /**
- * Règlement d'une écriture prévue : date, mode de paiement et référence (n° de chèque, de virement…).
+ * Règlement d'une écriture prévue : date, compte, mode de paiement et référence (n° de chèque, de virement…).
  */
-export const SettleForm = ({ entry, methods, onCancel, onSaved }) => {
-  const active = methods.filter((m) => !m.archived);
+export const SettleForm = ({ entry, references, onCancel, onSaved }) => {
+  const active = references.paymentMethods.filter((m) => !m.archived);
+  const accounts = references.accounts.filter((a) => !a.archived || a.id === entry.account?.id);
   const [form, setForm] = useState({
     paidOn: entry.paidOn || todayIso(),
+    accountId: String(entry.account?.id || accounts.find((a) => a.isDefault)?.id || ""),
     paymentMethodId: String(entry.paymentMethod?.id || active[0]?.id || ""),
     reference: entry.reference || "",
   });
@@ -21,7 +23,13 @@ export const SettleForm = ({ entry, methods, onCancel, onSaved }) => {
     setBusy(true);
     setError(null);
     try {
-      await onSaved(await treasuryApi.settle(entry.id, { ...form, paymentMethodId: Number(form.paymentMethodId) }));
+      await onSaved(
+        await treasuryApi.settle(entry.id, {
+          ...form,
+          accountId: Number(form.accountId),
+          paymentMethodId: Number(form.paymentMethodId),
+        }),
+      );
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -46,6 +54,14 @@ export const SettleForm = ({ entry, methods, onCancel, onSaved }) => {
           </select>
         </div>
       </div>
+      <label htmlFor={`sf-account-${entry.id}`}>Compte</label>
+      <select id={`sf-account-${entry.id}`} value={form.accountId} onChange={set("accountId")} required>
+        {accounts.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.label}
+          </option>
+        ))}
+      </select>
       <label htmlFor={`sf-ref-${entry.id}`}>Référence (facultatif)</label>
       <input
         id={`sf-ref-${entry.id}`}

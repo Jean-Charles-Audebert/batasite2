@@ -7,6 +7,7 @@ const { pool, withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
 const { boundsOf } = require("./fiscalYear");
 const { attachmentsOf } = require("./attachments");
+const { accountForPayment } = require("./accounts");
 
 const COLUMNS = {
   kind: "kind",
@@ -20,8 +21,9 @@ const COLUMNS = {
 
 const SELECT = `
   SELECT e.*, to_char(e.due_on, 'YYYY-MM-DD') AS due_day, to_char(e.paid_on, 'YYYY-MM-DD') AS paid_day,
-         c.label AS commission, k.label AS category, m.label AS payment_method
+         c.label AS commission, k.label AS category, m.label AS payment_method, a.label AS account
     FROM treasury_entries e
+    LEFT JOIN treasury_accounts a ON a.id = e.account_id
     LEFT JOIN commissions c ON c.id = e.commission_id
     LEFT JOIN treasury_categories k ON k.id = e.category_id
     LEFT JOIN payment_methods m ON m.id = e.payment_method_id`;
@@ -37,6 +39,7 @@ const toEntry = (r, attachments = []) => ({
   status: r.status,
   paidOn: r.paid_day,
   paymentMethod: r.payment_method_id ? { id: r.payment_method_id, label: r.payment_method } : null,
+  account: r.account_id ? { id: r.account_id, label: r.account } : null,
   reference: r.reference,
   notes: r.notes,
   // Recette tenue par l'application : elle suit la cotisation de ce membre
@@ -69,7 +72,7 @@ const totalsOf = (entries) => {
 };
 
 /**
- * Écritures d'un exercice (les plus récentes d'abord), avec filtres facultatifs : type, commission, catégorie, statut.
+ * Écritures d'un exercice (les plus récentes d'abord), avec filtres facultatifs : type, commission, catégorie, statut, compte.
  * Les totaux portent sur les écritures filtrées.
  */
 const listEntries = async (fiscalYear, filters = {}) => {
@@ -79,8 +82,17 @@ const listEntries = async (fiscalYear, filters = {}) => {
       WHERE coalesce(e.paid_on, e.due_on) BETWEEN $1 AND $2
         AND ($3::text IS NULL OR e.kind = $3) AND ($4::int IS NULL OR e.commission_id = $4)
         AND ($5::int IS NULL OR e.category_id = $5) AND ($6::text IS NULL OR e.status = $6)
+        AND ($7::int IS NULL OR e.account_id = $7)
       ORDER BY coalesce(e.paid_on, e.due_on) DESC, e.id DESC`,
-    [start, end, filters.kind || null, filters.commissionId || null, filters.categoryId || null, filters.status || null],
+    [
+      start,
+      end,
+      filters.kind || null,
+      filters.commissionId || null,
+      filters.categoryId || null,
+      filters.status || null,
+      filters.accountId || null,
+    ],
   );
   const entries = await withAttachments(rows);
   return { fiscalYear, start, end, entries, totals: totalsOf(entries) };
@@ -166,21 +178,23 @@ const deleteEntry = (id, actor) =>
     });
   });
 
-// Enregistre le règlement (date, mode, référence) : l'écriture passe à « réglée » ; sans règlement, elle redevient « prévue »
+// Enregistre le règlement (date, compte, mode, référence) : l'écriture passe à « réglée » ; sans règlement, elle redevient « prévue »
 const settleEntry = (id, payment, actor) =>
   withTransaction(async (db) => {
     const entry = await getEntry(id, db);
     if (!payment) assertManual(entry);
+    const accountId = payment ? await accountForPayment(db, payment.accountId) : null;
     if (payment) {
       const { rows } = await db.query("SELECT archived FROM payment_methods WHERE id = $1", [payment.paymentMethodId]);
       if (!rows.length || rows[0].archived) throw new HttpError(400, "Mode de paiement inconnu ou archivé");
     }
     await db.query(
-      `UPDATE treasury_entries SET status = $1, paid_on = $2, payment_method_id = $3, reference = $4, updated_at = now()
-        WHERE id = $5`,
+      `UPDATE treasury_entries SET status = $1, paid_on = $2, payment_method_id = $3, reference = $4, account_id = $5,
+              updated_at = now()
+        WHERE id = $6`,
       payment
-        ? ["reglee", payment.paidOn, payment.paymentMethodId, payment.reference || null, id]
-        : ["prevue", null, null, null, id],
+        ? ["reglee", payment.paidOn, payment.paymentMethodId, payment.reference || null, accountId, id]
+        : ["prevue", null, null, null, null, id],
     );
     await audit(db, {
       actorId: actor.id,

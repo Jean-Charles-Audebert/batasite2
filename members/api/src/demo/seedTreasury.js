@@ -25,13 +25,20 @@ const CATEGORIES = [
 ];
 
 // Modes de paiement remis à leur état d'origine (les mêmes que la migration 027)
-const PAYMENT_METHODS = ["Virement", "Chèque", "Espèces", "Carte bancaire", "Paiement en ligne"];
+const PAYMENT_METHODS = ["Virement", "Chèque", "Espèces", "Carte bancaire", "Paiement en ligne", "Prélèvement"];
+
+// Comptes fictifs, ouverts au début de l'exercice précédent : [libellé, solde d'ouverture, par défaut]
+const ACCOUNTS = [
+  ["Compte courant", 2850, true],
+  ["Livret d'épargne", 9400, false],
+  ["Caisse", 85, false],
+];
 
 // [mois depuis le début de l'exercice, jour, libellé, montant, catégorie, mode de paiement]
 const ENTRIES = [
-  [0, 5, "Assurance responsabilité civile", 412, "Assurance", "Virement"],
+  [0, 5, "Assurance responsabilité civile", 412, "Assurance", "Prélèvement"],
   [0, 18, "Peaux de caisses claires (lot de 6)", 186.4, "Achat de matériel", "Carte bancaire"],
-  [1, 3, "Frais de tenue de compte", 9.5, "Frais bancaires", "Virement"],
+  [1, 3, "Frais de tenue de compte", 9.5, "Frais bancaires", "Prélèvement"],
   [1, 22, "Cachet : fête de quartier de Ville-Exemple", 450, "Cachets de prestations", "Chèque"],
   [2, 8, "Flyers du stage de percussions", 74.9, "Impression et affiches", "Carte bancaire"],
   [2, 14, "Buvette du stage de percussions", 312.5, "Buvette", "Espèces"],
@@ -47,7 +54,7 @@ const ENTRIES = [
   [8, 27, "Buvette de la soirée de fin d'année", 540, "Buvette", "Espèces"],
   [9, 12, "Cachet : festival de rue de Port-Exemple", 900, "Cachets de prestations", "Virement"],
   [10, 4, "Baguettes et mailloches", 88.2, "Achat de matériel", "Carte bancaire"],
-  [11, 16, "Frais de tenue de compte", 9.5, "Frais bancaires", "Virement"],
+  [11, 16, "Frais de tenue de compte", 9.5, "Frais bancaires", "Prélèvement"],
 ];
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -73,8 +80,9 @@ const seedEntries = async (db) => {
       const date = dateOf(first, months, day);
       const paid = date <= today;
       await db.query(
-        `INSERT INTO treasury_entries (kind, label, amount, commission_id, category_id, due_on, status, paid_on, payment_method_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        `INSERT INTO treasury_entries (kind, label, amount, commission_id, category_id, due_on, status, paid_on, payment_method_id,
+                                       account_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT id FROM treasury_accounts WHERE label = $10))`,
         [
           kind,
           label,
@@ -85,6 +93,7 @@ const seedEntries = async (db) => {
           paid ? "reglee" : "prevue",
           paid ? date : null,
           paid ? byLabel(methods, methodLabel).id : null,
+          paid ? (methodLabel === "Espèces" ? "Caisse" : "Compte courant") : null,
         ],
       );
       count += 1;
@@ -145,11 +154,25 @@ const seedDues = async (db) => {
     const method = methods.find((x) => x.label === DUES_METHODS[m.user_id % DUES_METHODS.length]);
     await syncDuesEntry(db, m.user_id, m.season_id, { paidOn: day < today ? day : today, paymentMethodId: method.id });
   }
+  // Les cotisations payées en espèces vont dans la caisse
+  await db.query(
+    `UPDATE treasury_entries SET account_id = (SELECT id FROM treasury_accounts WHERE label = 'Caisse')
+      WHERE membership_user_id IS NOT NULL AND payment_method_id = (SELECT id FROM payment_methods WHERE label = 'Espèces')`,
+  );
   return rows.length;
 };
 
 const seedTreasury = async (db) => {
-  await db.query("TRUNCATE payment_methods RESTART IDENTITY CASCADE");
+  await db.query("TRUNCATE payment_methods, treasury_accounts RESTART IDENTITY CASCADE");
+  const openingOn = `${Number(fiscalYearOf(new Date().toISOString().slice(0, 10)).slice(0, 4)) - 1}-${String(config.fiscalYearStartMonth).padStart(2, "0")}-01`;
+  for (const [label, balance, isDefault] of ACCOUNTS) {
+    await db.query("INSERT INTO treasury_accounts (label, opening_balance, opening_on, is_default) VALUES ($1, $2, $3, $4)", [
+      label,
+      balance,
+      openingOn,
+      isDefault,
+    ]);
+  }
   for (const label of PAYMENT_METHODS) await db.query("INSERT INTO payment_methods (label) VALUES ($1)", [label]);
   for (const [commission, label, kind] of CATEGORIES) {
     await db.query(

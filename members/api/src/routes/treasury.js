@@ -3,6 +3,9 @@ const Joi = require("joi");
 const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const references = require("../treasury/references");
+const accounts = require("../treasury/accounts");
+const { HttpError } = require("../../../../shared/http");
+const { fiscalYearOf, isFiscalYear } = require("../treasury/fiscalYear");
 
 /**
  * Trésorerie : consultée par le bureau, tenue par la commission Trésorerie.
@@ -39,7 +42,7 @@ const SCHEMAS = {
 
 router.get(
   "/referentiel",
-  handle(async (req, res) => res.json(await references.getReferences()))
+  handle(async (req, res) => res.json(await references.getReferences())),
 );
 
 // Catégories (/categories) et modes de paiement (/modes) : ajout et modification
@@ -52,7 +55,7 @@ for (const [path, type] of [
     canManage,
     handle(async (req, res) => {
       res.status(201).json(await references.saveReference(type, null, validate(SCHEMAS[type].create, req.body), req.member));
-    })
+    }),
   );
   router.patch(
     `/${path}/:id`,
@@ -60,8 +63,56 @@ for (const [path, type] of [
     handle(async (req, res) => {
       const id = parseId(req.params.id, "Élément introuvable");
       res.json(await references.saveReference(type, id, validate(SCHEMAS[type].update, req.body), req.member));
-    })
+    }),
   );
 }
+
+// ------------------------------------------------------------------ Comptes et soldes
+const money = Joi.number().precision(2).min(-99999999).max(99999999);
+const accountCreate = Joi.object({
+  label: label.required(),
+  openingBalance: money.required(),
+  openingOn: Joi.string()
+    .pattern(/^\d{4}-\d{2}-\d{2}$/)
+    .required(),
+  isDefault: Joi.boolean(),
+});
+const accountUpdate = Joi.object({
+  label,
+  openingBalance: money,
+  openingOn: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/),
+  isDefault: Joi.boolean().valid(true),
+  archived: Joi.boolean(),
+})
+  .min(1)
+  .messages(noChange);
+
+// Soldes des comptes sur un exercice (l'exercice en cours par défaut)
+router.get(
+  "/comptes",
+  handle(async (req, res) => {
+    const fiscalYear = req.query.exercice || fiscalYearOf(new Date());
+    if (!isFiscalYear(fiscalYear)) throw new HttpError(400, "Exercice invalide");
+    res.json(await accounts.listAccounts(fiscalYear));
+  }),
+);
+
+router.post(
+  "/comptes",
+  canManage,
+  handle(async (req, res) => {
+    await accounts.saveAccount(null, validate(accountCreate, req.body), req.member);
+    res.status(201).json(await references.getReferences());
+  }),
+);
+
+router.patch(
+  "/comptes/:id",
+  canManage,
+  handle(async (req, res) => {
+    await accounts.saveAccount(parseId(req.params.id, "Compte introuvable"), validate(accountUpdate, req.body), req.member);
+    res.json(await references.getReferences());
+  }),
+);
 
 module.exports = { router };

@@ -2117,6 +2117,7 @@ input[type="color"] {
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
   padding: 0.25rem 0;
   border-bottom: 1px solid var(--line);
 }
@@ -2127,6 +2128,7 @@ input[type="color"] {
 
 .row-actions {
   white-space: nowrap;
+  margin-left: auto;
 }
 
 .treasury-totals {
@@ -2306,4 +2308,26 @@ input[type="color"] {
   height: 0.8rem;
   border-radius: 3px;
   vertical-align: middle;
+}
+
+.account-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+}
+
+.account-line:last-of-type {
+  border-top: 1px solid var(--line);
+  margin-bottom: 0.4rem;
+}
+
+.account-card .card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.account-form {
+  margin: 0.5rem 0;
 }

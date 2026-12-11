@@ -1,12 +1,8 @@
-// L'exercice en cours et les deux précédents : « 2026-2027 », « 2025-2026 »…
-const recentYears = (current) => {
-  const first = Number(current.slice(0, 4));
-  return [0, 1, 2].map((n) => (current.length === 4 ? String(first - n) : `${first - n}-${first - n + 1}`));
-};
+import { recentYears } from "./useTreasury";
 
 /**
  * Filtres de la trésorerie : exercice, type, commission, catégorie (limitée à la commission et au type choisis),
- * et statut si withStatus.
+ * et, pour les écritures (withStatus), compte et statut.
  */
 export const TreasuryFilters = ({ references, query, withStatus = false }) => {
   const { year, filters, setYear, setFilter, reset } = query;
@@ -48,6 +44,16 @@ export const TreasuryFilters = ({ references, query, withStatus = false }) => {
           </option>
         ))}
       </select>
+      {withStatus && (
+        <select value={filters.compte} onChange={set("compte")} aria-label="Compte">
+          <option value="">Comptes</option>
+          {references.accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.label}
+            </option>
+          ))}
+        </select>
+      )}
       {withStatus && (
         <select value={filters.statut} onChange={set("statut")} aria-label="Statut">
           <option value="">Prévues et réglées</option>

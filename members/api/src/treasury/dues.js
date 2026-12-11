@@ -1,6 +1,6 @@
 /**
  * Cotisations -> recettes de la trésorerie. Chaque adhésion payée (ou partiellement payée) a sa recette
- * « Cotisation 2026-2027 : Prénom N. », réglée, dans la catégorie système « cotisations ».
+ * « Cotisation 2026-2027 : Prénom N. », réglée sur le compte par défaut, dans la catégorie système « cotisations ».
  * Montant : celui saisi sur l'adhésion, sinon (cotisation payée) celui de la saison.
  * La recette suit l'adhésion : créée, mise à jour, supprimée quand la cotisation redevient non payée.
  * Les cautions restent hors de la trésorerie.
@@ -48,9 +48,9 @@ const syncDuesEntry = async (db, userId, seasonId, options = {}) => {
   const paidOn = options.paidOn || new Date().toISOString().slice(0, 10);
   await db.query(
     `INSERT INTO treasury_entries (kind, label, amount, commission_id, category_id, due_on, status, paid_on, payment_method_id,
-                                   membership_user_id, membership_season_id)
-     SELECT 'recette', $1, $2, k.commission_id, k.id, $3, 'reglee', $3, $4, $5, $6
-       FROM treasury_categories k WHERE k.system_key = 'cotisations'`,
+                                   membership_user_id, membership_season_id, account_id)
+     SELECT 'recette', $1, $2, k.commission_id, k.id, $3, 'reglee', $3, $4, $5, $6, a.id
+       FROM treasury_categories k, treasury_accounts a WHERE k.system_key = 'cotisations' AND a.is_default`,
     [label, amount, paidOn, options.paymentMethodId || null, userId, seasonId],
   );
 };

@@ -64,12 +64,14 @@ export const SummaryPage = () => {
   const { references, error: refError } = useTreasuryReferences();
   const query = useTreasuryQuery(references);
   const [report, setReport] = useState(null);
+  // Le bilan porte sur tous les comptes et statuts : seuls l'exercice, le type, la commission et la catégorie comptent
+  const overview = { ...query.query, statut: "", compte: "" };
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!query.year) return;
     treasuryApi
-      .summary(query.query)
+      .summary(overview)
       .then(setReport)
       .catch((err) => setError(err.message));
     // query.key résume l'exercice et les filtres
@@ -88,7 +90,7 @@ export const SummaryPage = () => {
     <section className="admin">
       <div className="page-head">
         <h1>Gestion</h1>
-        <a className="btn btn-secondary" href={treasuryApi.csvUrl(query.query)} download>
+        <a className="btn btn-secondary" href={treasuryApi.csvUrl(overview)} download>
           Exporter en CSV
         </a>
       </div>

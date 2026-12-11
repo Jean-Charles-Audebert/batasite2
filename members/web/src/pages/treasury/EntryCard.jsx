@@ -48,7 +48,7 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
       <p className="small">
         {entry.status === "reglee" ? (
           <>
-            <span className="chip chip-free">Réglée</span> le {shortDay(entry.paidOn)} ·{" "}
+            <span className="chip chip-free">Réglée</span> le {shortDay(entry.paidOn)} · {entry.account.label} ·{" "}
             {entry.paymentMethod?.label || "mode non précisé"}
             {entry.reference && ` n° ${entry.reference}`}
           </>
@@ -65,9 +65,7 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
           {error}
         </p>
       )}
-      {mode === "settle" && (
-        <SettleForm entry={entry} methods={references.paymentMethods} onCancel={() => setMode(null)} onSaved={saved} />
-      )}
+      {mode === "settle" && <SettleForm entry={entry} references={references} onCancel={() => setMode(null)} onSaved={saved} />}
       {entry.membership && (
         <p className="muted small">
           Recette automatique : elle suit la cotisation sur la{" "}

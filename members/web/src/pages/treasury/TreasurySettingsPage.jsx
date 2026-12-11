@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { treasuryApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { AdminNav } from "../admin/AdminNav";
+import { AccountSettings } from "./AccountSettings";
 import { TreasuryNav } from "./TreasuryNav";
 
 const KIND_SHORT = { recette: "Recette", depense: "Dépense", les_deux: "Recette ou dépense" };
@@ -134,6 +135,8 @@ export const TreasurySettingsPage = () => {
           {error}
         </p>
       )}
+
+      <AccountSettings accounts={ref.accounts} canManage={canManage} run={run} />
 
       <div className="card">
         <h2>Catégories</h2>

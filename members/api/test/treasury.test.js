@@ -246,3 +246,70 @@ test("bilan de l'exercice : répartitions en % cohérentes et export CSV protég
   assert.equal((await (await loginAs("membre")).get("/api/tresorerie/ecritures/export.csv")).status, 403);
   await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`);
 });
+
+test("comptes : solde d'ouverture, règlement sur un compte, soldes reportés d'un exercice à l'autre", async () => {
+  const tresorerie = await loginAs("elu_tresorerie");
+  const year = (await tresorerie.get("/api/tresorerie/referentiel")).body.fiscalYear.current;
+  const first = Number(year.slice(0, 4));
+  const previous = `${first - 1}-${first}`;
+
+  let res = await tresorerie
+    .post("/api/tresorerie/comptes")
+    .send({ label: "Fonds projet", openingBalance: 500, openingOn: `${first}-10-01` });
+  assert.equal(res.status, 201);
+  const fund = res.body.accounts.find((a) => a.label === "Fonds projet");
+  assert.equal(
+    (
+      await tresorerie
+        .post("/api/tresorerie/comptes")
+        .send({ label: "Fonds projet", openingBalance: 0, openingOn: `${first}-10-01` })
+    ).status,
+    409,
+  );
+
+  const ref = res.body;
+  const entry = (
+    await tresorerie
+      .post("/api/tresorerie/ecritures")
+      .send({ kind: "recette", label: "Don pour le projet", amount: 120, dueOn: `${first}-11-05` })
+  ).body;
+  res = await tresorerie
+    .put(`/api/tresorerie/ecritures/${entry.id}/reglement`)
+    .send({ paidOn: `${first}-11-05`, paymentMethodId: ref.paymentMethods[0].id, accountId: fund.id });
+  assert.equal(res.body.account.label, "Fonds projet");
+
+  const balances = (await tresorerie.get(`/api/tresorerie/comptes?exercice=${year}`)).body;
+  const account = balances.accounts.find((a) => a.id === fund.id);
+  assert.deepEqual([account.startBalance, account.recettes, account.endBalance], [500, 120, 620]);
+  const filtered = (await tresorerie.get(`/api/tresorerie/ecritures?compte=${fund.id}`)).body.entries;
+  assert.deepEqual(
+    filtered.map((e) => e.id),
+    [entry.id],
+  );
+
+  // Le solde de fin d'un exercice est le solde de départ du suivant
+  const before = (await tresorerie.get(`/api/tresorerie/comptes?exercice=${previous}`)).body;
+  for (const a of before.accounts.filter((x) => x.inYear)) {
+    assert.equal(balances.accounts.find((x) => x.id === a.id).startBalance, a.endBalance, a.label);
+  }
+  assert.equal(before.accounts.find((a) => a.id === fund.id).inYear, false);
+
+  // Compte par défaut : unique, jamais archivé ; le bureau consulte sans modifier
+  res = await tresorerie.patch(`/api/tresorerie/comptes/${fund.id}`).send({ isDefault: true });
+  assert.deepEqual(
+    res.body.accounts.filter((a) => a.isDefault).map((a) => a.id),
+    [fund.id],
+  );
+  assert.equal((await tresorerie.patch(`/api/tresorerie/comptes/${fund.id}`).send({ archived: true })).status, 409);
+  const main = ref.accounts.find((a) => a.isDefault);
+  await tresorerie.patch(`/api/tresorerie/comptes/${main.id}`).send({ isDefault: true });
+  assert.equal((await (await loginAs("bureau")).get(`/api/tresorerie/comptes`)).status, 200);
+  assert.equal(
+    (await (await loginAs("bureau")).patch(`/api/tresorerie/comptes/${fund.id}`).send({ archived: true })).status,
+    403,
+  );
+
+  await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}/reglement`);
+  await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`);
+  assert.equal((await tresorerie.patch(`/api/tresorerie/comptes/${fund.id}`).send({ archived: true })).status, 200);
+});

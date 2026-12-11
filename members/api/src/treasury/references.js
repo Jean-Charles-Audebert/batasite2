@@ -18,12 +18,14 @@ const KIND_KEYS = KINDS.map((k) => k.key);
 const today = () => new Date().toISOString().slice(0, 10);
 
 const getReferences = async () => {
-  const [{ rows: commissions }, { rows: categories }, { rows: methods }] = await Promise.all([
+  const [{ rows: commissions }, { rows: categories }, { rows: methods }, { rows: accounts }] = await Promise.all([
     pool.query("SELECT id, key, label FROM commissions ORDER BY position"),
     pool.query(
       "SELECT id, commission_id, label, kind, archived, system_key FROM treasury_categories ORDER BY archived, lower(label)",
     ),
     pool.query("SELECT id, label, archived FROM payment_methods ORDER BY archived, id"),
+    pool.query(`SELECT id, label, is_default, archived, opening_balance, to_char(opening_on, 'YYYY-MM-DD') AS opening_day
+         FROM treasury_accounts ORDER BY archived, is_default DESC, id`),
   ]);
   return {
     kinds: KINDS,
@@ -37,6 +39,14 @@ const getReferences = async () => {
       system: Boolean(c.system_key),
     })),
     paymentMethods: methods,
+    accounts: accounts.map((a) => ({
+      id: a.id,
+      label: a.label,
+      openingBalance: Number(a.opening_balance),
+      openingOn: a.opening_day,
+      isDefault: a.is_default,
+      archived: a.archived,
+    })),
     fiscalYear: { startMonth: config.fiscalYearStartMonth, current: fiscalYearOf(today()) },
   };
 };
