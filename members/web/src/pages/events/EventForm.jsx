@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { PositionField } from "./PositionField";
+import { positionPayload, positionText } from "./maps";
 import { eventsApi } from "../../lib/api";
 import { fromInputs, toInputs } from "./format";
 import { PrestationFields } from "./PrestationFields";
@@ -19,6 +21,7 @@ const initialForm = (event) => {
     end: event?.endsAt ? toInputs(event.endsAt).time : "",
     venue: event?.venue ? String(event.venue.id) : event?.place ? OTHER_PLACE : "",
     place: event?.place || "",
+    position: positionText(event?.position),
     description: event?.description || "",
     accompanistsWanted: event?.accompanistsWanted ?? "",
     ...prestationForm(event),
@@ -59,6 +62,7 @@ export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
         endsAt: form.end ? fromInputs(form.date, form.end) : null,
         venueId: form.venue && !otherPlace ? Number(form.venue) : null,
         place: otherPlace ? form.place : null,
+        position: otherPlace ? positionPayload(form.position) : null,
         description: form.description,
         accompanistsWanted: form.kind === "prestation" && form.accompanistsWanted !== "" ? Number(form.accompanistsWanted) : null,
         ...(form.kind === "prestation" ? prestationPayload(form) : {}),
@@ -146,6 +150,7 @@ export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
             <input id="ef-place" value={form.place} onChange={set("place")} maxLength={200} required />
           </div>
         )}
+        {form.venue === OTHER_PLACE && <PositionField id="ef-position" value={form.position} onChange={(v) => setValue("position", v)} />}
         {form.kind === "prestation" && (
           <div>
             <label htmlFor="ef-acc">Accompagnants souhaités</label>

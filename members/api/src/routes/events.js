@@ -1,5 +1,6 @@
 const express = require("express");
 const Joi = require("joi");
+const { positionSchema } = require("../lib/position");
 const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const events = require("../events/service");
@@ -25,6 +26,7 @@ const fields = {
   endsAt: Joi.date().iso().allow(null),
   venueId: Joi.number().integer().positive().allow(null),
   place: text(200),
+  position: positionSchema,
   description: text(2000),
   status: Joi.string().valid(...events.STATUS_KEYS),
   accompanistsWanted: Joi.number().integer().min(0).max(99).allow(null),
@@ -67,7 +69,7 @@ const updateSchema = Joi.object({
   .min(1)
   .custom(onePlace);
 
-const venueFields = { name: Joi.string().trim().min(1).max(80), address: text(200), archived: Joi.boolean() };
+const venueFields = { name: Joi.string().trim().min(1).max(80), address: text(200), position: positionSchema, archived: Joi.boolean() };
 
 // GET /api/events?passes=1 : agenda (à venir, ou passés)
 router.get(

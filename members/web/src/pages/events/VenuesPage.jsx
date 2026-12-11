@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { eventsApi } from "../../lib/api";
+import { PositionField } from "./PositionField";
+import { positionPayload, positionText } from "./maps";
 
 const VenueRow = ({ venue, onSaved }) => {
-  const [form, setForm] = useState({ name: venue.name, address: venue.address || "" });
+  const [form, setForm] = useState({ name: venue.name, address: venue.address || "", position: positionText(venue.position) });
   const [error, setError] = useState(null);
-  const dirty = form.name !== venue.name || form.address !== (venue.address || "");
+  const dirty = form.name !== venue.name || form.address !== (venue.address || "") || form.position !== positionText(venue.position);
 
   const save = async (changes) => {
     setError(null);
     try {
-      onSaved((await eventsApi.updateVenue(venue.id, changes)).venue);
+      onSaved((await eventsApi.updateVenue(venue.id, changes())).venue);
     } catch (err) {
       setError(err.message);
     }
@@ -28,6 +30,7 @@ const VenueRow = ({ venue, onSaved }) => {
           maxLength={200}
         />
       </div>
+      <PositionField id={`venue-${venue.id}-position`} value={form.position} onChange={(position) => setForm({ ...form, position })} />
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -35,11 +38,11 @@ const VenueRow = ({ venue, onSaved }) => {
       )}
       <div className="form-actions end">
         {dirty && (
-          <button type="button" className="btn btn-primary btn-small" onClick={() => save(form)}>
+          <button type="button" className="btn btn-primary btn-small" onClick={() => save(() => ({ ...form, position: positionPayload(form.position) }))}>
             Enregistrer
           </button>
         )}
-        <button type="button" className="btn btn-ghost btn-small" onClick={() => save({ archived: !venue.archived })}>
+        <button type="button" className="btn btn-ghost btn-small" onClick={() => save(() => ({ archived: !venue.archived }))}>
           {venue.archived ? "Réactiver" : "Archiver"}
         </button>
       </div>
@@ -52,7 +55,7 @@ const VenueRow = ({ venue, onSaved }) => {
  */
 export const VenuesPage = () => {
   const [venues, setVenues] = useState(null);
-  const [form, setForm] = useState({ name: "", address: "" });
+  const [form, setForm] = useState({ name: "", address: "", position: "" });
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -65,9 +68,9 @@ export const VenuesPage = () => {
     e.preventDefault();
     setError(null);
     try {
-      const { venue } = await eventsApi.createVenue(form);
+      const { venue } = await eventsApi.createVenue({ ...form, position: positionPayload(form.position) });
       setVenues((list) => [...list, venue]);
-      setForm({ name: "", address: "" });
+      setForm({ name: "", address: "", position: "" });
     } catch (err) {
       setError(err.message);
     }
@@ -104,6 +107,7 @@ export const VenuesPage = () => {
             <input id="nv-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} maxLength={200} />
           </div>
         </div>
+        <PositionField id="nv-position" value={form.position} onChange={(position) => setForm({ ...form, position })} />
         <p className="form-error" role="alert">
           {error}
         </p>

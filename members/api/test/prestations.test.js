@@ -172,3 +172,26 @@ test("date limite de réponse : avant l'événement, modifiable et effaçable", 
   res = await meneur.patch(`/api/events/${carnaval.id}`).send({ respondBy: carnaval.respondBy });
   assert.equal(res.body.event.respondBy, carnaval.respondBy);
 });
+
+test("position sur la carte : lieu ponctuel d'un événement et lieu habituel", async () => {
+  const meneur = await loginAs("meneur");
+  const startsAt = new Date(Date.now() + 60 * 86400000).toISOString();
+  const position = { lat: 46.1594, lon: -1.1514 };
+  let { body, status } = await meneur.post("/api/events").send({ kind: "autre", title: "Pique-nique", startsAt, place: "Parc Charruyer", position });
+  assert.equal(status, 201);
+  assert.deepEqual(body.event.position, position);
+  const id = body.event.id;
+  assert.equal((await meneur.patch(`/api/events/${id}`).send({ position: { lat: 120, lon: 0 } })).status, 400);
+  ({ body } = await meneur.patch(`/api/events/${id}`).send({ position: null }));
+  assert.equal(body.event.position, null);
+
+  // Avec un lieu habituel, la position est celle du lieu ; celle de l'événement est effacée
+  const venue = (await meneur.post("/api/events/venues").send({ name: "Parc Charruyer", address: "La Rochelle", position })).body.venue;
+  assert.deepEqual(venue.position, position);
+  await meneur.patch(`/api/events/${id}`).send({ place: "Parc Charruyer", position });
+  ({ body } = await meneur.patch(`/api/events/${id}`).send({ venueId: venue.id, place: null }));
+  assert.equal(body.event.position, null);
+  assert.deepEqual(body.event.venue.position, position);
+  assert.equal((await meneur.patch(`/api/events/venues/${venue.id}`).send({ position: null })).body.venue.position, null);
+  await meneur.delete(`/api/events/${id}`);
+});

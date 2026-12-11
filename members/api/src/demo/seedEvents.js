@@ -3,11 +3,12 @@
  * et quelques événements datés par rapport à aujourd'hui pour que la démo en montre toujours à venir.
  */
 const { generate } = require("../events/series");
+// [nom, adresse, latitude, longitude] ; la salle de Ville-Exemple n'a pas de position (pas de carte)
 const VENUES = [
-  ["Salle municipale de Laleu", "Rue du Jura, La Rochelle"],
-  ["Salle municipale de Villeneuve", "Avenue Billaud-Varenne, La Rochelle"],
-  ["Plage de la Concurrence", "Avenue Michel Crépeau, La Rochelle"],
-  ["Salle polyvalente du Parc", "Ville-Exemple"],
+  ["Salle municipale de Laleu", "Rue du Jura, La Rochelle", 46.1735, -1.1866],
+  ["Salle municipale de Villeneuve", "Avenue Billaud-Varenne, La Rochelle", 46.1492, -1.1225],
+  ["Plage de la Concurrence", "Avenue Michel Crépeau, La Rochelle", 46.1546, -1.1597],
+  ["Salle polyvalente du Parc", "Ville-Exemple", null, null],
 ];
 
 // [type, titre, jours à partir d'aujourd'hui, début, fin, lieu habituel (index) ou lieu ponctuel, statut, description]
@@ -23,6 +24,8 @@ const EVENTS = [
 // Détails pratiques des prestations (fictifs)
 const DETAILS = {
   "Carnaval de Ville-Exemple": {
+    latitude: 46.1594,
+    longitude: -1.1514,
     meeting_time: "13:15",
     departure_time: "12:30",
     fee_amount: 350,
@@ -150,8 +153,13 @@ const seedResponses = async (db) => {
 
 const seedEvents = async (db, creatorId) => {
   const venueIds = [];
-  for (const [name, address] of VENUES) {
-    const { rows } = await db.query("INSERT INTO venues (name, address) VALUES ($1, $2) RETURNING id", [name, address]);
+  for (const [name, address, latitude, longitude] of VENUES) {
+    const { rows } = await db.query("INSERT INTO venues (name, address, latitude, longitude) VALUES ($1, $2, $3, $4) RETURNING id", [
+      name,
+      address,
+      latitude,
+      longitude,
+    ]);
     venueIds.push(rows[0].id);
   }
   for (const [kind, title, days, start, end, where, status, description] of EVENTS) {

@@ -5,8 +5,15 @@
 const { HttpError } = require("../../../../shared/http");
 const { pool, withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
+const { expandPosition, positionOf } = require("../lib/position");
 
-const toVenue = (row) => ({ id: row.id, name: row.name, address: row.address, archived: row.archived });
+const toVenue = (row) => ({
+  id: row.id,
+  name: row.name,
+  address: row.address,
+  position: positionOf(row.latitude, row.longitude),
+  archived: row.archived,
+});
 
 const listVenues = async () => {
   const { rows } = await pool.query("SELECT * FROM venues ORDER BY archived, lower(name)");
@@ -18,24 +25,42 @@ const uniqueName = (err) => {
   throw err;
 };
 
-const createVenue = (data, actor) =>
+const createVenue = (input, actor) =>
   withTransaction(async (db) => {
+    const data = expandPosition(input);
     const { rows } = await db
-      .query("INSERT INTO venues (name, address) VALUES ($1, $2) RETURNING *", [data.name, data.address])
+      .query("INSERT INTO venues (name, address, latitude, longitude) VALUES ($1, $2, $3, $4) RETURNING *", [
+        data.name,
+        data.address,
+        data.latitude ?? null,
+        data.longitude ?? null,
+      ])
       .catch(uniqueName);
     await audit(db, { actorId: actor.id, action: "venue.create", targetType: "venue", targetId: rows[0].id });
     return toVenue(rows[0]);
   });
 
-const updateVenue = (id, changes, actor) =>
+const updateVenue = (id, input, actor) =>
   withTransaction(async (db) => {
+    const changes = expandPosition(input);
     const { rows } = await db
       .query(
         `UPDATE venues SET name = COALESCE($2, name),
                 address = CASE WHEN $3 THEN $4 ELSE address END,
-                archived = COALESCE($5, archived)
+                archived = COALESCE($5, archived),
+                latitude = CASE WHEN $6 THEN $7 ELSE latitude END,
+                longitude = CASE WHEN $6 THEN $8 ELSE longitude END
           WHERE id = $1 RETURNING *`,
-        [id, changes.name ?? null, "address" in changes, changes.address ?? null, changes.archived ?? null]
+        [
+          id,
+          changes.name ?? null,
+          "address" in changes,
+          changes.address ?? null,
+          changes.archived ?? null,
+          "latitude" in changes,
+          changes.latitude ?? null,
+          changes.longitude ?? null,
+        ]
       )
       .catch(uniqueName);
     if (!rows.length) throw new HttpError(404, "Lieu introuvable");

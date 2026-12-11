@@ -10,6 +10,7 @@ const { leadersOf, replaceLeaders } = require("./leaders");
 const { summariesOf } = require("./responses");
 const { setsOf, replaceSets } = require("./sets");
 const { notifyCreated } = require("./notifications");
+const { expandPosition, positionOf } = require("../lib/position");
 const { flushOutboxLater } = require("../notifications/service");
 
 const KINDS = Object.freeze([
@@ -20,7 +21,7 @@ const KINDS = Object.freeze([
 const KIND_KEYS = KINDS.map((k) => k.key);
 
 const SELECT = `
-  SELECT e.*, to_char(e.respond_by, 'YYYY-MM-DD') AS respond_by_day, v.name AS venue_name, v.address AS venue_address, s.title AS series_title,
+  SELECT e.*, to_char(e.respond_by, 'YYYY-MM-DD') AS respond_by_day, v.name AS venue_name, v.address AS venue_address, v.latitude AS venue_latitude, v.longitude AS venue_longitude, s.title AS series_title,
          u.first_name, u.last_name, u.nickname,
          td.first_name AS driver_first_name, td.last_name AS driver_last_name, td.nickname AS driver_nickname
     FROM events e
@@ -54,8 +55,11 @@ const toEvent = (row) => ({
   respondBy: row.respond_by_day,
   locksAt: locksAt(row),
   endsAt: row.ends_at,
-  venue: row.venue_id ? { id: row.venue_id, name: row.venue_name, address: row.venue_address } : null,
+  venue: row.venue_id
+    ? { id: row.venue_id, name: row.venue_name, address: row.venue_address, position: positionOf(row.venue_latitude, row.venue_longitude) }
+    : null,
   place: row.place,
+  position: positionOf(row.latitude, row.longitude),
   description: row.description,
   status: row.status,
   accompanistsWanted: row.accompanists_wanted,
@@ -130,6 +134,8 @@ const COLUMNS = {
   endsAt: "ends_at",
   venueId: "venue_id",
   place: "place",
+  latitude: "latitude",
+  longitude: "longitude",
   description: "description",
   status: "status",
   accompanistsWanted: "accompanists_wanted",
@@ -172,7 +178,10 @@ const checkTruck = async (db, data, current) => {
 };
 
 // Création : les e-mails immédiats des notifications partent une fois la transaction validée
-const createEvent = async (data, actor) => {
+const createEvent = async (input, actor) => {
+  const data = expandPosition(input);
+  // La position d'un événement ne concerne que son lieu ponctuel
+  if (data.venueId) Object.assign(data, { latitude: null, longitude: null });
   const event = await withTransaction(async (db) => {
     await checkVenue(db, data.venueId);
     await checkTruck(db, data);
@@ -192,14 +201,15 @@ const createEvent = async (data, actor) => {
   return event;
 };
 
-const updateEvent = (id, changes, actor) =>
+const updateEvent = (id, input, actor) =>
   withTransaction(async (db) => {
+    const changes = expandPosition(input);
     const current = await getEvent(id, db);
     await checkVenue(db, changes.venueId);
     await checkTruck(db, changes, current);
     checkRespondBy("respondBy" in changes ? changes.respondBy : current.respondBy, changes.startsAt || current.startsAt);
     // Un lieu habituel et un lieu ponctuel s'excluent
-    if (changes.venueId) changes.place = null;
+    if (changes.venueId) Object.assign(changes, { place: null, latitude: null, longitude: null });
     if (changes.place) changes.venueId = null;
     const startsAt = changes.startsAt || current.startsAt;
     const endsAt = "endsAt" in changes ? changes.endsAt : current.endsAt;
