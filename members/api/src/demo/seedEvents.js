@@ -94,11 +94,16 @@ const seedResponses = async (db) => {
       WHERE e.status = 'confirme' AND e.starts_at > now() AND u.status = 'actif'
         AND u.demo_persona IS DISTINCT FROM 'membre' AND (e.id * 3 + u.id * 11) % 3 <> 0`
   );
-  // Prestations : accompagnants souhaités, quelques présents qui accompagnent, un invité extérieur
+  // Prestations : accompagnants souhaités, deux présents qui accompagnent, un invité extérieur
   await db.query("UPDATE events SET accompanists_wanted = 4 WHERE kind = 'prestation'");
   await db.query(
-    `UPDATE event_responses r SET accompanies = true, pupitre = NULL FROM events e
-      WHERE e.id = r.event_id AND e.kind = 'prestation' AND r.answer = 'present' AND r.user_id % 9 = 0`
+    `UPDATE event_responses SET accompanies = true, pupitre = NULL
+      WHERE (event_id, user_id) IN (
+        SELECT event_id, user_id FROM (
+          SELECT r.event_id, r.user_id, row_number() OVER (PARTITION BY r.event_id ORDER BY (r.user_id * 7) % 13, r.user_id) AS n
+            FROM event_responses r JOIN events e ON e.id = r.event_id
+           WHERE e.kind = 'prestation' AND r.answer = 'present') ranked
+        WHERE n <= 2)`
   );
   await db.query(
     `INSERT INTO event_guests (event_id, name, added_by)
