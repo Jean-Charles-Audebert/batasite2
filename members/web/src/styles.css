@@ -2479,3 +2479,13 @@ input[type="color"] {
   display: flex;
   flex-direction: column;
 }
+
+.credit {
+  text-align: center;
+  margin: 1.25rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.credit a {
+  color: inherit;
+}

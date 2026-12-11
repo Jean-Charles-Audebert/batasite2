@@ -6,6 +6,7 @@ import { Avatar, MemberBadges } from "../components/Identity";
 import { AvatarEditor } from "../components/AvatarEditor";
 import { PushSettings } from "../components/PushSettings";
 import { MemberCostumes } from "./costumes/MemberCostumes";
+import { Credit } from "../components/Credit";
 import { MemberAttendance } from "./events/MemberAttendance";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
@@ -303,6 +304,7 @@ export const MyProfilePage = () => {
           {saving ? "Enregistrement…" : "Enregistrer"}
         </button>
       </div>
+      <Credit />
     </form>
   );
 };

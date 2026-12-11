@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { useSession } from "../lib/session";
+import { Credit } from "../components/Credit";
 import logo from "../logo.png";
 
 export const LoginPage = () => {
@@ -68,6 +69,7 @@ export const LoginPage = () => {
             Prototype : <Link to="/demo">essayer avec un profil de démonstration</Link>
           </p>
         )}
+        <Credit />
       </form>
     </div>
   );

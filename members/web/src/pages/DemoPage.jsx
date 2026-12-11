@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { demoApi } from "../lib/api";
+import { Credit } from "../components/Credit";
 import { useSession } from "../lib/session";
 
 const CODE_KEY = "batala-demo-code";
@@ -88,6 +89,7 @@ export const DemoPage = () => {
         <p className="auth-alt">
           <Link to="/connexion">Connexion avec un compte</Link>
         </p>
+        <Credit />
       </div>
     </div>
   );
