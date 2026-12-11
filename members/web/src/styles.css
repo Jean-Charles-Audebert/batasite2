@@ -1737,6 +1737,21 @@ input[type="color"] {
   gap: 0.35rem;
 }
 
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.people li button {
+  margin-left: auto;
+}
+
 .pupitre-group h3 {
   margin: 0.5rem 0 0.35rem;
+}
+
+.missing {
+  color: var(--red);
+  font-weight: 600;
 }

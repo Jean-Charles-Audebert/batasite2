@@ -88,8 +88,54 @@ test("tout le monde voit qui vient et les comptes par pupitre", async () => {
   const agent = await loginAs("meneur");
   const [event] = await upcoming(agent, (e) => e.responses.present > 0);
   const { responses } = (await agent.get(`/api/events/${event.id}`)).body;
-  assert.equal(responses.present.length, event.responses.present);
+  // Le résumé de l'agenda compte tous les présents, accompagnants compris
+  assert.equal(responses.present.length + responses.accompanists.length, event.responses.present);
   assert.equal(responses.absent.length, event.responses.absent);
   const counted = Object.values(responses.byPupitre).reduce((a, b) => a + b, 0);
   assert.equal(counted, responses.present.filter((p) => p.pupitre).length);
+});
+
+test("prestation : accompagner sans jouer ; pas d'accompagnant pour une répétition", async () => {
+  const agent = await loginAs("membre");
+  const [presta] = await upcoming(agent, (e) => e.kind === "prestation");
+  assert.equal(presta.accompanistsWanted, 4);
+  let r = (await agent.put(`/api/events/${presta.id}/reponse`).send({ answer: "present", accompanies: true, pupitre: "caixa" })).body.responses;
+  assert.equal(r.mine.accompanies, true);
+  assert.equal(r.mine.pupitre, null, "un accompagnant ne joue pas");
+  const me = r.accompanists.find((p) => p.accompanies);
+  assert.ok(me);
+  assert.ok(!r.present.some((p) => p.userId === me.userId), "pas compté parmi les joueurs");
+
+  const [repet] = await upcoming(agent, (e) => e.kind === "repetition");
+  r = (await agent.put(`/api/events/${repet.id}/reponse`).send({ answer: "present", accompanies: true })).body.responses;
+  assert.equal(r.mine.accompanies, false);
+  await agent.delete(`/api/events/${repet.id}/reponse`);
+  await agent.delete(`/api/events/${presta.id}/reponse`);
+});
+
+test("invités extérieurs : un membre en ajoute et retire les siens ; un meneur retire tout", async () => {
+  const membre = await loginAs("membre");
+  const [presta] = await upcoming(membre, (e) => e.kind === "prestation");
+  let res = await membre.post(`/api/events/${presta.id}/invites`).send({ name: "Bob, ami d'Angèle" });
+  assert.equal(res.status, 200);
+  const bob = res.body.responses.guests.find((g) => g.name === "Bob, ami d'Angèle");
+  assert.ok(bob.addedBy.displayName);
+
+  const other = res.body.responses.guests.find((g) => g.id !== bob.id);
+  assert.ok(other, "invité de démo ajouté par un autre membre");
+  assert.equal((await membre.delete(`/api/events/${presta.id}/invites/${other.id}`)).status, 403);
+  assert.equal((await membre.delete(`/api/events/${presta.id}/invites/${bob.id}`)).status, 200);
+  assert.equal((await (await loginAs("meneur")).delete(`/api/events/${presta.id}/invites/${other.id}`)).status, 200);
+
+  const [repet] = await upcoming(membre, (e) => e.kind === "repetition");
+  assert.equal((await membre.post(`/api/events/${repet.id}/invites`).send({ name: "Zoé" })).status, 409);
+  assert.equal((await membre.post(`/api/events/${presta.id}/invites`).send({ name: " " })).status, 400);
+});
+
+test("le nombre d'accompagnants souhaités se règle sur l'événement", async () => {
+  const meneur = await loginAs("meneur");
+  const [presta] = await upcoming(meneur, (e) => e.kind === "prestation");
+  const res = await meneur.patch(`/api/events/${presta.id}`).send({ accompanistsWanted: 6 });
+  assert.equal(res.body.event.accompanistsWanted, 6);
+  assert.equal((await meneur.patch(`/api/events/${presta.id}`).send({ accompanistsWanted: -1 })).status, 400);
 });

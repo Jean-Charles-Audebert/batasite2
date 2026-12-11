@@ -25,6 +25,7 @@ const fields = {
   place: text(200),
   description: text(2000),
   status: Joi.string().valid("confirme", "annule"),
+  accompanistsWanted: Joi.number().integer().min(0).max(99).allow(null),
 };
 const createSchema = Joi.object({
   ...fields,

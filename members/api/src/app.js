@@ -42,7 +42,7 @@ const createApp = () => {
   app.use("/api/lights", lightsRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/events/series", eventSeriesRouter);
-  app.use("/api/events/:id/reponse", eventResponsesRouter);
+  app.use("/api/events/:id", eventResponsesRouter);
   app.use("/api/events", eventsRouter);
   if (config.demo.enabled) app.use("/api/demo", demoRouter);
 

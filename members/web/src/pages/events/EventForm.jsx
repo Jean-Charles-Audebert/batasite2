@@ -14,9 +14,14 @@ const initialForm = (event) => {
     date: start.date,
     start: start.time,
     end: event?.endsAt ? toInputs(event.endsAt).time : "",
-    venue: event?.venue ? String(event.venue.id) : event?.place ? OTHER_PLACE : "",
+    venue: event?.venue
+      ? String(event.venue.id)
+      : event?.place
+        ? OTHER_PLACE
+        : "",
     place: event?.place || "",
     description: event?.description || "",
+    accompanistsWanted: event?.accompanistsWanted ?? "",
   };
 };
 
@@ -30,7 +35,10 @@ export const EventForm = ({ event, kinds, onCancel, onSaved }) => {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    eventsApi.venues().then((d) => setVenues(d.venues)).catch(() => {});
+    eventsApi
+      .venues()
+      .then((d) => setVenues(d.venues))
+      .catch(() => {});
   }, []);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -50,8 +58,14 @@ export const EventForm = ({ event, kinds, onCancel, onSaved }) => {
         venueId: form.venue && !otherPlace ? Number(form.venue) : null,
         place: otherPlace ? form.place : null,
         description: form.description,
+        accompanistsWanted:
+          form.kind === "prestation" && form.accompanistsWanted !== ""
+            ? Number(form.accompanistsWanted)
+            : null,
       };
-      const { event: saved } = event ? await eventsApi.update(event.id, payload) : await eventsApi.create(payload);
+      const { event: saved } = event
+        ? await eventsApi.update(event.id, payload)
+        : await eventsApi.create(payload);
       await onSaved(saved);
     } catch (err) {
       setError(err.message);
@@ -61,7 +75,9 @@ export const EventForm = ({ event, kinds, onCancel, onSaved }) => {
   };
 
   // Un lieu archivé reste proposé s'il est déjà celui de l'événement
-  const choices = venues.filter((v) => !v.archived || String(v.id) === form.venue);
+  const choices = venues.filter(
+    (v) => !v.archived || String(v.id) === form.venue,
+  );
 
   return (
     <form className="event-form" onSubmit={submit}>
@@ -78,26 +94,55 @@ export const EventForm = ({ event, kinds, onCancel, onSaved }) => {
         </div>
         <div>
           <label htmlFor="ef-title">Titre</label>
-          <input id="ef-title" value={form.title} onChange={set("title")} maxLength={120} required />
+          <input
+            id="ef-title"
+            value={form.title}
+            onChange={set("title")}
+            maxLength={120}
+            required
+          />
         </div>
         {form.kind === "repetition" && (
           <div>
             <label htmlFor="ef-theme">Thème (facultatif)</label>
-            <input id="ef-theme" value={form.theme} onChange={set("theme")} maxLength={120} placeholder="Atelier chorée, filage…" />
+            <input
+              id="ef-theme"
+              value={form.theme}
+              onChange={set("theme")}
+              maxLength={120}
+              placeholder="Atelier chorée, filage…"
+            />
           </div>
         )}
         <div>
           <label htmlFor="ef-date">Date</label>
-          <input id="ef-date" type="date" value={form.date} onChange={set("date")} required />
+          <input
+            id="ef-date"
+            type="date"
+            value={form.date}
+            onChange={set("date")}
+            required
+          />
         </div>
         <div className="grid-2">
           <div>
             <label htmlFor="ef-start">Début</label>
-            <input id="ef-start" type="time" value={form.start} onChange={set("start")} required />
+            <input
+              id="ef-start"
+              type="time"
+              value={form.start}
+              onChange={set("start")}
+              required
+            />
           </div>
           <div>
             <label htmlFor="ef-end">Fin</label>
-            <input id="ef-end" type="time" value={form.end} onChange={set("end")} />
+            <input
+              id="ef-end"
+              type="time"
+              value={form.end}
+              onChange={set("end")}
+            />
           </div>
         </div>
         <div>
@@ -115,17 +160,47 @@ export const EventForm = ({ event, kinds, onCancel, onSaved }) => {
         {form.venue === OTHER_PLACE && (
           <div>
             <label htmlFor="ef-place">Adresse du lieu</label>
-            <input id="ef-place" value={form.place} onChange={set("place")} maxLength={200} required />
+            <input
+              id="ef-place"
+              value={form.place}
+              onChange={set("place")}
+              maxLength={200}
+              required
+            />
+          </div>
+        )}
+        {form.kind === "prestation" && (
+          <div>
+            <label htmlFor="ef-acc">Accompagnants souhaités</label>
+            <input
+              id="ef-acc"
+              type="number"
+              min="0"
+              max="99"
+              value={form.accompanistsWanted}
+              onChange={set("accompanistsWanted")}
+            />
           </div>
         )}
       </div>
       <label htmlFor="ef-desc">Description</label>
-      <textarea id="ef-desc" rows="3" maxLength={2000} value={form.description} onChange={set("description")} />
+      <textarea
+        id="ef-desc"
+        rows="3"
+        maxLength={2000}
+        value={form.description}
+        onChange={set("description")}
+      />
       <p className="form-error" role="alert">
         {error}
       </p>
       <div className="form-actions end">
-        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={onCancel}
+          disabled={busy}
+        >
           Annuler
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>

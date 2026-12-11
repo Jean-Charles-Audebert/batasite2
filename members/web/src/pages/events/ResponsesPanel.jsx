@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { eventsApi } from "../../lib/api";
 import { Avatar } from "../../components/Identity";
+import { AccompanistsCard } from "./AccompanistsCard";
+
+const ACCOMPANY = "accompagne";
 
 const People = ({ people }) => (
   <ul className="people">
@@ -41,14 +44,21 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
       setBusy(false);
     }
   };
-  const answer = (value, pupitre = mine?.pupitre) =>
-    send(() =>
+  // choice : un pupitre, ACCOMPANY, ou vide (pupitre non précisé) ; par défaut, le choix actuel
+  const answer = (
+    value,
+    choice = mine?.accompanies ? ACCOMPANY : mine?.pupitre,
+  ) => {
+    const present = value === "present";
+    return send(() =>
       eventsApi.respond(event.id, {
         answer: value,
-        pupitre: value === "present" ? pupitre || null : null,
+        pupitre: present && choice && choice !== ACCOMPANY ? choice : null,
+        accompanies: present && choice === ACCOMPANY,
         comment,
       }),
     );
+  };
 
   const groups = withPupitre
     ? [
@@ -94,10 +104,10 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
           </div>
           {mine?.answer === "present" && withPupitre && (
             <>
-              <label htmlFor="rp-pupitre">Je joue</label>
+              <label htmlFor="rp-pupitre">Pour cet événement</label>
               <select
                 id="rp-pupitre"
-                value={mine.pupitre || ""}
+                value={mine.accompanies ? ACCOMPANY : mine.pupitre || ""}
                 onChange={(e) => answer("present", e.target.value)}
                 disabled={busy}
               >
@@ -108,6 +118,9 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
                     {p.key === responses.myPupitre ? " (mon pupitre)" : ""}
                   </option>
                 ))}
+                {event.kind === "prestation" && (
+                  <option value={ACCOMPANY}>J'accompagne, sans jouer</option>
+                )}
               </select>
             </>
           )}
@@ -178,6 +191,14 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
           </details>
         )}
       </div>
+      {event.kind === "prestation" && (
+        <AccompanistsCard
+          event={event}
+          responses={responses}
+          open={open}
+          onChange={onChange}
+        />
+      )}
     </>
   );
 };

@@ -35,6 +35,7 @@ const toEvent = (row) => ({
   place: row.place,
   description: row.description,
   status: row.status,
+  accompanistsWanted: row.accompanists_wanted,
   createdBy: row.created_by ? { id: row.created_by, displayName: displayName(row) } : null,
 });
 
@@ -80,6 +81,7 @@ const COLUMNS = {
   place: "place",
   description: "description",
   status: "status",
+  accompanistsWanted: "accompanists_wanted",
 };
 
 const checkVenue = async (db, venueId) => {
