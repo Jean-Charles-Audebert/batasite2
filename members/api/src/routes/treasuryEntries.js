@@ -151,13 +151,7 @@ router.post(
 router.get(
   "/:id/justificatifs/:fileId",
   handle(async (req, res) => {
-    const file = await attachments.getAttachment(entryId(req), attachmentId(req));
-    res.set({
-      "Content-Type": file.mime,
-      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-      "Cache-Control": "private, max-age=3600",
-    });
-    res.send(file.content);
+    attachments.sendAttachment(res, await attachments.getAttachment(entryId(req), attachmentId(req)));
   }),
 );
 

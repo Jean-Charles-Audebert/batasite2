@@ -2339,3 +2339,24 @@ input[type="color"] {
 .transfer-list .reference-row {
   flex-wrap: nowrap;
 }
+
+.claims-card .card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.claims-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.6rem;
+}
+
+.claim {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.claim-form {
+  margin-top: 0.5rem;
+}

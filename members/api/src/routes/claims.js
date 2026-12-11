@@ -1,0 +1,108 @@
+const express = require("express");
+const Joi = require("joi");
+const { requireAuth } = require("../auth/middleware");
+const { hasPermission } = require("../auth/permissions");
+const { handle, validate, parseId } = require("../lib/route");
+const { receiveDocument, prepareDocument } = require("../lib/documentUpload");
+const claims = require("../treasury/claims");
+const attachments = require("../treasury/attachments");
+
+/**
+ * Défraiements des prestations : chaque membre présent demande les siens ; la trésorerie (et le bureau) les voit tous.
+ */
+const router = express.Router();
+router.use(requireAuth);
+
+const readsAll = (req) => hasPermission(req.member, "treasury.read");
+const id = Joi.number().integer().positive();
+const claimSchema = Joi.object({
+  kind: Joi.string().valid("trajet", "frais").required(),
+  label: Joi.string()
+    .trim()
+    .max(120)
+    .when("kind", { is: "frais", then: Joi.required(), otherwise: Joi.allow("") }),
+  vehicleTypeId: id.when("kind", { is: "trajet", then: Joi.required(), otherwise: Joi.forbidden() }),
+  distanceKm: Joi.number()
+    .positive()
+    .precision(1)
+    .max(5000)
+    .when("kind", { is: "trajet", then: Joi.required(), otherwise: Joi.forbidden() }),
+  passengers: Joi.number().integer().min(1).max(9).when("kind", { is: "trajet", otherwise: Joi.forbidden() }),
+  amount: Joi.number()
+    .positive()
+    .precision(2)
+    .max(10000)
+    .when("kind", { is: "frais", then: Joi.required(), otherwise: Joi.forbidden() }),
+  notes: Joi.string().trim().max(500).allow(""),
+});
+const createSchema = claimSchema.keys({ eventId: id.required() });
+const listSchema = Joi.object({ evenement: id, statut: Joi.string().valid(...claims.STATUSES.map((s) => s.key)) });
+
+const claimId = (req) => parseId(req.params.id, "Demande introuvable");
+
+// Demandes visibles (les siennes, ou toutes pour la trésorerie), avec le barème des véhicules pour le formulaire
+router.get(
+  "/",
+  handle(async (req, res) => {
+    const q = validate(listSchema, req.query);
+    const [list, vehicleTypes] = await Promise.all([
+      claims.listClaims({ eventId: q.evenement, status: q.statut, userId: readsAll(req) ? null : req.member.id }),
+      claims.listVehicleTypes(),
+    ]);
+    res.json({ claims: list, vehicleTypes, statuses: claims.STATUSES });
+  }),
+);
+
+router.post(
+  "/",
+  handle(async (req, res) => res.status(201).json(await claims.createClaim(validate(createSchema, req.body), req.member))),
+);
+
+router.put(
+  "/:id",
+  handle(async (req, res) => res.json(await claims.updateClaim(claimId(req), validate(claimSchema, req.body), req.member))),
+);
+
+router.delete(
+  "/:id",
+  handle(async (req, res) => {
+    await claims.deleteClaim(claimId(req), req.member);
+    res.status(204).end();
+  }),
+);
+
+// Justificatifs : joints et retirés par l'auteur tant que la demande n'est pas traitée
+router.post(
+  "/:id/justificatifs",
+  receiveDocument("fichier"),
+  handle(async (req, res) => {
+    const id = claimId(req);
+    await claims.ownPending(id, req.member);
+    await attachments.addAttachment(id, await prepareDocument(req.file), req.member, "claim");
+    res.status(201).json(await claims.getClaim(id));
+  }),
+);
+
+router.get(
+  "/:id/justificatifs/:fileId",
+  handle(async (req, res) => {
+    const id = claimId(req);
+    claims.assertCanSee(await claims.getClaim(id), req.member, readsAll(req));
+    attachments.sendAttachment(
+      res,
+      await attachments.getAttachment(id, parseId(req.params.fileId, "Justificatif introuvable"), "claim"),
+    );
+  }),
+);
+
+router.delete(
+  "/:id/justificatifs/:fileId",
+  handle(async (req, res) => {
+    const id = claimId(req);
+    await claims.ownPending(id, req.member);
+    await attachments.removeAttachment(id, parseId(req.params.fileId, "Justificatif introuvable"), req.member, "claim");
+    res.json(await claims.getClaim(id));
+  }),
+);
+
+module.exports = { router };

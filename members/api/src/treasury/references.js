@@ -1,5 +1,6 @@
 /**
- * Référentiel de la trésorerie : catégories (par commission), modes de paiement, exercice comptable.
+ * Référentiel de la trésorerie : catégories (par commission), modes de paiement, comptes, barème kilométrique
+ * des véhicules, exercice comptable.
  * Une catégorie ou un mode déjà utilisé ne se supprime pas : on l'archive.
  */
 const { HttpError } = require("../../../../shared/http");
@@ -7,6 +8,7 @@ const { pool } = require("../db/pool");
 const { audit } = require("../lib/audit");
 const { config } = require("../config");
 const { fiscalYearOf } = require("./fiscalYear");
+const { listVehicleTypes } = require("./claims");
 
 const KINDS = Object.freeze([
   { key: "recette", label: "Recette" },
@@ -18,7 +20,7 @@ const KIND_KEYS = KINDS.map((k) => k.key);
 const today = () => new Date().toISOString().slice(0, 10);
 
 const getReferences = async () => {
-  const [{ rows: commissions }, { rows: categories }, { rows: methods }, { rows: accounts }] = await Promise.all([
+  const [{ rows: commissions }, { rows: categories }, { rows: methods }, { rows: accounts }, vehicleTypes] = await Promise.all([
     pool.query("SELECT id, key, label FROM commissions ORDER BY position"),
     pool.query(
       "SELECT id, commission_id, label, kind, archived, system_key FROM treasury_categories ORDER BY archived, lower(label)",
@@ -26,6 +28,7 @@ const getReferences = async () => {
     pool.query("SELECT id, label, archived FROM payment_methods ORDER BY archived, id"),
     pool.query(`SELECT id, label, is_default, archived, opening_balance, to_char(opening_on, 'YYYY-MM-DD') AS opening_day
          FROM treasury_accounts ORDER BY archived, is_default DESC, id`),
+    listVehicleTypes(),
   ]);
   return {
     kinds: KINDS,
@@ -47,6 +50,7 @@ const getReferences = async () => {
       isDefault: a.is_default,
       archived: a.archived,
     })),
+    vehicleTypes,
     fiscalYear: { startMonth: config.fiscalYearStartMonth, current: fiscalYearOf(today()) },
   };
 };
@@ -68,6 +72,11 @@ const TABLES = {
     columns: { label: "label", archived: "archived" },
     duplicate: (data) => `Le mode de paiement « ${data.label} » existe déjà`,
   },
+  vehicle: {
+    table: "vehicle_types",
+    columns: { label: "label", ratePerKm: "rate_per_km", minPassengers: "min_passengers", archived: "archived" },
+    duplicate: (data) => `Le véhicule « ${data.label} » existe déjà`,
+  },
 };
 
 // Une catégorie utilisée par l'application (cotisations) se renomme, mais reste active et du même type
@@ -80,7 +89,7 @@ const assertEditable = async (type, id, data) => {
   }
 };
 
-// Ajoute (id null) ou modifie une catégorie ou un mode de paiement ; retourne le référentiel à jour
+// Ajoute (id null) ou modifie une catégorie, un mode de paiement ou un véhicule ; retourne le référentiel à jour
 const saveReference = async (type, id, data, actor) => {
   await assertEditable(type, id, data);
   const { table, columns, duplicate } = TABLES[type];

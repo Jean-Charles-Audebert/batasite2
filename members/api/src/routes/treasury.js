@@ -39,6 +39,21 @@ const SCHEMAS = {
     create: Joi.object({ label: label.required() }),
     update: Joi.object({ label, archived: Joi.boolean() }).min(1).messages(noChange),
   },
+  vehicle: {
+    create: Joi.object({
+      label: label.required(),
+      ratePerKm: Joi.number().positive().precision(3).max(10).required(),
+      minPassengers: Joi.number().integer().min(1).max(9).allow(null),
+    }),
+    update: Joi.object({
+      label,
+      ratePerKm: Joi.number().positive().precision(3).max(10),
+      minPassengers: Joi.number().integer().min(1).max(9).allow(null),
+      archived: Joi.boolean(),
+    })
+      .min(1)
+      .messages(noChange),
+  },
 };
 
 router.get(
@@ -46,10 +61,11 @@ router.get(
   handle(async (req, res) => res.json(await references.getReferences())),
 );
 
-// Catégories (/categories) et modes de paiement (/modes) : ajout et modification
+// Catégories (/categories), modes de paiement (/modes) et barème des véhicules (/vehicules) : ajout et modification
 for (const [path, type] of [
   ["categories", "category"],
   ["modes", "method"],
+  ["vehicules", "vehicle"],
 ]) {
   router.post(
     `/${path}`,

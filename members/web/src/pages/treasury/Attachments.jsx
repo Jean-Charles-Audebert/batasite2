@@ -1,15 +1,13 @@
 import { useRef, useState } from "react";
-import { treasuryApi } from "../../lib/api";
 
-const attachmentUrl = (entryId, file) => `/api/tresorerie/ecritures/${entryId}/justificatifs/${file.id}`;
 const sizeLabel = (bytes) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} Ko` : `${(bytes / 1048576).toFixed(1)} Mo`;
 
 /**
- * Justificatifs d'une écriture : ouverts dans un nouvel onglet ; la Trésorerie en joint (photo prise
- * sur le moment ou PDF) et en retire.
+ * Justificatifs d'une écriture ou d'une demande de défraiement : ouverts dans un nouvel onglet ; qui en a le droit
+ * en joint (photo prise sur le moment ou PDF) et en retire. « api » donne l'adresse, l'ajout et le retrait.
  */
-export const EntryAttachments = ({ entry, canManage, onChanged }) => {
+export const Attachments = ({ files, api, canManage, onChanged }) => {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -30,18 +28,18 @@ export const EntryAttachments = ({ entry, canManage, onChanged }) => {
   const upload = (e) => {
     const file = e.target.files[0];
     e.target.value = "";
-    if (file) run(() => treasuryApi.addAttachment(entry.id, file));
+    if (file) run(() => api.add(file));
   };
   const remove = (file) => {
-    if (window.confirm(`Retirer le justificatif « ${file.name} » ?`)) run(() => treasuryApi.removeAttachment(entry.id, file.id));
+    if (window.confirm(`Retirer le justificatif « ${file.name} » ?`)) run(() => api.remove(file.id));
   };
 
-  if (!entry.attachments.length && !canManage) return null;
+  if (!files.length && !canManage) return null;
   return (
     <div className="entry-attachments">
-      {entry.attachments.map((file) => (
+      {files.map((file) => (
         <span key={file.id} className="attachment-chip">
-          <a href={attachmentUrl(entry.id, file)} target="_blank" rel="noopener">
+          <a href={api.url(file.id)} target="_blank" rel="noopener">
             {file.mime === "application/pdf" ? "📄" : "🧾"} {file.name}
           </a>
           <span className="muted small"> {sizeLabel(file.size)}</span>

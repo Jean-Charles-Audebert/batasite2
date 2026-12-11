@@ -3,6 +3,7 @@ import { treasuryApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { AdminNav } from "../admin/AdminNav";
 import { AccountSettings } from "./AccountSettings";
+import { VehicleSettings } from "./VehicleSettings";
 import { TreasuryNav } from "./TreasuryNav";
 
 const KIND_SHORT = { recette: "Recette", depense: "Dépense", les_deux: "Recette ou dépense" };
@@ -183,6 +184,8 @@ export const TreasurySettingsPage = () => {
         </ul>
         {canManage && <AddForm onAdd={(data) => run(() => treasuryApi.saveMethod(null, data))} />}
       </div>
+
+      <VehicleSettings vehicles={ref.vehicleTypes} canManage={canManage} run={run} />
     </section>
   );
 };

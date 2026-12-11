@@ -13,6 +13,7 @@ import { SetsCard } from "./SetsCard";
 import { PlaceMap } from "./PlaceMap";
 import { WeatherCard } from "./WeatherCard";
 import { AddToCalendar } from "./AddToCalendar";
+import { ClaimsCard } from "./ClaimsCard";
 
 /**
  * Fiche d'un événement : informations pour tous ; modification, annulation et suppression
@@ -61,6 +62,10 @@ export const EventPage = () => {
 
   if (!data) return <p className={error ? "form-error" : "muted"}>{error || "Chargement…"}</p>;
   const e = data.event;
+  // Défraiements : à partir du jour d'une prestation confirmée, pour ses participants ; la trésorerie voit tout
+  const played = e.kind === "prestation" && e.status === "confirme" && new Date(e.startsAt) <= new Date();
+  const tookPart = data.responses.mine?.answer === "present" || e.truckDriver?.id === member.id;
+  const seesClaims = can("treasury.read");
   // Événement proposé par un membre : son auteur le modifie ou le supprime
   const byMember = e.kind === "membre";
   const isAuthor = byMember && e.createdBy?.id === member?.id;
@@ -225,6 +230,9 @@ export const EventPage = () => {
           <WeatherCard eventId={e.id} />
           <PlaceMap event={e} />
           {e.kind === "prestation" && <SetsCard event={e} setKinds={data.setKinds} canManage={canManage} onSaved={(event) => setData({ ...data, event })} />}
+          {played && (seesClaims || tookPart) && (
+            <ClaimsCard event={e} member={member} seesAll={seesClaims} canClaim={tookPart} />
+          )}
           <ResponsesPanel event={e} responses={data.responses} pupitres={data.pupitres} onChange={(responses) => setData({ ...data, responses })} />
         </>
       )}

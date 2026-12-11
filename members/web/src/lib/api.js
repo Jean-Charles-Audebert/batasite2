@@ -189,12 +189,28 @@ export const treasuryApi = {
   deleteEntry: (id) => api("DELETE", `/tresorerie/ecritures/${id}`),
   settle: (id, data) => api("PUT", `/tresorerie/ecritures/${id}/reglement`, data),
   unsettle: (id) => api("DELETE", `/tresorerie/ecritures/${id}/reglement`),
-  addAttachment: (id, file) => {
+  attachments: (id) => attachmentsApi(`/tresorerie/ecritures/${id}/justificatifs`),
+  saveVehicle: (id, data) => (id ? api("PATCH", `/tresorerie/vehicules/${id}`, data) : api("POST", "/tresorerie/vehicules", data)),
+};
+
+// Justificatifs rangés sous « base » : adresse d'un fichier, ajout (champ « fichier »), retrait
+const attachmentsApi = (base) => ({
+  url: (fileId) => `/api${base}/${fileId}`,
+  add: (file) => {
     const form = new FormData();
     form.append("fichier", file, file.name);
-    return api("POST", `/tresorerie/ecritures/${id}/justificatifs`, form);
+    return api("POST", base, form);
   },
-  removeAttachment: (id, fileId) => api("DELETE", `/tresorerie/ecritures/${id}/justificatifs/${fileId}`),
+  remove: (fileId) => api("DELETE", `${base}/${fileId}`),
+});
+
+// Défraiements des prestations
+export const claimsApi = {
+  list: (filters) => api("GET", `/defraiements?${toQuery(filters)}`),
+  create: (data) => api("POST", "/defraiements", data),
+  update: (id, data) => api("PUT", `/defraiements/${id}`, data),
+  remove: (id) => api("DELETE", `/defraiements/${id}`),
+  attachments: (id) => attachmentsApi(`/defraiements/${id}/justificatifs`),
 };
 
 export const adminApi = {
