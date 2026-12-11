@@ -38,6 +38,10 @@ const fields = {
   drinks: text(200),
   practicalInfo: text(2000),
   bureauNotes: text(2000),
+  respondBy: Joi.string()
+    .pattern(/^\d{4}-\d{2}-\d{2}$/)
+    .allow(null)
+    .messages({ "string.pattern.base": "Date invalide" }),
   carpoolPoint: text(200),
   parking: text(200),
   truck: Joi.boolean(),

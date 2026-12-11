@@ -34,6 +34,9 @@ const loginAs = async (persona) => {
   return agent;
 };
 
+// Prestation dont les réponses ne sont pas encore closes (J-14)
+const unlocked = (e) => !e.locksAt || new Date(e.locksAt) > new Date();
+
 const upcoming = async (agent, pred = () => true) =>
   (await agent.get("/api/events")).body.events.filter((e) => e.status === "confirme" && pred(e));
 
@@ -58,7 +61,7 @@ test("aucune réponse par défaut ; le membre répond présent avec son pupitre 
 
 test("changer de pupitre pour un événement, répondre absent, retirer sa réponse", async () => {
   const agent = await loginAs("membre");
-  const [event] = await upcoming(agent, (e) => e.kind === "prestation");
+  const [event] = await upcoming(agent, (e) => e.kind === "prestation" && unlocked(e));
   let r = (await agent.put(`/api/events/${event.id}/reponse`).send({ answer: "present", pupitre: "dobra", comment: "En retard de 10 min" })).body.responses;
   assert.equal(r.mine.pupitre, "dobra");
   assert.equal(r.mine.comment, "En retard de 10 min");
@@ -97,7 +100,7 @@ test("tout le monde voit qui vient et les comptes par pupitre", async () => {
 
 test("prestation : accompagner sans jouer ; pas d'accompagnant pour une répétition", async () => {
   const agent = await loginAs("membre");
-  const [presta] = await upcoming(agent, (e) => e.kind === "prestation");
+  const [presta] = await upcoming(agent, (e) => e.kind === "prestation" && unlocked(e));
   assert.equal(presta.accompanistsWanted, 4);
   let r = (await agent.put(`/api/events/${presta.id}/reponse`).send({ answer: "present", accompanies: true, pupitre: "caixa" })).body.responses;
   assert.equal(r.mine.accompanies, true);
@@ -115,7 +118,7 @@ test("prestation : accompagner sans jouer ; pas d'accompagnant pour une répéti
 
 test("invités extérieurs : un membre en ajoute et retire les siens ; un meneur retire tout", async () => {
   const membre = await loginAs("membre");
-  const [presta] = await upcoming(membre, (e) => e.kind === "prestation");
+  const [presta] = await upcoming(membre, (e) => e.kind === "prestation" && unlocked(e));
   let res = await membre.post(`/api/events/${presta.id}/invites`).send({ name: "Bob, ami d'Angèle" });
   assert.equal(res.status, 200);
   const bob = res.body.responses.guests.find((g) => g.name === "Bob, ami d'Angèle");
@@ -134,7 +137,7 @@ test("invités extérieurs : un membre en ajoute et retire les siens ; un meneur
 
 test("le nombre d'accompagnants souhaités se règle sur l'événement", async () => {
   const meneur = await loginAs("meneur");
-  const [presta] = await upcoming(meneur, (e) => e.kind === "prestation");
+  const [presta] = await upcoming(meneur, (e) => e.kind === "prestation" && unlocked(e));
   const res = await meneur.patch(`/api/events/${presta.id}`).send({ accompanistsWanted: 6 });
   assert.equal(res.body.event.accompanistsWanted, 6);
   assert.equal((await meneur.patch(`/api/events/${presta.id}`).send({ accompanistsWanted: -1 })).status, 400);

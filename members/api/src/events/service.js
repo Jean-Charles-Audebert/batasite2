@@ -3,6 +3,7 @@
  */
 const { HttpError } = require("../../../../shared/http");
 const { pool, withTransaction } = require("../db/pool");
+const { config } = require("../config");
 const { displayName, hasPermission } = require("../auth/permissions");
 const { audit } = require("../lib/audit");
 const { leadersOf, replaceLeaders } = require("./leaders");
@@ -17,7 +18,7 @@ const KINDS = Object.freeze([
 const KIND_KEYS = KINDS.map((k) => k.key);
 
 const SELECT = `
-  SELECT e.*, v.name AS venue_name, v.address AS venue_address, s.title AS series_title,
+  SELECT e.*, to_char(e.respond_by, 'YYYY-MM-DD') AS respond_by_day, v.name AS venue_name, v.address AS venue_address, s.title AS series_title,
          u.first_name, u.last_name, u.nickname,
          td.first_name AS driver_first_name, td.last_name AS driver_last_name, td.nickname AS driver_nickname
     FROM events e
@@ -37,6 +38,10 @@ const STATUS_KEYS = STATUSES.map((s) => s.key);
 
 const hhmm = (time) => (time ? time.slice(0, 5) : null);
 
+// Prestation : les membres ne modifient plus leur réponse à partir de J-n (config.responseLockDays)
+const DAY = 24 * 60 * 60 * 1000;
+const locksAt = (row) => (row.kind === "prestation" ? new Date(row.starts_at.getTime() - config.responseLockDays * DAY) : null);
+
 const toEvent = (row) => ({
   id: row.id,
   kind: row.kind,
@@ -44,6 +49,8 @@ const toEvent = (row) => ({
   theme: row.theme,
   series: row.series_id ? { id: row.series_id, title: row.series_title } : null,
   startsAt: row.starts_at,
+  respondBy: row.respond_by_day,
+  locksAt: locksAt(row),
   endsAt: row.ends_at,
   venue: row.venue_id ? { id: row.venue_id, name: row.venue_name, address: row.venue_address } : null,
   place: row.place,
@@ -134,6 +141,7 @@ const COLUMNS = {
   drinks: "drinks",
   practicalInfo: "practical_info",
   bureauNotes: "bureau_notes",
+  respondBy: "respond_by",
   carpoolPoint: "carpool_point",
   parking: "parking",
   truck: "truck",
@@ -144,6 +152,12 @@ const checkVenue = async (db, venueId) => {
   if (!venueId) return;
   const { rows } = await db.query("SELECT 1 FROM venues WHERE id = $1", [venueId]);
   if (!rows.length) throw new HttpError(400, "Lieu inconnu");
+};
+
+// La date limite de réponse précède le jour de l'événement (comparées en dates AAAA-MM-JJ, heure de l'association)
+const checkRespondBy = (respondBy, startsAt) => {
+  const day = new Date(startsAt).toLocaleDateString("sv-SE", { timeZone: config.timeZone });
+  if (respondBy && respondBy >= day) throw new HttpError(400, "La date limite de réponse doit précéder l'événement");
 };
 
 // Chauffeur du camion : un membre actif ; sans camion, pas de chauffeur
@@ -159,6 +173,7 @@ const createEvent = (data, actor) =>
   withTransaction(async (db) => {
     await checkVenue(db, data.venueId);
     await checkTruck(db, data);
+    checkRespondBy(data.respondBy, data.startsAt);
     const keys = Object.keys(COLUMNS).filter((k) => k in data);
     const { rows } = await db.query(
       `INSERT INTO events (${keys.map((k) => COLUMNS[k]).join(", ")}, created_by)
@@ -174,6 +189,7 @@ const updateEvent = (id, changes, actor) =>
     const current = await getEvent(id, db);
     await checkVenue(db, changes.venueId);
     await checkTruck(db, changes, current);
+    checkRespondBy("respondBy" in changes ? changes.respondBy : current.respondBy, changes.startsAt || current.startsAt);
     // Un lieu habituel et un lieu ponctuel s'excluent
     if (changes.venueId) changes.place = null;
     if (changes.place) changes.venueId = null;

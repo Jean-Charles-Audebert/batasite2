@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { eventsApi } from "../../lib/api";
 import { Avatar } from "../../components/Identity";
-import { isClosed } from "./format";
+import { dayLabel, isClosed } from "./format";
+import { LockedNotice } from "./LockedNotice";
 import { AccompanistsCard } from "./AccompanistsCard";
 
 const ACCOMPANY = "accompagne";
@@ -30,6 +31,9 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const open = !isClosed(event) && new Date(event.endsAt || event.startsAt) > new Date();
+  // Prestation à moins de deux semaines : réponses closes pour les membres
+  const locked = Boolean(event.locksAt) && new Date(event.locksAt) <= new Date();
+  const canAnswer = open && !locked;
   const withPupitre = event.kind !== "autre";
 
   const send = async (call) => {
@@ -72,10 +76,12 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
 
   return (
     <>
-      {open && (
+      {open && locked && <LockedNotice event={event} mine={mine} pupitres={pupitres} />}
+      {canAnswer && (
         <div className="card">
           <h2>Ma présence</h2>
           {!mine && <p className="muted small">Vous n'avez pas encore répondu.</p>}
+          {event.locksAt && <p className="muted small">Vous pouvez changer d'avis jusqu'au {dayLabel(event.locksAt)}.</p>}
           <div className="answer-buttons">
             <button
               type="button"
@@ -183,7 +189,7 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
           </details>
         )}
       </div>
-      {event.kind === "prestation" && <AccompanistsCard event={event} responses={responses} open={open} onChange={onChange} />}
+      {event.kind === "prestation" && <AccompanistsCard event={event} responses={responses} open={canAnswer} onChange={onChange} />}
     </>
   );
 };

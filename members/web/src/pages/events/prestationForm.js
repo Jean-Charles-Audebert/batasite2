@@ -1,5 +1,6 @@
 // Champs texte d'une prestation : clé du formulaire, libellé, type de saisie, longueur max, exemple
 export const FIELDS = [
+  ["respondBy", "Réponse avant le", "date"],
   ["meetingTime", "Rendez-vous sur place", "time"],
   ["departureTime", "Départ (covoiturage)", "time"],
   ["carpoolPoint", "Point de covoiturage", "text", 200, "Parking du stade"],

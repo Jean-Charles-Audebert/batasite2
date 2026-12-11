@@ -82,6 +82,9 @@ const checkOpen = (event) => {
   if (event.status === "annule") throw new HttpError(409, "Cet événement est annulé");
   if (event.status === "sans_suite") throw new HttpError(409, "Cet événement est classé sans suite");
   if (new Date(event.endsAt || event.startsAt) < new Date()) throw new HttpError(409, "Cet événement est passé");
+  if (event.locksAt && event.locksAt <= new Date()) {
+    throw new HttpError(409, "Les réponses sont closes pour cette prestation : contactez son meneur pour toute modification");
+  }
 };
 
 const respond = async (db, event, userId, { answer, pupitre, accompanies, comment }) => {

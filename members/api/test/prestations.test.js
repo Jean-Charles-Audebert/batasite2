@@ -143,3 +143,32 @@ test("camion : un chauffeur suppose un camion ; retirer le camion retire le chau
   assert.equal(res.body.event.carpoolPoint, "Place de Verdun");
   assert.equal(res.body.event.parking, null);
 });
+
+test("à J-14, les réponses d'une prestation sont closes pour les membres", async () => {
+  const membre = await loginAs("membre");
+  const inauguration = await prestation(membre, "Inauguration de la médiathèque");
+  assert.ok(new Date(inauguration.locksAt) <= new Date(), "verrouillée");
+  const res = await membre.put(`/api/events/${inauguration.id}/reponse`).send({ answer: "present" });
+  assert.equal(res.status, 409);
+  assert.match(res.body.error, /meneur/);
+  assert.equal((await membre.post(`/api/events/${inauguration.id}/invites`).send({ name: "Zoé" })).status, 409);
+
+  const carnaval = await prestation(membre, "Carnaval de Ville-Exemple");
+  const days = (new Date(carnaval.startsAt) - new Date(carnaval.locksAt)) / 86400000;
+  assert.equal(days, 14);
+  const repetition = (await membre.get("/api/events")).body.events.find((e) => e.kind === "repetition");
+  assert.equal(repetition.locksAt, null, "pas de verrou pour les répétitions");
+});
+
+test("date limite de réponse : avant l'événement, modifiable et effaçable", async () => {
+  const meneur = await loginAs("meneur");
+  const carnaval = await prestation(meneur, "Carnaval de Ville-Exemple");
+  assert.match(carnaval.respondBy, /^\d{4}-\d{2}-\d{2}$/);
+  const day = new Date(carnaval.startsAt).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  assert.equal((await meneur.patch(`/api/events/${carnaval.id}`).send({ respondBy: day })).status, 400, "le jour même");
+  assert.equal((await meneur.patch(`/api/events/${carnaval.id}`).send({ respondBy: "03/01/2027" })).status, 400);
+  let res = await meneur.patch(`/api/events/${carnaval.id}`).send({ respondBy: null });
+  assert.equal(res.body.event.respondBy, null);
+  res = await meneur.patch(`/api/events/${carnaval.id}`).send({ respondBy: carnaval.respondBy });
+  assert.equal(res.body.event.respondBy, carnaval.respondBy);
+});

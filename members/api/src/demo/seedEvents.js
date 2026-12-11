@@ -16,6 +16,7 @@ const EVENTS = [
   ["prestation", "Fête de quartier", 51, "16:00", "19:30", "Parc du Moulin, Ville-Exemple", "a_confirmer", "L'organisateur attend nos dispos pour confirmer."],
   ["autre", "Assemblée générale", 37, "19:00", "21:30", 3, "confirme", "Bilan de la saison et élection du bureau. Pot à la fin !"],
   ["repetition", "Répétition exceptionnelle à la plage", 16, "10:00", "12:00", 2, "annule", "Annulée : grande marée."],
+  ["prestation", "Inauguration de la médiathèque", 8, "11:00", "12:00", "Médiathèque, Ville-Exemple", "confirme", "Réponses closes : à moins de deux semaines."],
   ["prestation", "Marché de Noël", -12, "15:00", "17:00", "Place du Marché, Ville-Exemple", "confirme", null],
 ];
 
@@ -38,6 +39,13 @@ const DETAILS = {
   "Fête de quartier": { meeting_time: "15:30", fee_note: "Au chapeau", costume_top: "T-shirt noir", costume_bottom: "Jean", truck: true },
   "Marché de Noël": { fee_amount: 200, costume_top: "Pull de Noël", costume_bottom: "Pantalon noir" },
 };
+
+// Date limite de réponse : [titre, jours à partir d'aujourd'hui]
+const RESPOND_BY = [
+  ["Carnaval de Ville-Exemple", 5],
+  ["Fête de quartier", 30],
+  ["Inauguration de la médiathèque", -10],
+];
 
 // Programme du Carnaval : [début, fin, type, lieu]
 const CARNAVAL_SETS = [
@@ -135,7 +143,7 @@ const seedResponses = async (db) => {
   await db.query(
     `INSERT INTO event_guests (event_id, name, added_by)
      SELECT r.event_id, 'Bob', r.user_id FROM event_responses r JOIN events e ON e.id = r.event_id
-      WHERE e.kind = 'prestation' AND r.answer = 'present' ORDER BY e.starts_at, r.user_id LIMIT 1`
+      WHERE e.title = 'Carnaval de Ville-Exemple' AND r.answer = 'present' ORDER BY r.user_id LIMIT 1`
   );
 };
 
@@ -180,6 +188,9 @@ const seedEvents = async (db, creatorId) => {
       kind,
       place,
     ]);
+  }
+  for (const [title, days] of RESPOND_BY) {
+    await db.query("UPDATE events SET respond_by = (now() AT TIME ZONE 'Europe/Paris')::date + $2::int WHERE title = $1", [title, days]);
   }
   await seedSeries(db, venueIds, creatorId);
   await seedLeaders(db);
