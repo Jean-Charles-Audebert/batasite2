@@ -7,9 +7,13 @@ import { ClaimForm } from "./ClaimForm";
 
 const STATUS_CHIPS = { demandee: "chip-todo", validee: "chip-free", refusee: "chip-off" };
 
-// Détail d'un trajet : « 64 km · 4 à bord · 0,25 €/km »
+// Détail d'un trajet : « 64 km (trésorerie) · 4 à bord · 0,25 €/km »
 const tripDetails = (c) =>
-  [`${c.distanceKm} km`, c.passengers && `${c.passengers} à bord`, `${String(c.ratePerKm).replace(".", ",")} €/km`]
+  [
+    c.distanceKm ? `${c.distanceKm} km${c.kmByTreasury ? " (trésorerie)" : ""}` : "km à fixer par la trésorerie",
+    c.passengers && `${c.passengers} à bord`,
+    `${String(c.ratePerKm).replace(".", ",")} €/km`,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -17,7 +21,7 @@ const tripDetails = (c) =>
  * Une demande de défraiement : son auteur la modifie ou la retire tant qu'elle n'est pas traitée ; la trésorerie
  * (canDecide) la valide, la refuse ou la rouvre.
  */
-export const ClaimItem = ({ claim, mine, statuses, vehicleTypes, showMember, canDecide, onChanged }) => {
+export const ClaimItem = ({ claim, mine, statuses, vehicleTypes, showMember, showEvent, canDecide, onChanged }) => {
   const [editing, setEditing] = useState(false);
   const pending = mine && claim.status === "demandee";
   const remove = async () => {
@@ -31,6 +35,7 @@ export const ClaimItem = ({ claim, mine, statuses, vehicleTypes, showMember, can
       <li className="claim">
         <ClaimForm
           claim={claim}
+          tripKm={claim.kmByTreasury ? claim.distanceKm : claim.event?.tripKm}
           vehicleTypes={vehicleTypes}
           onCancel={() => setEditing(false)}
           onSaved={() => {
@@ -46,8 +51,9 @@ export const ClaimItem = ({ claim, mine, statuses, vehicleTypes, showMember, can
         <span>
           <strong>{claim.label}</strong>
           {showMember && <span className="muted small"> · {claim.member.name}</span>}
+          {showEvent && <span className="muted small"> · {claim.event?.title || "hors prestation"}</span>}
         </span>
-        <span className="entry-amount">{euros(claim.amount)}</span>
+        <span className="entry-amount">{claim.amount === null ? "—" : euros(claim.amount)}</span>
       </div>
       <p className="small">
         <span className={`chip ${STATUS_CHIPS[claim.status]}`}>{statuses.find((s) => s.key === claim.status)?.label}</span>

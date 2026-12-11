@@ -19,13 +19,19 @@ const lockClaim = async (db, id) => {
 };
 
 const tell = (db, claim, title, body) =>
-  notify(db, [{ id: claim.member.id }], { type: "expense_claim.decision", title, body, link: `/agenda/${claim.event.id}` });
+  notify(db, [{ id: claim.member.id }], {
+    type: "expense_claim.decision",
+    title,
+    body,
+    link: claim.event ? `/agenda/${claim.event.id}` : null,
+  });
 
 const validateClaim = (id, { dueOn }, actor) =>
   withTransaction(async (db) => {
     const row = await lockClaim(db, id);
     if (row.status !== "demandee") throw new HttpError(409, "Cette demande a déjà été traitée");
     const claim = await getClaim(id, db);
+    if (claim.amount === null) throw new HttpError(409, "Fixez d'abord les km du trajet");
     const { rows: category } = await db.query(
       "SELECT id, commission_id FROM treasury_categories WHERE system_key = 'defraiements'",
     );
@@ -38,7 +44,7 @@ const validateClaim = (id, { dueOn }, actor) =>
         category[0]?.commission_id ?? null,
         category[0]?.id ?? null,
         dueOn || null,
-        claim.event.id,
+        claim.event?.id ?? null,
         claim.notes,
         actor.id,
       ],
@@ -60,7 +66,7 @@ const validateClaim = (id, { dueOn }, actor) =>
       db,
       claim,
       `Défraiement validé : ${euros(claim.amount)}`,
-      `${claim.label} (${claim.event.title}) sera remboursé par la trésorerie.`,
+      `${claim.label}${claim.event ? ` (${claim.event.title})` : ""} sera remboursé par la trésorerie.`,
     );
     flushOutboxLater();
     return getClaim(id, db);

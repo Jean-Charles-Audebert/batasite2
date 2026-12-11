@@ -7,6 +7,9 @@ const { receiveDocument, prepareDocument } = require("../lib/documentUpload");
 const claims = require("../treasury/claims");
 const attachments = require("../treasury/attachments");
 const decisions = require("../treasury/claimDecisions");
+const { HttpError } = require("../../../../shared/http");
+const { pool } = require("../db/pool");
+const { displayName } = require("../auth/permissions");
 
 /**
  * Défraiements des prestations : chaque membre présent demande les siens ; la trésorerie (et le bureau) les voit tous.
@@ -23,11 +26,6 @@ const claimSchema = Joi.object({
     .max(120)
     .when("kind", { is: "frais", then: Joi.required(), otherwise: Joi.allow("") }),
   vehicleTypeId: id.when("kind", { is: "trajet", then: Joi.required(), otherwise: Joi.forbidden() }),
-  distanceKm: Joi.number()
-    .positive()
-    .precision(1)
-    .max(5000)
-    .when("kind", { is: "trajet", then: Joi.required(), otherwise: Joi.forbidden() }),
   passengers: Joi.number().integer().min(1).max(9).when("kind", { is: "trajet", otherwise: Joi.forbidden() }),
   amount: Joi.number()
     .positive()
@@ -37,6 +35,13 @@ const claimSchema = Joi.object({
   notes: Joi.string().trim().max(500).allow(""),
 });
 const createSchema = claimSchema.keys({ eventId: id.required() });
+const km = Joi.number().positive().precision(1).max(5000);
+// Demande établie par la trésorerie pour un membre : prestation facultative, km du trajet saisis ici
+const createForSchema = claimSchema.keys({
+  userId: id.required(),
+  eventId: id.allow(null),
+  distanceKm: km.when("kind", { is: "trajet", otherwise: Joi.forbidden() }),
+});
 const listSchema = Joi.object({ evenement: id, statut: Joi.string().valid(...claims.STATUSES.map((s) => s.key)) });
 
 const claimId = (req) => parseId(req.params.id, "Demande introuvable");
@@ -54,9 +59,16 @@ router.get(
   }),
 );
 
+// Un membre demande pour lui ; la trésorerie peut établir une demande pour un membre (userId)
 router.post(
   "/",
-  handle(async (req, res) => res.status(201).json(await claims.createClaim(validate(createSchema, req.body), req.member))),
+  handle(async (req, res) => {
+    if (req.body?.userId === undefined) {
+      return res.status(201).json(await claims.createClaim(validate(createSchema, req.body), req.member));
+    }
+    if (!hasPermission(req.member, "treasury.manage")) throw new HttpError(403, "Réservé à la trésorerie");
+    res.status(201).json(await claims.createClaimFor(validate(createForSchema, req.body), req.member));
+  }),
 );
 
 router.put(
@@ -110,6 +122,28 @@ router.delete(
 const canDecide = requirePermission("treasury.manage");
 const validateSchema = Joi.object({ dueOn: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/) });
 const refuseSchema = Joi.object({ note: Joi.string().trim().min(1).max(500).required() });
+
+// Membres actifs, pour établir une demande à leur nom
+router.get(
+  "/membres",
+  canDecide,
+  handle(async (req, res) => {
+    const { rows } = await pool.query(
+      "SELECT id, first_name, last_name, nickname FROM users WHERE status = 'actif' ORDER BY coalesce(nickname, first_name), last_name",
+    );
+    res.json({ members: rows.map((u) => ({ id: u.id, name: displayName(u) })) });
+  }),
+);
+
+// Km d'un trajet en attente, fixés (ou corrigés) par la trésorerie
+router.put(
+  "/:id/km",
+  canDecide,
+  handle(async (req, res) => {
+    const { distanceKm } = validate(Joi.object({ distanceKm: km.required() }), req.body);
+    res.json(await claims.setClaimKm(claimId(req), distanceKm, req.member));
+  }),
+);
 
 router.post(
   "/:id/validation",

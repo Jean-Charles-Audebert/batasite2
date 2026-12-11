@@ -11,6 +11,7 @@ const { summariesOf } = require("./responses");
 const { setsOf, replaceSets } = require("./sets");
 const { notifyCreated } = require("./notifications");
 const { checkEventClient } = require("../tour/clients");
+const { followEventDistance } = require("../treasury/claims");
 const { deletesAt } = require("./cleanup");
 const { expandPosition, positionOf } = require("../lib/position");
 const { flushOutboxLater } = require("../notifications/service");
@@ -76,6 +77,7 @@ const toEvent = (row) => ({
   meetingTime: hhmm(row.meeting_time),
   departureTime: hhmm(row.departure_time),
   feeAmount: row.fee_amount === null ? null : Number(row.fee_amount),
+  tripKm: row.trip_km === null ? null : Number(row.trip_km),
   feeNote: row.fee_note,
   costumeTop: row.costume_top,
   costumeBottom: row.costume_bottom,
@@ -184,6 +186,7 @@ const COLUMNS = {
   truckDriverId: "truck_driver_id",
   clientId: "client_id",
   clientContactId: "client_contact_id",
+  tripKm: "trip_km",
 };
 
 const checkVenue = async (db, venueId) => {
@@ -266,6 +269,8 @@ const updateEvent = (id, input, actor) =>
         [id, ...keys.map((k) => changes[k])]
       );
     }
+    // Les trajets en attente suivent la distance de la prestation (sauf km fixés par la trésorerie)
+    if ("tripKm" in changes) await followEventDistance(db, id, changes.tripKm);
     await audit(db, { actorId: actor.id, action: "event.update", targetType: "event", targetId: id, details: changes });
     return getEvent(id, db);
   });

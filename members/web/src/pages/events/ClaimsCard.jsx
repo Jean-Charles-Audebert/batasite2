@@ -26,7 +26,7 @@ export const ClaimsCard = ({ event, member, seesAll, canClaim, canDecide }) => {
   }, [load]);
 
   if (!data) return error ? <p className="form-error">{error}</p> : null;
-  const total = data.claims.reduce((sum, c) => sum + (c.status === "refusee" ? 0 : c.amount), 0);
+  const total = data.claims.reduce((sum, c) => sum + (c.status === "refusee" ? 0 : c.amount || 0), 0);
 
   return (
     <section className="card claims-card">
@@ -58,6 +58,7 @@ export const ClaimsCard = ({ event, member, seesAll, canClaim, canDecide }) => {
       {!canClaim ? null : adding ? (
         <ClaimForm
           eventId={event.id}
+          tripKm={event.tripKm}
           vehicleTypes={data.vehicleTypes}
           onCancel={() => setAdding(false)}
           onSaved={() => {

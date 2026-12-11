@@ -1,7 +1,9 @@
 /**
- * Démo des défraiements : barème des véhicules et demandes fictives sur la dernière prestation passée,
- * dont celles du profil « Membre » (présent à la prestation) avec un ticket de péage fictif. Le cachet de la
- * prestation est encaissé et la demande du camion déjà validée, pour montrer le solde de la prestation.
+ * Démo des défraiements : barème des véhicules et demandes fictives sur la dernière prestation passée (dont la
+ * distance aller-retour est fixée), dont celles du profil « Membre » (présent à la prestation) avec un ticket de
+ * péage fictif. Les km du camion ont été corrigés par la trésorerie. Le cachet de la prestation est encaissé et la
+ * demande du camion déjà validée, pour montrer le solde de la prestation. Une demande hors prestation, établie par
+ * la trésorerie, attend sa validation.
  */
 const { receiptImage } = require("./receiptImage");
 const { displayName } = require("../auth/permissions");
@@ -11,6 +13,9 @@ const VEHICLES = [
   ["Voiture (covoiturage)", 0.25, 3],
   ["Camion des instruments", 0.35, null],
 ];
+
+// Distance aller-retour de la prestation, depuis le point de covoiturage
+const EVENT_KM = 64;
 
 // [profil de démo ou rang d'un autre présent, type, libellé, véhicule, km aller-retour, personnes, montant, ticket]
 const CLAIMS = [
@@ -31,6 +36,7 @@ const seedClaims = async (db) => {
   );
   if (!events.length) return 0;
   const event = events[0];
+  await db.query("UPDATE events SET trip_km = $1 WHERE id = $2", [EVENT_KM, event.id]);
   const { rows: member } = await db.query("SELECT id FROM users WHERE demo_persona = 'membre'");
   await db.query(
     `INSERT INTO event_responses (event_id, user_id, answer, pupitre) VALUES ($1, $2, 'present', 'caixa')
@@ -49,8 +55,9 @@ const seedClaims = async (db) => {
     if (!userId) continue;
     const v = vehicles[vehicle];
     const { rows } = await db.query(
-      `INSERT INTO expense_claims (event_id, user_id, kind, label, vehicle_type_id, distance_km, passengers, rate_per_km, amount)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      `INSERT INTO expense_claims (event_id, user_id, kind, label, vehicle_type_id, distance_km, passengers, rate_per_km, amount,
+                                   km_by_treasury)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
       [
         event.id,
         userId,
@@ -61,6 +68,7 @@ const seedClaims = async (db) => {
         passengers,
         v?.rate_per_km ?? null,
         amount ?? Math.round(km * v.rate_per_km * 100) / 100,
+        Boolean(km) && km !== EVENT_KM,
       ],
     );
     if (shop) {
@@ -74,7 +82,7 @@ const seedClaims = async (db) => {
     count += 1;
   }
   await settlePrestation(db, event);
-  return count;
+  return count + (await claimOutsidePrestation(db, others[0]?.user_id, vehicles[0]));
 };
 
 // Cachet encaissé une semaine après la prestation, et demande du camion validée (dépense prévue)
@@ -108,6 +116,20 @@ const settlePrestation = async (db, event) => {
     entry[0].id,
     truck[0].id,
   ]);
+};
+
+// Hors prestation : la trésorerie établit la demande d'un membre allé chercher des instruments réparés
+const claimOutsidePrestation = async (db, userId, car) => {
+  if (!userId) return 0;
+  const { rows: treasurer } = await db.query("SELECT id FROM users WHERE demo_persona = 'elu_tresorerie'");
+  await db.query(
+    `INSERT INTO expense_claims (user_id, kind, label, vehicle_type_id, distance_km, passengers, rate_per_km, amount,
+                                 km_by_treasury, notes, created_by)
+     VALUES ($1, 'trajet', 'Trajet chez le luthier (instruments réparés)', $2, 38, 3, $3, $4, true,
+             'Aller-retour à l''atelier de réparation', $5)`,
+    [userId, car.id, car.rate_per_km, Math.round(38 * car.rate_per_km * 100) / 100, treasurer[0]?.id ?? null],
+  );
+  return 1;
 };
 
 module.exports = { seedClaims };

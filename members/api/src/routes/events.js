@@ -51,6 +51,7 @@ const fields = {
     .allow(null)
     .messages({ "string.pattern.base": "Date invalide" }),
   carpoolPoint: text(200),
+  tripKm: Joi.number().positive().precision(1).max(5000).allow(null),
   parking: text(200),
   truck: Joi.boolean(),
   truckDriverId: Joi.number().integer().positive().allow(null),

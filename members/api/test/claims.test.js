@@ -50,13 +50,20 @@ test("un membre présent demande un trajet (barème du véhicule) ou un frais, e
   const car = res.body.vehicleTypes.find((v) => v.minPassengers === 3);
   const eventId = mine[0].event.id;
 
-  const trip = { eventId, kind: "trajet", vehicleTypeId: car.id, distanceKm: 50 };
+  const trip = { eventId, kind: "trajet", vehicleTypeId: car.id };
   assert.equal((await membre.post("/api/defraiements").send({ ...trip, passengers: 2 })).status, 400);
+  res = await membre.post("/api/defraiements").send({ ...trip, passengers: 3, distanceKm: 500 });
+  assert.equal(res.body.distanceKm, 64, "les km saisis par le membre sont ignorés");
+  await membre.delete(`/api/defraiements/${res.body.id}`);
   res = await membre.post("/api/defraiements").send({ ...trip, passengers: 3, amount: 999 });
   assert.equal(res.status, 400, "le montant d'un trajet est calculé, jamais saisi");
   res = await membre.post("/api/defraiements").send({ ...trip, passengers: 3 });
   assert.equal(res.status, 201);
-  assert.deepEqual([res.body.amount, res.body.ratePerKm, res.body.status], [12.5, car.ratePerKm, "demandee"]);
+  assert.deepEqual(
+    [res.body.distanceKm, res.body.amount, res.body.ratePerKm, res.body.status],
+    [64, 16, car.ratePerKm, "demandee"],
+    "km de la prestation",
+  );
   const claim = res.body;
 
   assert.equal((await membre.post("/api/defraiements").send({ eventId, kind: "frais", amount: 5 })).status, 400);
@@ -113,9 +120,7 @@ test("seuls les présents demandent ; une demande traitée ne se modifie plus ; 
     (await (await loginAs("bureau")).post("/api/tresorerie/vehicules").send({ label: "Vélo", ratePerKm: 0.1 })).status,
     403,
   );
-  res = await membre
-    .post("/api/defraiements")
-    .send({ eventId, kind: "trajet", vehicleTypeId: minibus.id, distanceKm: 10, passengers: 6 });
+  res = await membre.post("/api/defraiements").send({ eventId, kind: "trajet", vehicleTypeId: minibus.id, passengers: 6 });
   assert.equal(res.status, 400, "véhicule archivé");
 });
 
@@ -172,4 +177,59 @@ test("la trésorerie valide (dépense prévue avec les justificatifs), refuse av
   res = await tresorerie.post("/api/tresorerie/ecritures").send({ ...entryBody, eventId });
   assert.equal(res.body.event.id, eventId);
   await tresorerie.delete(`/api/tresorerie/ecritures/${res.body.id}`);
+});
+
+test("km : ceux de la prestation, sinon fixés par la trésorerie (ils priment) ; demande hors prestation", async () => {
+  const membre = await loginAs("membre");
+  const tresorerie = await loginAs("elu_tresorerie");
+  const bureau = await loginAs("bureau");
+  const { vehicleTypes, claims: mine } = (await membre.get("/api/defraiements")).body;
+  const car = vehicleTypes.find((v) => v.minPassengers === 3);
+  const eventId = mine.find((c) => c.event).event.id;
+
+  // Prestation sans distance : le trajet attend ses km, il ne se valide pas
+  await pool.query("UPDATE events SET trip_km = NULL WHERE id = $1", [eventId]);
+  let res = await membre.post("/api/defraiements").send({ eventId, kind: "trajet", vehicleTypeId: car.id, passengers: 3 });
+  const claim = res.body;
+  assert.deepEqual([claim.distanceKm, claim.amount], [null, null]);
+  assert.equal((await tresorerie.post(`/api/defraiements/${claim.id}/validation`).send({})).status, 409);
+
+  // Le bureau fixe la distance de la prestation : le trajet la suit
+  assert.equal((await bureau.patch(`/api/events/${eventId}`).send({ tripKm: 80 })).status, 200);
+  const find = async (id) =>
+    (await tresorerie.get(`/api/defraiements?evenement=${eventId}`)).body.claims.find((c) => c.id === id);
+  assert.deepEqual([(await find(claim.id)).distanceKm, (await find(claim.id)).amount], [80, 20]);
+
+  // La trésorerie corrige : ses km priment, même si la distance de la prestation change ensuite
+  assert.equal((await membre.put(`/api/defraiements/${claim.id}/km`).send({ distanceKm: 70 })).status, 403);
+  res = await tresorerie.put(`/api/defraiements/${claim.id}/km`).send({ distanceKm: 70 });
+  assert.deepEqual([res.body.distanceKm, res.body.amount, res.body.kmByTreasury], [70, 17.5, true]);
+  await bureau.patch(`/api/events/${eventId}`).send({ tripKm: 90 });
+  assert.equal((await find(claim.id)).amount, 17.5);
+  res = await membre.put(`/api/defraiements/${claim.id}`).send({ kind: "trajet", vehicleTypeId: car.id, passengers: 4 });
+  assert.equal(res.body.distanceKm, 70, "le membre ne change pas les km de la trésorerie");
+  await membre.delete(`/api/defraiements/${claim.id}`);
+  await pool.query("UPDATE events SET trip_km = 64 WHERE id = $1", [eventId]);
+
+  // Hors prestation : établie par la trésorerie pour un membre, km saisis par elle
+  const members = (await tresorerie.get("/api/defraiements/membres")).body.members;
+  const who = members.find((m) => m.name === mine[0].member.name);
+  assert.equal((await bureau.get("/api/defraiements/membres")).status, 403);
+  const outside = { userId: who.id, kind: "trajet", vehicleTypeId: car.id, passengers: 3, label: "Achat de peaux" };
+  assert.equal((await membre.post("/api/defraiements").send({ ...outside, distanceKm: 40 })).status, 403);
+  assert.equal((await tresorerie.post("/api/defraiements").send(outside)).status, 400, "km obligatoires hors prestation");
+  res = await tresorerie.post("/api/defraiements").send({ ...outside, distanceKm: 40 });
+  assert.equal(res.status, 201);
+  assert.deepEqual([res.body.event, res.body.member.id, res.body.amount, res.body.kmByTreasury], [null, who.id, 10, true]);
+  assert.ok(
+    (await membre.get("/api/defraiements")).body.claims.some((c) => c.id === res.body.id),
+    "le membre la voit",
+  );
+  const validated = (await tresorerie.post(`/api/defraiements/${res.body.id}/validation`).send({})).body;
+  const entry = (await tresorerie.get(`/api/tresorerie/ecritures/${validated.entryId}`)).body;
+  assert.deepEqual([entry.amount, entry.event], [10, null]);
+
+  // Démo : une demande hors prestation attend sa validation
+  const demo = (await tresorerie.get("/api/defraiements?statut=demandee")).body.claims;
+  assert.ok(demo.some((c) => !c.event && c.label.includes("luthier")));
 });

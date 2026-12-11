@@ -215,6 +215,8 @@ export const claimsApi = {
   validate: (id) => api("POST", `/defraiements/${id}/validation`, {}),
   refuse: (id, note) => api("POST", `/defraiements/${id}/refus`, { note }),
   reopen: (id) => api("DELETE", `/defraiements/${id}/decision`),
+  setKm: (id, distanceKm) => api("PUT", `/defraiements/${id}/km`, { distanceKm }),
+  members: () => api("GET", "/defraiements/membres"),
 };
 
 export const adminApi = {

@@ -38,7 +38,7 @@ const getReferences = async () => {
     listVehicleTypes(),
     // Prestations auxquelles rattacher une écriture : les 18 derniers mois et celles à venir
     pool.query(
-      `SELECT id, title, to_char(starts_at AT TIME ZONE '${config.timeZone}', 'YYYY-MM-DD') AS day FROM events
+      `SELECT id, title, to_char(starts_at AT TIME ZONE '${config.timeZone}', 'YYYY-MM-DD') AS day, trip_km::float AS "tripKm" FROM events
         WHERE kind = 'prestation' AND starts_at > now() - interval '18 months' ORDER BY starts_at DESC`,
     ),
   ]);

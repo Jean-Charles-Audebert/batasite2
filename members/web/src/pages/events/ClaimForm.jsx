@@ -3,27 +3,34 @@ import { claimsApi } from "../../lib/api";
 import { euros } from "../treasury/money";
 
 const decimal = (text) => Number(String(text).replace(",", "."));
+const kmLabel = (km) => `${String(km).replace(".", ",")} km`;
 
 /**
- * Demande de défraiement d'une prestation : un trajet (véhicule, kilomètres aller-retour, personnes à bord ;
- * le montant suit le barème) ou un frais (péage, parking…) au montant du ticket.
+ * Demande de défraiement : un trajet (véhicule, personnes à bord ; les km aller-retour sont ceux de la prestation,
+ * fixés par le bureau, ou à défaut par la trésorerie ; le montant suit le barème) ou un frais (péage, parking…)
+ * au montant du ticket. Avec `members`, la trésorerie l'établit pour un membre, rattachée ou non à une prestation
+ * (`prestations`), et saisit elle-même les km.
  */
-export const ClaimForm = ({ eventId, claim, vehicleTypes, onCancel, onSaved }) => {
+export const ClaimForm = ({ eventId, tripKm, claim, vehicleTypes, members, prestations, onCancel, onSaved }) => {
+  const forMember = Boolean(members);
   const vehicles = vehicleTypes.filter((v) => !v.archived || v.id === claim?.vehicle?.id);
   const [form, setForm] = useState({
     kind: claim?.kind || "trajet",
     label: claim?.label || "",
     vehicleTypeId: String(claim?.vehicle?.id || vehicles[0]?.id || ""),
-    distanceKm: claim?.distanceKm ? String(claim.distanceKm) : "",
     passengers: claim?.passengers ? String(claim.passengers) : "",
     amount: claim?.kind === "frais" ? String(claim.amount) : "",
     notes: claim?.notes || "",
+    userId: "",
+    eventId: "",
+    distanceKm: "",
   });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const vehicle = vehicles.find((v) => String(v.id) === form.vehicleTypeId);
-  const tripAmount = vehicle && decimal(form.distanceKm) > 0 ? decimal(form.distanceKm) * vehicle.ratePerKm : null;
+  const km = forMember ? decimal(form.distanceKm) || prestations.find((p) => String(p.id) === form.eventId)?.tripKm : tripKm;
+  const tripAmount = vehicle && km > 0 ? Math.round(km * vehicle.ratePerKm * 100) / 100 : null;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -35,12 +42,19 @@ export const ClaimForm = ({ eventId, claim, vehicleTypes, onCancel, onSaved }) =
         ? {
             ...common,
             vehicleTypeId: Number(form.vehicleTypeId),
-            distanceKm: decimal(form.distanceKm),
             ...(form.passengers && { passengers: Number(form.passengers) }),
+            ...(forMember && form.distanceKm && { distanceKm: decimal(form.distanceKm) }),
           }
         : { ...common, amount: decimal(form.amount) };
     try {
-      await onSaved(claim ? await claimsApi.update(claim.id, data) : await claimsApi.create({ ...data, eventId }));
+      const saved = claim
+        ? await claimsApi.update(claim.id, data)
+        : await claimsApi.create(
+            forMember
+              ? { ...data, userId: Number(form.userId), eventId: form.eventId ? Number(form.eventId) : null }
+              : { ...data, eventId },
+          );
+      await onSaved(saved);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -49,6 +63,32 @@ export const ClaimForm = ({ eventId, claim, vehicleTypes, onCancel, onSaved }) =
 
   return (
     <form onSubmit={submit} className="claim-form">
+      {forMember && (
+        <div className="entry-form-row">
+          <div>
+            <label htmlFor="cf-member">Membre</label>
+            <select id="cf-member" value={form.userId} onChange={set("userId")} required>
+              <option value="">Choisir…</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="cf-event">Prestation</label>
+            <select id="cf-event" value={form.eventId} onChange={set("eventId")}>
+              <option value="">Hors prestation</option>
+              {prestations.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
       <div className="segmented" role="group" aria-label="Type de défraiement">
         {[
           ["trajet", "Trajet"],
@@ -79,17 +119,6 @@ export const ClaimForm = ({ eventId, claim, vehicleTypes, onCancel, onSaved }) =
           )}
           <div className="entry-form-row">
             <div>
-              <label htmlFor="cf-km">Km aller-retour</label>
-              <input
-                id="cf-km"
-                value={form.distanceKm}
-                onChange={set("distanceKm")}
-                required
-                inputMode="decimal"
-                pattern="\d+([.,]\d)?"
-              />
-            </div>
-            <div>
               <label htmlFor="cf-passengers">Personnes à bord</label>
               <input
                 id="cf-passengers"
@@ -101,9 +130,24 @@ export const ClaimForm = ({ eventId, claim, vehicleTypes, onCancel, onSaved }) =
                 required={Boolean(vehicle?.minPassengers)}
               />
             </div>
+            {forMember && (
+              <div>
+                <label htmlFor="cf-km">Km aller-retour</label>
+                <input
+                  id="cf-km"
+                  value={form.distanceKm}
+                  onChange={set("distanceKm")}
+                  inputMode="decimal"
+                  pattern="\d+([.,]\d)?"
+                  required={!form.eventId}
+                  placeholder={form.eventId ? "Ceux de la prestation" : ""}
+                />
+              </div>
+            )}
           </div>
           <p className="small">
-            Montant : <strong>{tripAmount === null ? "—" : euros(Math.round(tripAmount * 100) / 100)}</strong>
+            {km ? `${kmLabel(km)} aller-retour · ` : "Km fixés par la trésorerie · "}
+            Montant : <strong>{tripAmount === null ? "—" : euros(tripAmount)}</strong>
           </p>
         </>
       ) : (
@@ -132,6 +176,12 @@ export const ClaimForm = ({ eventId, claim, vehicleTypes, onCancel, onSaved }) =
           </div>
         </div>
       )}
+      {forMember && form.kind === "trajet" && (
+        <>
+          <label htmlFor="cf-title">Objet du trajet</label>
+          <input id="cf-title" value={form.label} onChange={set("label")} maxLength={120} placeholder="Trajet chez le luthier…" />
+        </>
+      )}
       <label htmlFor="cf-notes">Précisions (facultatif)</label>
       <input id="cf-notes" value={form.notes} onChange={set("notes")} maxLength={500} placeholder="Avec qui, d'où…" />
       {error && (
@@ -144,7 +194,7 @@ export const ClaimForm = ({ eventId, claim, vehicleTypes, onCancel, onSaved }) =
           Annuler
         </button>
         <button type="submit" className="btn btn-primary btn-small" disabled={busy}>
-          {claim ? "Enregistrer" : "Envoyer la demande"}
+          {claim ? "Enregistrer" : forMember ? "Établir la demande" : "Envoyer la demande"}
         </button>
       </div>
     </form>

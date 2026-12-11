@@ -4,6 +4,7 @@ export const FIELDS = [
   ["meetingTime", "Rendez-vous sur place", "time"],
   ["departureTime", "Départ (covoiturage)", "time"],
   ["carpoolPoint", "Point de covoiturage", "text", 200, "Parking du stade"],
+  ["tripKm", "Km aller-retour (défraiements)", "number"],
   ["parking", "Parking sur place", "text", 200],
   ["feeAmount", "Cachet (€)", "number"],
   ["feeNote", "Ou cachet en clair", "text", 120, "Au chapeau, défraiement…"],
@@ -36,9 +37,10 @@ export const prestationForm = (event) => ({
   clientContactId: event?.organizer ? String(event.organizer.id) : "",
 });
 
-// Valeurs envoyées à l'API : vide = effacé ; le cachet est un nombre ; sans camion, pas de chauffeur
+// Valeurs envoyées à l'API : vide = effacé ; cachet et km sont des nombres ; sans camion, pas de chauffeur
+const NUMBER_KEYS = ["feeAmount", "tripKm"];
 export const prestationPayload = (form) => ({
-  ...Object.fromEntries(TEXT_KEYS.map((k) => [k, form[k] === "" ? null : k === "feeAmount" ? Number(form[k]) : form[k]])),
+  ...Object.fromEntries(TEXT_KEYS.map((k) => [k, form[k] === "" ? null : NUMBER_KEYS.includes(k) ? Number(form[k]) : form[k]])),
   ...Object.fromEntries(COLLECTION_KEYS.map((k) => [k, form[k] ? Number(form[k]) : null])),
   truck: form.truck,
   truckDriverId: form.truck && form.truckDriverId ? Number(form.truckDriverId) : null,

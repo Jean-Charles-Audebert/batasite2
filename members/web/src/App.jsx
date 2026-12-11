@@ -35,6 +35,7 @@ import { EntriesPage } from "./pages/treasury/EntriesPage";
 import { SummaryPage } from "./pages/treasury/SummaryPage";
 import { AccountsPage } from "./pages/treasury/AccountsPage";
 import { PrestationsPage } from "./pages/treasury/PrestationsPage";
+import { ClaimsPage } from "./pages/treasury/ClaimsPage";
 import { ClientsPage } from "./pages/tour/ClientsPage";
 import { ClientPage } from "./pages/tour/ClientPage";
 import { QuotesPage } from "./pages/tour/QuotesPage";
@@ -169,6 +170,14 @@ export const App = () => (
             element={
               <RequirePermission permission="tour.read">
                 <ClientPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="gestion/tresorerie/defraiements"
+            element={
+              <RequirePermission permission="treasury.read">
+                <ClaimsPage />
               </RequirePermission>
             }
           />
