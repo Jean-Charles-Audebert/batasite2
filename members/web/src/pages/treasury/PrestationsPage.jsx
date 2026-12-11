@@ -88,7 +88,7 @@ export const PrestationsPage = () => {
       </p>
     );
   const shown = new Set(data.prestations.map((p) => p.id));
-  const pending = data.claims.filter((c) => c.status === "demandee" && shown.has(c.event.id));
+  const pending = data.claims.filter((c) => c.status === "demandee" && shown.has(c.event?.id));
 
   return (
     <section className="admin">
@@ -106,14 +106,14 @@ export const PrestationsPage = () => {
       </div>
       <p className="muted">
         {pending.length
-          ? `${pending.length} défraiement${pending.length > 1 ? "s" : ""} à traiter : ${euros(pending.reduce((s, c) => s + c.amount, 0))}.`
+          ? `${pending.length} défraiement${pending.length > 1 ? "s" : ""} à traiter : ${euros(pending.reduce((s, c) => s + (c.amount || 0), 0))}.`
           : "Aucun défraiement à traiter."}
       </p>
       {data.prestations.map((p) => (
         <Prestation
           key={p.id}
           prestation={p}
-          claims={data.claims.filter((c) => c.event.id === p.id)}
+          claims={data.claims.filter((c) => c.event?.id === p.id)}
           year={query.year}
           statuses={data.statuses}
           vehicleTypes={data.vehicleTypes}
