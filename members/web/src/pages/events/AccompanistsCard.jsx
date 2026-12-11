@@ -33,16 +33,13 @@ export const AccompanistsCard = ({ event, responses, open, onChange }) => {
     e.preventDefault();
     if (await send(() => eventsApi.addGuest(event.id, name))) setName("");
   };
-  const canRemove = (guest) =>
-    open && (guest.addedBy.id === member.id || can("events.manage"));
+  const canRemove = (guest) => open && (guest.addedBy.id === member.id || can("events.manage"));
 
   return (
     <div className="card">
       <h2>
         Accompagnants{" "}
-        <span
-          className={`muted small ${wanted && count < wanted ? "missing" : ""}`}
-        >
+        <span className={`muted small ${wanted && count < wanted ? "missing" : ""}`}>
           {count}
           {wanted ? ` sur ${wanted} souhaités` : ""}
         </span>
@@ -61,17 +58,12 @@ export const AccompanistsCard = ({ event, responses, open, onChange }) => {
             <span className="leader">
               <span aria-hidden="true">👤</span> {g.name}
             </span>
-            <span className="muted small">
-              {" "}
-              · invité par {g.addedBy.displayName}
-            </span>
+            <span className="muted small"> · invité par {g.addedBy.displayName}</span>
             {canRemove(g) && (
               <button
                 type="button"
                 className="btn btn-ghost btn-small"
-                onClick={() =>
-                  send(() => eventsApi.removeGuest(event.id, g.id))
-                }
+                onClick={() => send(() => eventsApi.removeGuest(event.id, g.id))}
                 disabled={busy}
                 aria-label={`Retirer ${g.name}`}
               >
@@ -94,11 +86,7 @@ export const AccompanistsCard = ({ event, responses, open, onChange }) => {
               placeholder="Bob, ami d'Angèle"
               required
             />
-            <button
-              type="submit"
-              className="btn btn-secondary btn-small"
-              disabled={busy}
-            >
+            <button type="submit" className="btn btn-secondary btn-small" disabled={busy}>
               Ajouter
             </button>
           </div>

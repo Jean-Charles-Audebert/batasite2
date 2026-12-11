@@ -15,6 +15,7 @@ const canManage = requirePermission("events.manage");
 // Texte facultatif : vide = absent (création) ; vide = effacé (modification)
 const text = (max) => Joi.string().trim().max(max).empty("").allow(null);
 const clearable = (max) => Joi.string().trim().max(max).allow("", null);
+const time = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).messages({ "string.pattern.base": "Heure invalide" });
 const fields = {
   kind: Joi.string().valid(...events.KIND_KEYS),
   title: Joi.string().trim().min(1).max(120),
@@ -24,9 +25,21 @@ const fields = {
   venueId: Joi.number().integer().positive().allow(null),
   place: text(200),
   description: text(2000),
-  status: Joi.string().valid("confirme", "annule"),
+  status: Joi.string().valid(...events.STATUS_KEYS),
   accompanistsWanted: Joi.number().integer().min(0).max(99).allow(null),
+  meetingTime: time.allow(null),
+  departureTime: time.allow(null),
+  feeAmount: Joi.number().min(0).max(999999).precision(2).allow(null),
+  feeNote: text(120),
+  costumeTop: text(120),
+  costumeBottom: text(120),
+  meal: text(200),
+  drinks: text(200),
+  practicalInfo: text(2000),
+  bureauNotes: text(2000),
 };
+// Textes qu'on peut vider en modification
+const CLEARABLE = { place: 200, theme: 120, description: 2000, feeNote: 120, costumeTop: 120, costumeBottom: 120, meal: 200, drinks: 200, practicalInfo: 2000, bureauNotes: 2000 };
 const createSchema = Joi.object({
   ...fields,
   kind: fields.kind.required(),
@@ -35,7 +48,10 @@ const createSchema = Joi.object({
   endsAt: fields.endsAt.greater(Joi.ref("startsAt")).messages({ "date.greater": "La fin doit suivre le début" }),
 }).oxor("venueId", "place");
 // En modification, seuls les champs envoyés changent ; un texte vidé est effacé
-const updateSchema = Joi.object({ ...fields, place: clearable(200), theme: clearable(120), description: clearable(2000) })
+const updateSchema = Joi.object({
+  ...fields,
+  ...Object.fromEntries(Object.entries(CLEARABLE).map(([k, max]) => [k, clearable(max)])),
+})
   .min(1)
   .oxor("venueId", "place");
 
@@ -45,7 +61,8 @@ const venueFields = { name: Joi.string().trim().min(1).max(80), address: text(20
 router.get(
   "/",
   handle(async (req, res) => {
-    res.json({ kinds: events.KINDS, events: await events.listEvents(req.member.id, { past: req.query.passes === "1" }) });
+    const list = await events.listEvents(req.member.id, { past: req.query.passes === "1" });
+    res.json({ kinds: events.KINDS, statuses: events.STATUSES, events: list.map(events.forViewer(req.member)) });
   })
 );
 
@@ -80,7 +97,13 @@ router.get(
   "/:id",
   handle(async (req, res) => {
     const event = await events.getEvent(parseId(req.params.id, "Événement introuvable"));
-    res.json({ kinds: events.KINDS, pupitres: PUPITRES, event, responses: await responsesOf(pool, event.id, req.member.id) });
+    res.json({
+      kinds: events.KINDS,
+      statuses: events.STATUSES,
+      pupitres: PUPITRES,
+      event: events.forViewer(req.member)(event),
+      responses: await responsesOf(pool, event.id, req.member.id),
+    });
   })
 );
 
@@ -97,7 +120,7 @@ router.patch(
   canManage,
   handle(async (req, res) => {
     const changes = validate(updateSchema, req.body);
-    for (const k of ["place", "theme", "description"]) if (changes[k] === "") changes[k] = null;
+    for (const k of Object.keys(CLEARABLE)) if (changes[k] === "") changes[k] = null;
     res.json({ event: await events.updateEvent(parseId(req.params.id, "Événement introuvable"), changes, req.member) });
   })
 );

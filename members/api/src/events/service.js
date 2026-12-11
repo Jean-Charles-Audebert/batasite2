@@ -3,7 +3,7 @@
  */
 const { HttpError } = require("../../../../shared/http");
 const { pool, withTransaction } = require("../db/pool");
-const { displayName } = require("../auth/permissions");
+const { displayName, hasPermission } = require("../auth/permissions");
 const { audit } = require("../lib/audit");
 const { leadersOf, replaceLeaders } = require("./leaders");
 const { summariesOf } = require("./responses");
@@ -23,6 +23,17 @@ const SELECT = `
     LEFT JOIN event_series s ON s.id = e.series_id
     LEFT JOIN users u ON u.id = e.created_by`;
 
+// Statuts : « à confirmer » sert à recueillir les dispos d'une prestation ; « sans suite » la clôt sans qu'elle ait lieu
+const STATUSES = Object.freeze([
+  { key: "a_confirmer", label: "À confirmer" },
+  { key: "confirme", label: "Confirmé" },
+  { key: "annule", label: "Annulé" },
+  { key: "sans_suite", label: "Sans suite" },
+]);
+const STATUS_KEYS = STATUSES.map((s) => s.key);
+
+const hhmm = (time) => (time ? time.slice(0, 5) : null);
+
 const toEvent = (row) => ({
   id: row.id,
   kind: row.kind,
@@ -36,6 +47,16 @@ const toEvent = (row) => ({
   description: row.description,
   status: row.status,
   accompanistsWanted: row.accompanists_wanted,
+  meetingTime: hhmm(row.meeting_time),
+  departureTime: hhmm(row.departure_time),
+  feeAmount: row.fee_amount === null ? null : Number(row.fee_amount),
+  feeNote: row.fee_note,
+  costumeTop: row.costume_top,
+  costumeBottom: row.costume_bottom,
+  meal: row.meal,
+  drinks: row.drinks,
+  practicalInfo: row.practical_info,
+  bureauNotes: row.bureau_notes,
   createdBy: row.created_by ? { id: row.created_by, displayName: displayName(row) } : null,
 });
 
@@ -82,6 +103,16 @@ const COLUMNS = {
   description: "description",
   status: "status",
   accompanistsWanted: "accompanists_wanted",
+  meetingTime: "meeting_time",
+  departureTime: "departure_time",
+  feeAmount: "fee_amount",
+  feeNote: "fee_note",
+  costumeTop: "costume_top",
+  costumeBottom: "costume_bottom",
+  meal: "meal",
+  drinks: "drinks",
+  practicalInfo: "practical_info",
+  bureauNotes: "bureau_notes",
 };
 
 const checkVenue = async (db, venueId) => {
@@ -132,4 +163,7 @@ const deleteEvent = (id, actor) =>
     await audit(db, { actorId: actor.id, action: "event.delete", targetType: "event", targetId: id });
   });
 
-module.exports = { KINDS, KIND_KEYS, listEvents, getEvent, createEvent, updateEvent, deleteEvent, setLeaders };
+// Les notes du bureau ne sont lues que par les meneurs et le bureau
+const forViewer = (member) => (event) => (hasPermission(member, "events.manage") ? event : { ...event, bureauNotes: undefined });
+
+module.exports = { KINDS, KIND_KEYS, STATUSES, STATUS_KEYS, forViewer, listEvents, getEvent, createEvent, updateEvent, deleteEvent, setLeaders };

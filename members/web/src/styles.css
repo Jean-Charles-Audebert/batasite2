@@ -1755,3 +1755,27 @@ input[type="color"] {
   color: var(--red);
   font-weight: 600;
 }
+
+.event-pending {
+  color: #7a5300;
+  font-weight: 600;
+}
+
+.prestation-fields {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 1rem 0;
+  padding: 0.5rem 1rem 1rem;
+}
+
+.prestation-fields legend {
+  font-weight: 700;
+  padding: 0 0.35rem;
+}
+
+.bureau-notes {
+  background: #fff3d6;
+  border-radius: 10px;
+  margin-top: 1rem;
+  padding: 0.25rem 0.9rem 0.5rem;
+}

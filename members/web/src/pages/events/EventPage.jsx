@@ -6,7 +6,8 @@ import { EventForm } from "./EventForm";
 import { LeadersEditor } from "./LeadersEditor";
 import { ResponsesPanel } from "./ResponsesPanel";
 import { Avatar } from "../../components/Identity";
-import { KIND_ICONS, dayLabel, hoursLabel } from "./format";
+import { KIND_ICONS, STATUS_CHIPS, dayLabel, hoursLabel, isClosed } from "./format";
+import { PrestationFacts } from "./PrestationFacts";
 
 /**
  * Fiche d'un événement : informations pour tous ; modification, annulation et suppression
@@ -68,7 +69,7 @@ export const EventPage = () => {
           <span aria-hidden="true">{KIND_ICONS[e.kind]} </span>
           {e.title}
         </h1>
-        {e.status === "annule" && <span className="chip chip-taken">Annulé</span>}
+        {STATUS_CHIPS[e.status] && <span className={`chip ${STATUS_CHIPS[e.status][1]}`}>{STATUS_CHIPS[e.status][0]}</span>}
         <p className="muted">{kindLabel}</p>
       </header>
 
@@ -80,7 +81,7 @@ export const EventPage = () => {
 
       {editing === "infos" && (
         <div className="card">
-          <EventForm event={e} kinds={data.kinds} onCancel={() => setEditing(null)} onSaved={saved} />
+          <EventForm event={e} kinds={data.kinds} statuses={data.statuses} onCancel={() => setEditing(null)} onSaved={saved} />
         </div>
       )}
       {editing === "meneurs" && <LeadersEditor event={e} onCancel={() => setEditing(null)} onSaved={saved} />}
@@ -130,6 +131,7 @@ export const EventPage = () => {
                 </dd>
               </>
             )}
+            {e.kind === "prestation" && <PrestationFacts event={e} />}
             {e.series && (
               <>
                 <dt>Série</dt>
@@ -146,6 +148,19 @@ export const EventPage = () => {
             )}
           </dl>
           {e.description && <p className="event-description">{e.description}</p>}
+          {e.practicalInfo && (
+            <>
+              <h3 className="small">Infos pratiques</h3>
+              <p className="event-description">{e.practicalInfo}</p>
+            </>
+          )}
+          {e.bureauNotes && (
+            <div className="bureau-notes">
+              <h3 className="small">Notes du bureau</h3>
+              <p className="event-description">{e.bureauNotes}</p>
+              <p className="muted small">Visibles des meneurs et du bureau seulement.</p>
+            </div>
+          )}
           {canManage && (
             <div className="form-actions start">
               <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("infos")} disabled={busy}>
@@ -154,7 +169,7 @@ export const EventPage = () => {
               <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("meneurs")} disabled={busy}>
                 Meneurs
               </button>
-              {e.status === "annule" ? (
+              {isClosed(e) ? (
                 <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("confirme")} disabled={busy}>
                   Rétablir
                 </button>

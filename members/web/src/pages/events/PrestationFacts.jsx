@@ -1,0 +1,29 @@
+const hour = (time) => time?.replace(":", "h");
+const euros = (amount) => amount.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
+
+// Cachet : montant et/ou mention (« au chapeau »)
+const feeLabel = (e) => [e.feeAmount !== null ? euros(e.feeAmount) : null, e.feeNote].filter(Boolean).join(" · ") || null;
+
+/**
+ * Détails pratiques d'une prestation, en lignes de la liste « facts » de la fiche.
+ * Seules les lignes renseignées s'affichent.
+ */
+export const PrestationFacts = ({ event: e }) => {
+  const costume = [e.costumeTop, e.costumeBottom].filter(Boolean).join(" · ");
+  const rows = [
+    ["Rendez-vous", hour(e.meetingTime)],
+    ["Départ", hour(e.departureTime)],
+    ["Cachet", feeLabel(e)],
+    ["Costume", costume],
+    ["Repas", e.meal],
+    ["Boissons", e.drinks],
+  ];
+  return rows
+    .filter(([, value]) => value)
+    .map(([label, value]) => (
+      <div key={label} className="fact-row">
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </div>
+    ));
+};

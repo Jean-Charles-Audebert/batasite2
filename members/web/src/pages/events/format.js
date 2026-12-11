@@ -5,6 +5,14 @@ const TZ = "Europe/Paris";
 
 export const WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 
+// Statuts autres que « confirmé » : libellé et style de pastille ; annulé et sans suite sont clos
+export const STATUS_CHIPS = {
+  a_confirmer: ["À confirmer", "chip-todo"],
+  annule: ["Annulé", "chip-taken"],
+  sans_suite: ["Sans suite", "chip-off"],
+};
+export const isClosed = (e) => e.status === "annule" || e.status === "sans_suite";
+
 export const KIND_ICONS = { repetition: "🥁", prestation: "🎉", autre: "📌" };
 
 const fmt = (iso, options) => new Date(iso).toLocaleString("fr-FR", { timeZone: TZ, ...options });

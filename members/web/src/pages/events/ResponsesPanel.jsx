@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { eventsApi } from "../../lib/api";
 import { Avatar } from "../../components/Identity";
+import { isClosed } from "./format";
 import { AccompanistsCard } from "./AccompanistsCard";
 
 const ACCOMPANY = "accompagne";
@@ -28,9 +29,7 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
   const [comment, setComment] = useState(mine?.comment || "");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const open =
-    event.status !== "annule" &&
-    new Date(event.endsAt || event.startsAt) > new Date();
+  const open = !isClosed(event) && new Date(event.endsAt || event.startsAt) > new Date();
   const withPupitre = event.kind !== "autre";
 
   const send = async (call) => {
@@ -45,10 +44,7 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
     }
   };
   // choice : un pupitre, ACCOMPANY, ou vide (pupitre non précisé) ; par défaut, le choix actuel
-  const answer = (
-    value,
-    choice = mine?.accompanies ? ACCOMPANY : mine?.pupitre,
-  ) => {
+  const answer = (value, choice = mine?.accompanies ? ACCOMPANY : mine?.pupitre) => {
     const present = value === "present";
     return send(() =>
       eventsApi.respond(event.id, {
@@ -79,9 +75,7 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
       {open && (
         <div className="card">
           <h2>Ma présence</h2>
-          {!mine && (
-            <p className="muted small">Vous n'avez pas encore répondu.</p>
-          )}
+          {!mine && <p className="muted small">Vous n'avez pas encore répondu.</p>}
           <div className="answer-buttons">
             <button
               type="button"
@@ -118,9 +112,7 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
                     {p.key === responses.myPupitre ? " (mon pupitre)" : ""}
                   </option>
                 ))}
-                {event.kind === "prestation" && (
-                  <option value={ACCOMPANY}>J'accompagne, sans jouer</option>
-                )}
+                {event.kind === "prestation" && <option value={ACCOMPANY}>J'accompagne, sans jouer</option>}
               </select>
             </>
           )}
@@ -191,14 +183,7 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
           </details>
         )}
       </div>
-      {event.kind === "prestation" && (
-        <AccompanistsCard
-          event={event}
-          responses={responses}
-          open={open}
-          onChange={onChange}
-        />
-      )}
+      {event.kind === "prestation" && <AccompanistsCard event={event} responses={responses} open={open} onChange={onChange} />}
     </>
   );
 };

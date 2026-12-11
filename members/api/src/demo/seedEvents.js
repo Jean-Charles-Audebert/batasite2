@@ -13,11 +13,28 @@ const VENUES = [
 // [type, titre, jours à partir d'aujourd'hui, début, fin, lieu habituel (index) ou lieu ponctuel, statut, description]
 const EVENTS = [
   ["prestation", "Carnaval de Ville-Exemple", 23, "14:00", "18:00", "Place de la Mairie, Ville-Exemple", "confirme", "Déambulation dans le centre, puis statique sur la place."],
-  ["prestation", "Fête de quartier", 51, "16:00", "19:30", "Parc du Moulin, Ville-Exemple", "confirme", null],
+  ["prestation", "Fête de quartier", 51, "16:00", "19:30", "Parc du Moulin, Ville-Exemple", "a_confirmer", "L'organisateur attend nos dispos pour confirmer."],
   ["autre", "Assemblée générale", 37, "19:00", "21:30", 3, "confirme", "Bilan de la saison et élection du bureau. Pot à la fin !"],
   ["repetition", "Répétition exceptionnelle à la plage", 16, "10:00", "12:00", 2, "annule", "Annulée : grande marée."],
   ["prestation", "Marché de Noël", -12, "15:00", "17:00", "Place du Marché, Ville-Exemple", "confirme", null],
 ];
+
+// Détails pratiques des prestations (fictifs)
+const DETAILS = {
+  "Carnaval de Ville-Exemple": {
+    meeting_time: "13:15",
+    departure_time: "12:30",
+    fee_amount: 350,
+    costume_top: "T-shirt rouge Batala",
+    costume_bottom: "Pantalon noir",
+    meal: "Goûter offert par l'organisateur après la prestation",
+    drinks: "Eau fournie sur le parcours",
+    practical_info: "Parking réservé derrière la mairie : donner le nom de l'association à l'entrée.",
+    bureau_notes: "Contrat signé. Facture à envoyer au service animation de la mairie après la prestation.",
+  },
+  "Fête de quartier": { meeting_time: "15:30", fee_note: "Au chapeau", costume_top: "T-shirt noir", costume_bottom: "Jean" },
+  "Marché de Noël": { fee_amount: 200, costume_top: "Pull de Noël", costume_bottom: "Pantalon noir" },
+};
 
 // Jour J (heure de Paris) + n jours, à l'heure donnée
 const at = (time) => `((now() AT TIME ZONE 'Europe/Paris')::date + $1::int + ${time}::time) AT TIME ZONE 'Europe/Paris'`;
@@ -63,7 +80,7 @@ const seedLeaders = async (db) => {
       JOIN users u ON u.id = ur.user_id AND u.status = 'actif'
      WHERE r.key = 'meneur' ORDER BY u.demo_persona IS NULL, ur.user_id`
   );
-  const { rows: events } = await db.query("SELECT id, kind FROM events WHERE status = 'confirme' ORDER BY starts_at");
+  const { rows: events } = await db.query("SELECT id, kind FROM events WHERE status IN ('confirme', 'a_confirmer') ORDER BY starts_at");
   for (const [i, e] of events.entries()) {
     const count = e.kind === "prestation" ? 2 : 1;
     for (let k = 0; k < count; k += 1) {
@@ -75,7 +92,7 @@ const seedLeaders = async (db) => {
     }
   }
   const { rows: guest } = await db.query(
-    "SELECT id FROM events WHERE kind = 'repetition' AND status = 'confirme' AND starts_at > now() ORDER BY starts_at OFFSET 3 LIMIT 1"
+    "SELECT id FROM events WHERE kind = 'repetition' AND status IN ('confirme', 'a_confirmer') AND starts_at > now() ORDER BY starts_at OFFSET 3 LIMIT 1"
   );
   if (guest.length) await db.query("INSERT INTO event_leaders (event_id, name, position) VALUES ($1, 'Mestre Lucas (invité)', 1)", [guest[0].id]);
 };
@@ -91,7 +108,7 @@ const seedResponses = async (db) => {
                  THEN coalesce((SELECT i.pupitre FROM instrument_assignments a JOIN instruments i ON i.id = a.instrument_id
                                  WHERE a.user_id = u.id AND a.end_date IS NULL AND a.is_primary LIMIT 1), u.pupitre) END
        FROM events e CROSS JOIN users u
-      WHERE e.status = 'confirme' AND e.starts_at > now() AND u.status = 'actif'
+      WHERE e.status IN ('confirme', 'a_confirmer') AND e.starts_at > now() AND u.status = 'actif'
         AND u.demo_persona IS DISTINCT FROM 'membre' AND (e.id * 3 + u.id * 11) % 3 <> 0`
   );
   // Prestations : accompagnants souhaités, deux présents qui accompagnent, un invité extérieur
@@ -135,6 +152,13 @@ const seedEvents = async (db, creatorId) => {
         creatorId,
       ]
     );
+  }
+  for (const [title, details] of Object.entries(DETAILS)) {
+    const keys = Object.keys(details);
+    await db.query(`UPDATE events SET ${keys.map((k, n) => `${k} = $${n + 2}`).join(", ")} WHERE title = $1`, [
+      title,
+      ...Object.values(details),
+    ]);
   }
   await seedSeries(db, venueIds, creatorId);
   await seedLeaders(db);

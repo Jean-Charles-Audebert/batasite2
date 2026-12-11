@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { eventsApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { KIND_ICONS, dayNumber, hoursLabel, monthLabel, placeLabel, weekdayShort } from "./format";
+import { KIND_ICONS, STATUS_CHIPS, dayNumber, isClosed, hoursLabel, monthLabel, placeLabel, weekdayShort } from "./format";
 
 const VIEWS = [
   { key: false, label: "À venir" },
@@ -85,7 +85,7 @@ export const AgendaPage = () => {
             <ul className="event-list">
               {g.events.map((e) => (
                 <li key={e.id}>
-                  <Link to={`/agenda/${e.id}`} className={`event-row ${e.status === "annule" ? "event-cancelled" : ""}`}>
+                  <Link to={`/agenda/${e.id}`} className={`event-row ${isClosed(e) ? "event-cancelled" : ""}`}>
                     <span className="event-date">
                       <span className="small">{weekdayShort(e.startsAt)}</span>
                       <strong>{dayNumber(e.startsAt)}</strong>
@@ -96,14 +96,15 @@ export const AgendaPage = () => {
                         {e.title}
                       </strong>
                       {e.theme && <span className="small event-theme">{e.theme}</span>}
+                      {e.status === "a_confirmer" && <span className="small event-pending">À confirmer</span>}
                       <span className="muted small">
                         {hoursLabel(e)}
                         {placeLabel(e) ? ` · ${placeLabel(e)}` : ""}
                         {e.leaders.length > 0 && ` · avec ${e.leaders.map((l) => l.displayName || l.name).join(", ")}`}
                       </span>
                     </span>
-                    {e.status === "annule" ? (
-                      <span className="chip chip-taken">Annulé</span>
+                    {isClosed(e) ? (
+                      <span className={`chip ${STATUS_CHIPS[e.status][1]}`}>{STATUS_CHIPS[e.status][0]}</span>
                     ) : (
                       <AnswerChip answer={e.responses.mine} past={past} />
                     )}

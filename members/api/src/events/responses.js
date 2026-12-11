@@ -80,6 +80,7 @@ const responsesOf = async (db, eventId, viewerId) => {
 // Un membre ne répond (ou ne retire sa réponse) que pour un événement à venir et non annulé
 const checkOpen = (event) => {
   if (event.status === "annule") throw new HttpError(409, "Cet événement est annulé");
+  if (event.status === "sans_suite") throw new HttpError(409, "Cet événement est classé sans suite");
   if (new Date(event.endsAt || event.startsAt) < new Date()) throw new HttpError(409, "Cet événement est passé");
 };
 

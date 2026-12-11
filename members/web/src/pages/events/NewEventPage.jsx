@@ -8,10 +8,10 @@ import { EventForm } from "./EventForm";
  */
 export const NewEventPage = () => {
   const navigate = useNavigate();
-  const [kinds, setKinds] = useState(null);
+  const [lists, setLists] = useState(null);
 
   useEffect(() => {
-    eventsApi.list().then((d) => setKinds(d.kinds));
+    eventsApi.list().then(setLists);
   }, []);
 
   return (
@@ -20,9 +20,9 @@ export const NewEventPage = () => {
         ← Agenda
       </Link>
       <h1>Nouvel événement</h1>
-      {kinds ? (
+      {lists ? (
         <div className="card">
-          <EventForm kinds={kinds} onCancel={() => navigate("/agenda")} onSaved={(e) => navigate(`/agenda/${e.id}`)} />
+          <EventForm kinds={lists.kinds} statuses={lists.statuses} onCancel={() => navigate("/agenda")} onSaved={(e) => navigate(`/agenda/${e.id}`)} />
         </div>
       ) : (
         <p className="muted" role="status">
