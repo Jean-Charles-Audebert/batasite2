@@ -50,7 +50,7 @@ test("tout membre voit les détails d'une prestation, cachet compris, mais pas l
   assert.ok(!("bureauNotes" in (await prestation(membre, "Carnaval de Ville-Exemple"))));
   assert.deepEqual(
     statuses.map((s) => s.key),
-    ["a_confirmer", "confirme", "annule", "sans_suite"]
+    ["a_confirmer", "confirme", "annule", "sans_suite"],
   );
 
   const meneur = await loginAs("meneur");
@@ -74,7 +74,9 @@ test("une prestation à confirmer recueille les dispos ; classée sans suite, el
 test("modifier et vider les détails ; validation", async () => {
   const meneur = await loginAs("meneur");
   const { id } = await prestation(meneur, "Fête de quartier");
-  let res = await meneur.patch(`/api/events/${id}`).send({ feeAmount: 120.5, meal: "Sandwichs", bureauNotes: "Relancer l'organisateur" });
+  let res = await meneur
+    .patch(`/api/events/${id}`)
+    .send({ feeAmount: 120.5, meal: "Sandwichs", bureauNotes: "Relancer l'organisateur" });
   assert.equal(res.status, 200);
   assert.equal(res.body.event.feeAmount, 120.5);
   assert.equal(res.body.event.meal, "Sandwichs");
@@ -96,7 +98,11 @@ test("logistique : programme, covoiturage, parking et camion visibles de tous", 
   const { event, setKinds } = (await membre.get(`/api/events/${id}`)).body;
   assert.deepEqual(
     event.sets.map((s) => [s.startTime, s.kind]),
-    [["14:00", "deambulation"], ["16:00", "statique"], ["17:15", "deambulation"]]
+    [
+      ["14:00", "deambulation"],
+      ["16:00", "statique"],
+      ["17:15", "deambulation"],
+    ],
   );
   assert.equal(setKinds.length, 2);
   assert.equal(event.carpoolPoint, "Parking du stade, La Rochelle");
@@ -120,7 +126,10 @@ test("programme : remplacé en entier et rangé par horaire ; validation", async
   assert.equal(res.status, 200);
   assert.deepEqual(
     res.body.event.sets.map((s) => [s.startTime, s.endTime, s.place]),
-    [["16:30", "17:30", null], ["18:00", null, "Scène du parc"]]
+    [
+      ["16:30", "17:30", null],
+      ["18:00", null, "Scène du parc"],
+    ],
   );
   const bad = (sets) => meneur.put(`/api/events/${id}/sets`).send({ sets });
   assert.equal((await bad([{ startTime: "18:00", endTime: "17:00", kind: "statique" }])).status, 400);
@@ -142,6 +151,20 @@ test("camion : un chauffeur suppose un camion ; retirer le camion retire le chau
   res = await meneur.patch(`/api/events/${id}`).send({ truck: true, carpoolPoint: "Place de Verdun", parking: "" });
   assert.equal(res.body.event.carpoolPoint, "Place de Verdun");
   assert.equal(res.body.event.parking, null);
+});
+
+test("lumières aux instruments : automatiques selon le coucher du soleil, ou forcées", async () => {
+  const meneur = await loginAs("meneur");
+  const { id } = await prestation(meneur, "Fête de quartier");
+  const at = async (startsAt, endsAt) =>
+    (await meneur.patch(`/api/events/${id}`).send({ startsAt, endsAt })).body.event.instrumentLights;
+  // À La Rochelle (position par défaut), le soleil se couche vers 17 h 20 en décembre et 22 h en juin
+  assert.deepEqual(await at("2027-12-18T15:00:00Z", "2027-12-18T17:30:00Z"), { forced: null, needed: true });
+  assert.deepEqual(await at("2027-06-19T15:00:00Z", "2027-06-19T18:00:00Z"), { forced: null, needed: false });
+  let res = await meneur.patch(`/api/events/${id}`).send({ instrumentLights: true });
+  assert.deepEqual(res.body.event.instrumentLights, { forced: true, needed: true }, "forcé à oui en plein jour");
+  res = await meneur.patch(`/api/events/${id}`).send({ instrumentLights: null });
+  assert.equal(res.body.event.instrumentLights.needed, false, "de nouveau automatique");
 });
 
 test("à J-14, les réponses d'une prestation sont closes pour les membres", async () => {
@@ -177,7 +200,9 @@ test("position sur la carte : lieu ponctuel d'un événement et lieu habituel", 
   const meneur = await loginAs("meneur");
   const startsAt = new Date(Date.now() + 60 * 86400000).toISOString();
   const position = { lat: 46.1594, lon: -1.1514 };
-  let { body, status } = await meneur.post("/api/events").send({ kind: "autre", title: "Pique-nique", startsAt, place: "Parc Charruyer", position });
+  let { body, status } = await meneur
+    .post("/api/events")
+    .send({ kind: "autre", title: "Pique-nique", startsAt, place: "Parc Charruyer", position });
   assert.equal(status, 201);
   assert.deepEqual(body.event.position, position);
   const id = body.event.id;
@@ -186,7 +211,8 @@ test("position sur la carte : lieu ponctuel d'un événement et lieu habituel", 
   assert.equal(body.event.position, null);
 
   // Avec un lieu habituel, la position est celle du lieu ; celle de l'événement est effacée
-  const venue = (await meneur.post("/api/events/venues").send({ name: "Parc Charruyer", address: "La Rochelle", position })).body.venue;
+  const venue = (await meneur.post("/api/events/venues").send({ name: "Parc Charruyer", address: "La Rochelle", position })).body
+    .venue;
   assert.deepEqual(venue.position, position);
   await meneur.patch(`/api/events/${id}`).send({ place: "Parc Charruyer", position });
   ({ body } = await meneur.patch(`/api/events/${id}`).send({ venueId: venue.id, place: null }));

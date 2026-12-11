@@ -25,6 +25,14 @@ const TEXT_KEYS = [
   "bureauNotes",
 ];
 
+// Lumières aux instruments : automatiques (coucher du soleil) ou forcées
+export const LIGHTS_OPTIONS = [
+  ["auto", "Automatique : si la prestation finit après le coucher du soleil"],
+  ["oui", "Oui, rappel affiché"],
+  ["non", "Non"],
+];
+const LIGHTS_CHOICE = { true: "oui", false: "non", null: "auto" };
+
 // Valeurs du formulaire à partir d'un événement
 export const prestationForm = (event) => ({
   ...Object.fromEntries(TEXT_KEYS.map((k) => [k, event?.[k] ?? ""])),
@@ -32,6 +40,7 @@ export const prestationForm = (event) => ({
     COSTUME_PARTS.map(([part]) => [`costume${part}CollectionId`, String(event?.[`costume${part}Collection`]?.id ?? "")]),
   ),
   truck: event?.truck ?? false,
+  instrumentLights: LIGHTS_CHOICE[String(event?.instrumentLights?.forced ?? null)],
   truckDriverId: event?.truckDriver ? String(event.truckDriver.id) : "",
   clientId: event?.client ? String(event.client.id) : "",
   clientContactId: event?.organizer ? String(event.organizer.id) : "",
@@ -43,6 +52,7 @@ export const prestationPayload = (form) => ({
   ...Object.fromEntries(TEXT_KEYS.map((k) => [k, form[k] === "" ? null : NUMBER_KEYS.includes(k) ? Number(form[k]) : form[k]])),
   ...Object.fromEntries(COLLECTION_KEYS.map((k) => [k, form[k] ? Number(form[k]) : null])),
   truck: form.truck,
+  instrumentLights: { oui: true, non: false }[form.instrumentLights] ?? null,
   truckDriverId: form.truck && form.truckDriverId ? Number(form.truckDriverId) : null,
   clientId: form.clientId ? Number(form.clientId) : null,
   clientContactId: form.clientId && form.clientContactId ? Number(form.clientContactId) : null,

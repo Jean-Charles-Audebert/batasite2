@@ -14,6 +14,7 @@ const { checkEventClient } = require("../tour/clients");
 const { followEventDistance } = require("../treasury/claims");
 const { deletesAt } = require("./cleanup");
 const { expandPosition, positionOf } = require("../lib/position");
+const { sunset } = require("../lib/sun");
 const { flushOutboxLater } = require("../notifications/service");
 
 const KINDS = Object.freeze([
@@ -55,6 +56,19 @@ const hhmm = (time) => (time ? time.slice(0, 5) : null);
 const DAY = 24 * 60 * 60 * 1000;
 const locksAt = (row) => (row.kind === "prestation" ? new Date(row.starts_at.getTime() - config.responseLockDays * DAY) : null);
 
+// Lumières aux instruments : forcées par le bureau, sinon si la prestation finit après le coucher du soleil au lieu
+// de jeu (fin inconnue : 2 h après le début)
+const PLAY_MS = 2 * 3600 * 1000;
+const instrumentLights = (row) => {
+  if (row.kind !== "prestation") return null;
+  if (row.instrument_lights !== null) return { forced: row.instrument_lights, needed: row.instrument_lights };
+  const position =
+    positionOf(row.latitude, row.longitude) || positionOf(row.venue_latitude, row.venue_longitude) || config.orgPosition;
+  const end = row.ends_at || new Date(row.starts_at.getTime() + PLAY_MS);
+  const dusk = sunset(row.starts_at, position);
+  return { forced: null, needed: Boolean(dusk) && end > dusk };
+};
+
 const toEvent = (row) => ({
   id: row.id,
   kind: row.kind,
@@ -93,6 +107,7 @@ const toEvent = (row) => ({
   carpoolPoint: row.carpool_point,
   parking: row.parking,
   truck: row.truck,
+  instrumentLights: instrumentLights(row),
   truckDriver: row.truck_driver_id
     ? {
         id: row.truck_driver_id,
@@ -183,6 +198,7 @@ const COLUMNS = {
   carpoolPoint: "carpool_point",
   parking: "parking",
   truck: "truck",
+  instrumentLights: "instrument_lights",
   truckDriverId: "truck_driver_id",
   clientId: "client_id",
   clientContactId: "client_contact_id",

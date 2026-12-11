@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { costumesApi, membersApi } from "../../lib/api";
-import { COSTUME_PARTS, FIELDS } from "./prestationForm";
+import { COSTUME_PARTS, FIELDS, LIGHTS_OPTIONS } from "./prestationForm";
 import { ClientPicker } from "./ClientPicker";
 
 /**
@@ -71,6 +71,15 @@ export const PrestationFields = ({ form, set, setValue }) => {
           </div>
         ))}
       </div>
+
+      <label htmlFor="ef-lights">Lumières aux instruments</label>
+      <select id="ef-lights" value={form.instrumentLights} onChange={set("instrumentLights")}>
+        {LIGHTS_OPTIONS.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
 
       <label className="check">
         <input type="checkbox" checked={form.truck} onChange={(e) => setValue("truck", e.target.checked)} /> Camion pour les

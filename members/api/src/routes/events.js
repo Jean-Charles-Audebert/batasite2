@@ -54,6 +54,8 @@ const fields = {
   tripKm: Joi.number().positive().precision(1).max(5000).allow(null),
   parking: text(200),
   truck: Joi.boolean(),
+  // Lumières aux instruments : oui, non, ou null = automatique (coucher du soleil)
+  instrumentLights: Joi.boolean().allow(null),
   truckDriverId: Joi.number().integer().positive().allow(null),
   clientId: Joi.number().integer().positive().allow(null),
   clientContactId: Joi.number().integer().positive().allow(null),

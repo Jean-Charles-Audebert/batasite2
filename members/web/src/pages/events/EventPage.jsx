@@ -9,6 +9,7 @@ import { ResponsesPanel } from "./ResponsesPanel";
 import { Avatar } from "../../components/Identity";
 import { KIND_ICONS, STATUS_CHIPS, dayLabel, hoursLabel, isClosed } from "./format";
 import { PrestationFacts } from "./PrestationFacts";
+import { LightsReminder } from "./LightsReminder";
 import { SetsCard } from "./SetsCard";
 import { PlaceMap } from "./PlaceMap";
 import { WeatherCard } from "./WeatherCard";
@@ -107,6 +108,7 @@ export const EventPage = () => {
           onClose={() => setEditing(null)}
         />
       )}
+      {!editing && <LightsReminder event={e} />}
       {!editing && (
         <div className="card">
           <dl className="facts">

@@ -63,6 +63,8 @@ const config = {
   frontendUrl: (process.env.FRONTEND_URL || "http://localhost:5174").replace(/\/+$/, ""),
   // Fuseau horaire de l'association : heures des répétitions, jours des événements
   timeZone: process.env.ORG_TIMEZONE || "Europe/Paris",
+  // Position de l'association (coucher du soleil des prestations sans lieu situé sur la carte)
+  orgPosition: { lat: Number(process.env.ORG_LATITUDE || 46.16), lon: Number(process.env.ORG_LONGITUDE || -1.15) },
   // Prévisions météo des événements (Open-Meteo) ; vide = désactivées
   weatherUrl: process.env.WEATHER_URL ?? (IS_TEST ? "" : "https://api.open-meteo.com/v1/forecast"),
 
