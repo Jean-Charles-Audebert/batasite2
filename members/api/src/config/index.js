@@ -63,6 +63,9 @@ const config = {
   frontendUrl: (process.env.FRONTEND_URL || "http://localhost:5174").replace(/\/+$/, ""),
   // Fuseau horaire de l'association : heures des répétitions, jours des événements
   timeZone: process.env.ORG_TIMEZONE || "Europe/Paris",
+  // Prévisions météo des événements (Open-Meteo) ; vide = désactivées
+  weatherUrl: process.env.WEATHER_URL ?? (IS_TEST ? "" : "https://api.open-meteo.com/v1/forecast"),
+
   // Nombre de jours avant une prestation à partir duquel les membres ne modifient plus leur réponse
   responseLockDays: Number(process.env.RESPONSE_LOCK_DAYS || 14),
   trustProxy: process.env.TRUST_PROXY !== undefined ? Number(process.env.TRUST_PROXY) : IS_PRODUCTION ? 2 : 0,

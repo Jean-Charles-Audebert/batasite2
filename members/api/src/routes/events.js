@@ -1,6 +1,7 @@
 const express = require("express");
 const Joi = require("joi");
 const { positionSchema } = require("../lib/position");
+const { weatherFor } = require("../events/weather");
 const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const events = require("../events/service");
@@ -127,6 +128,15 @@ router.post(
   canManage,
   handle(async (req, res) => {
     res.status(201).json({ event: await events.createEvent(validate(createSchema, req.body), req.member) });
+  })
+);
+
+// GET /api/events/:id/meteo : à part, pour ne pas retarder la fiche
+router.get(
+  "/:id/meteo",
+  handle(async (req, res) => {
+    const event = await events.getEvent(parseId(req.params.id, "Événement introuvable"));
+    res.json({ weather: await weatherFor(event) });
   })
 );
 

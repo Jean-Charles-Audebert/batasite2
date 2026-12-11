@@ -23,6 +23,8 @@ const EVENTS = [
 
 // Détails pratiques des prestations (fictifs)
 const DETAILS = {
+  // Position connue et date proche : la démo montre la carte et la météo
+  "Inauguration de la médiathèque": { latitude: 46.1528, longitude: -1.1561 },
   "Carnaval de Ville-Exemple": {
     latitude: 46.1594,
     longitude: -1.1514,

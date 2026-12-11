@@ -1830,3 +1830,22 @@ input[type="color"] {
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
+
+.weather {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.weather-icon {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.weather h2 {
+  margin-bottom: 0.25rem;
+}
+
+.weather p {
+  margin: 0;
+}
