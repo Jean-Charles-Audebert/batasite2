@@ -9,13 +9,11 @@ const start = async () => {
     validateConfig();
     await migrate();
 
-    // En démo, une base vide est remplie automatiquement
+    // En démo, les données sont réinitialisées à chaque démarrage (donc à chaque déploiement),
+    // pour que le jeu de démo suive toujours le code
     if (config.demo.enabled) {
-      const { rows } = await pool.query("SELECT COUNT(*)::int AS n FROM users");
-      if (rows[0].n === 0) {
-        const { seedDemo } = require("./demo/seed");
-        await seedDemo();
-      }
+      const { seedDemo } = require("./demo/seed");
+      await seedDemo();
     }
 
     startEmailScheduler();
