@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { PositionField } from "./PositionField";
+import { useSession } from "../../lib/session";
 import { positionPayload, positionText } from "./maps";
 import { eventsApi } from "../../lib/api";
 import { fromInputs, toInputs } from "./format";
@@ -9,10 +10,10 @@ import { prestationForm, prestationPayload } from "./prestationForm";
 const OTHER_PLACE = "autre";
 
 // Valeurs initiales du formulaire, à partir d'un événement existant ou vides
-const initialForm = (event) => {
+const initialForm = (event, manager) => {
   const start = event ? toInputs(event.startsAt) : { date: "", time: "19:00" };
   return {
-    kind: event?.kind || "repetition",
+    kind: event?.kind || (manager ? "repetition" : "membre"),
     status: event?.status || "confirme",
     title: event?.title || "",
     theme: event?.theme || "",
@@ -32,7 +33,9 @@ const initialForm = (event) => {
  * Création ou modification d'un événement (meneurs et bureau).
  */
 export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
-  const [form, setForm] = useState(() => initialForm(event));
+  // Meneurs et bureau : tous les types et champs ; un membre : un événement de membre, champs simples
+  const manager = useSession().can("events.manage");
+  const [form, setForm] = useState(() => initialForm(event, manager));
   const [venues, setVenues] = useState([]);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -67,6 +70,7 @@ export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
         accompanistsWanted: form.kind === "prestation" && form.accompanistsWanted !== "" ? Number(form.accompanistsWanted) : null,
         ...(form.kind === "prestation" ? prestationPayload(form) : {}),
       };
+      if (!manager) ["status", "theme", "accompanistsWanted"].forEach((k) => delete payload[k]);
       const { event: saved } = event ? await eventsApi.update(event.id, payload) : await eventsApi.create(payload);
       await onSaved(saved);
     } catch (err) {
@@ -82,26 +86,30 @@ export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
   return (
     <form className="event-form" onSubmit={submit}>
       <div className="grid-2">
-        <div>
-          <label htmlFor="ef-kind">Type</label>
-          <select id="ef-kind" value={form.kind} onChange={set("kind")}>
-            {kinds.map((k) => (
-              <option key={k.key} value={k.key}>
-                {k.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="ef-status">Statut</label>
-          <select id="ef-status" value={form.status} onChange={set("status")}>
-            {statuses.map((st) => (
-              <option key={st.key} value={st.key}>
-                {st.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        {manager && (
+          <>
+            <div>
+              <label htmlFor="ef-kind">Type</label>
+              <select id="ef-kind" value={form.kind} onChange={set("kind")}>
+                {kinds.map((k) => (
+                  <option key={k.key} value={k.key}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="ef-status">Statut</label>
+              <select id="ef-status" value={form.status} onChange={set("status")}>
+                {statuses.map((st) => (
+                  <option key={st.key} value={st.key}>
+                    {st.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
         <div>
           <label htmlFor="ef-title">Titre</label>
           <input id="ef-title" value={form.title} onChange={set("title")} maxLength={120} required />
@@ -150,7 +158,9 @@ export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
             <input id="ef-place" value={form.place} onChange={set("place")} maxLength={200} required />
           </div>
         )}
-        {form.venue === OTHER_PLACE && <PositionField id="ef-position" value={form.position} onChange={(v) => setValue("position", v)} />}
+        {form.venue === OTHER_PLACE && (
+          <PositionField id="ef-position" value={form.position} onChange={(v) => setValue("position", v)} />
+        )}
         {form.kind === "prestation" && (
           <div>
             <label htmlFor="ef-acc">Accompagnants souhaités</label>

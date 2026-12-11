@@ -18,6 +18,7 @@ const EVENTS = [
   ["autre", "Assemblée générale", 37, "19:00", "21:30", 3, "confirme", "Bilan de la saison et élection du bureau. Pot à la fin !"],
   ["repetition", "Répétition exceptionnelle à la plage", 16, "10:00", "12:00", 2, "annule", "Annulée : grande marée."],
   ["prestation", "Inauguration de la médiathèque", 8, "11:00", "12:00", "Médiathèque, Ville-Exemple", "confirme", "Réponses closes : à moins de deux semaines."],
+  ["membre", "Galette des rois", 27, "19:00", "22:00", "Salle du Parc, Ville-Exemple", "confirme", "Chacun apporte une galette ou de quoi boire. Fève dorée pour le meilleur roulement !"],
   ["prestation", "Marché de Noël", -12, "15:00", "17:00", "Place du Marché, Ville-Exemple", "confirme", null],
 ];
 
@@ -104,7 +105,7 @@ const seedLeaders = async (db) => {
       JOIN users u ON u.id = ur.user_id AND u.status = 'actif'
      WHERE r.key = 'meneur' ORDER BY u.demo_persona IS NULL, ur.user_id`
   );
-  const { rows: events } = await db.query("SELECT id, kind FROM events WHERE status IN ('confirme', 'a_confirmer') ORDER BY starts_at");
+  const { rows: events } = await db.query("SELECT id, kind FROM events WHERE status IN ('confirme', 'a_confirmer') AND kind <> 'membre' ORDER BY starts_at");
   for (const [i, e] of events.entries()) {
     const count = e.kind === "prestation" ? 2 : 1;
     for (let k = 0; k < count; k += 1) {
@@ -128,7 +129,7 @@ const seedResponses = async (db) => {
     `INSERT INTO event_responses (event_id, user_id, answer, pupitre)
      SELECT e.id, u.id,
             CASE WHEN (e.id * 7 + u.id * 13) % 5 = 0 THEN 'absent' ELSE 'present' END,
-            CASE WHEN (e.id * 7 + u.id * 13) % 5 <> 0 AND e.kind <> 'autre'
+            CASE WHEN (e.id * 7 + u.id * 13) % 5 <> 0 AND e.kind IN ('repetition', 'prestation')
                  THEN coalesce((SELECT i.pupitre FROM instrument_assignments a JOIN instruments i ON i.id = a.instrument_id
                                  WHERE a.user_id = u.id AND a.end_date IS NULL AND a.is_primary LIMIT 1), u.pupitre) END
        FROM events e CROSS JOIN users u
@@ -203,6 +204,8 @@ const seedEvents = async (db, creatorId) => {
   for (const [title, days] of RESPOND_BY) {
     await db.query("UPDATE events SET respond_by = (now() AT TIME ZONE 'Europe/Paris')::date + $2::int WHERE title = $1", [title, days]);
   }
+  // Événement proposé par la persona « membre » : elle peut le modifier ou le supprimer
+  await db.query("UPDATE events SET created_by = (SELECT id FROM users WHERE demo_persona = 'membre') WHERE kind = 'membre'");
   await seedSeries(db, venueIds, creatorId);
   await seedLeaders(db);
   await seedResponses(db);

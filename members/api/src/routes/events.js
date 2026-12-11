@@ -65,6 +65,15 @@ const createSchema = Joi.object({
   startsAt: fields.startsAt.required(),
   endsAt: fields.endsAt.greater(Joi.ref("startsAt")).messages({ "date.greater": "La fin doit suivre le début" }),
 }).custom(onePlace);
+// Événements proposés par les membres : tout membre en crée, avec les seuls champs ci-dessous ;
+// seuls leur auteur, les meneurs et le bureau les modifient ou les suppriment
+const MEMBER_KIND = "membre";
+const MEMBER_FIELDS = ["title", "startsAt", "endsAt", "venueId", "place", "position", "description"];
+const othersForbidden = (schema) =>
+  schema.fork(
+    Object.keys(fields).filter((k) => !MEMBER_FIELDS.includes(k)),
+    (s) => s.forbidden()
+  );
 // En modification, seuls les champs envoyés changent ; un texte vidé est effacé
 const updateSchema = Joi.object({
   ...fields,
@@ -72,6 +81,20 @@ const updateSchema = Joi.object({
 })
   .min(1)
   .custom(onePlace);
+const memberCreateSchema = othersForbidden(createSchema).keys({
+  kind: Joi.string().valid(MEMBER_KIND).required().messages({ "any.only": "Les membres proposent des événements de membres" }),
+});
+const memberUpdateSchema = othersForbidden(updateSchema).keys({ kind: Joi.string().valid(MEMBER_KIND) });
+
+const isManager = (member) => hasPermission(member, "events.manage");
+// Meneurs et bureau : tous les événements ; un membre : ceux qu'il a proposés
+const checkEditable = async (id, member) => {
+  if (isManager(member)) return;
+  const event = await events.getEvent(id);
+  if (event.kind !== MEMBER_KIND || event.createdBy?.id !== member.id) {
+    throw new HttpError(403, "Seuls son auteur, les meneurs et le bureau modifient cet événement");
+  }
+};
 
 const venueFields = { name: Joi.string().trim().min(1).max(80), address: text(200), position: positionSchema, archived: Joi.boolean() };
 
@@ -146,9 +169,9 @@ router.get(
 
 router.post(
   "/",
-  canManage,
   handle(async (req, res) => {
-    res.status(201).json({ event: await events.createEvent(validate(createSchema, req.body), req.member) });
+    const data = validate(isManager(req.member) ? createSchema : memberCreateSchema, req.body);
+    res.status(201).json({ event: await events.createEvent(data, req.member) });
   })
 );
 
@@ -163,11 +186,12 @@ router.get(
 
 router.patch(
   "/:id",
-  canManage,
   handle(async (req, res) => {
-    const changes = validate(updateSchema, req.body);
+    const id = parseId(req.params.id, "Événement introuvable");
+    await checkEditable(id, req.member);
+    const changes = validate(isManager(req.member) ? updateSchema : memberUpdateSchema, req.body);
     for (const k of Object.keys(CLEARABLE)) if (changes[k] === "") changes[k] = null;
-    res.json({ event: await events.updateEvent(parseId(req.params.id, "Événement introuvable"), changes, req.member) });
+    res.json({ event: await events.updateEvent(id, changes, req.member) });
   })
 );
 
@@ -212,9 +236,10 @@ router.put(
 
 router.delete(
   "/:id",
-  canManage,
   handle(async (req, res) => {
-    await events.deleteEvent(parseId(req.params.id, "Événement introuvable"), req.member);
+    const id = parseId(req.params.id, "Événement introuvable");
+    await checkEditable(id, req.member);
+    await events.deleteEvent(id, req.member);
     res.json({ ok: true });
   })
 );

@@ -77,14 +77,7 @@ export const App = () => (
           <Route path="gestion/saisons" element={adminRoute(<SeasonsPage />)} />
           <Route path="gestion/roles" element={adminRoute(<RolesPage />)} />
           <Route path="agenda" element={<AgendaPage />} />
-          <Route
-            path="agenda/nouveau"
-            element={
-              <RequirePermission permission="events.manage">
-                <NewEventPage />
-              </RequirePermission>
-            }
-          />
+          <Route path="agenda/nouveau" element={<NewEventPage />} />
           <Route
             path="agenda/lieux"
             element={

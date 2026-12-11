@@ -21,7 +21,7 @@ import { AddToCalendar } from "./AddToCalendar";
 export const EventPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { can } = useSession();
+  const { can, member } = useSession();
   const [data, setData] = useState(null);
   // Panneau ouvert : null, « infos », « meneurs » ou « presences »
   const [editing, setEditing] = useState(null);
@@ -61,6 +61,9 @@ export const EventPage = () => {
 
   if (!data) return <p className={error ? "form-error" : "muted"}>{error || "Chargement…"}</p>;
   const e = data.event;
+  // Événement proposé par un membre : son auteur le modifie ou le supprime
+  const byMember = e.kind === "membre";
+  const isAuthor = byMember && e.createdBy?.id === member?.id;
   const kindLabel = data.kinds.find((k) => k.key === e.kind)?.label;
 
   return (
@@ -127,6 +130,14 @@ export const EventPage = () => {
                 </dd>
               </>
             )}
+            {byMember && e.createdBy && (
+              <>
+                <dt>Proposé par</dt>
+                <dd>
+                  <Link to={`/membres/${e.createdBy.id}`}>{e.createdBy.displayName}</Link>
+                </dd>
+              </>
+            )}
             {e.leaders.length > 0 && (
               <>
                 <dt>{e.leaders.length > 1 ? "Meneurs" : "Meneur"}</dt>
@@ -176,28 +187,31 @@ export const EventPage = () => {
               <p className="muted small">Visibles des meneurs et du bureau seulement.</p>
             </div>
           )}
-          {canManage && (
+          {(canManage || isAuthor) && (
             <div className="form-actions start">
               <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("infos")} disabled={busy}>
                 Modifier
               </button>
-              <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("meneurs")} disabled={busy}>
-                Meneurs
-              </button>
-              {!isClosed(e) && (
+              {canManage && !byMember && (
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("meneurs")} disabled={busy}>
+                  Meneurs
+                </button>
+              )}
+              {canManage && !byMember && !isClosed(e) && (
                 <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("presences")} disabled={busy}>
                   Présences
                 </button>
               )}
-              {isClosed(e) ? (
-                <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("confirme")} disabled={busy}>
-                  Rétablir
-                </button>
-              ) : (
-                <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("annule")} disabled={busy}>
-                  Annuler l'événement
-                </button>
-              )}
+              {canManage &&
+                (isClosed(e) ? (
+                  <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("confirme")} disabled={busy}>
+                    Rétablir
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("annule")} disabled={busy}>
+                    Annuler l'événement
+                  </button>
+                ))}
               <button type="button" className="btn btn-ghost btn-small" onClick={remove} disabled={busy}>
                 Supprimer
               </button>

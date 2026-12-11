@@ -17,6 +17,7 @@ const KINDS = Object.freeze([
   { key: "repetition", label: "Répétition" },
   { key: "prestation", label: "Prestation" },
   { key: "autre", label: "Autre" },
+  { key: "membre", label: "Proposé par un membre" },
 ]);
 const KIND_KEYS = KINDS.map((k) => k.key);
 

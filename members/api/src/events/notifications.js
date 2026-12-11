@@ -31,7 +31,7 @@ const activeMembers = async (db, exceptId) => {
 // Nouvel événement : tout le monde est prévenu, sauf pour les répétitions (trop fréquentes)
 const notifyCreated = async (db, event, actor) => {
   if (event.kind === "repetition" || event.status === "annule" || event.status === "sans_suite") return;
-  const label = event.kind === "prestation" ? "Nouvelle prestation" : "Nouvel événement";
+  const label = { prestation: "Nouvelle prestation", membre: `${actor.displayName} propose` }[event.kind] || "Nouvel événement";
   const details = [when(event.startsAt), where(event), event.respondBy && `réponse avant le ${day(event.respondBy)}`].filter(Boolean);
   await notify(db, await activeMembers(db, actor.id), {
     type: "event.new",

@@ -91,7 +91,7 @@ const checkOpen = (event) => {
 // Enregistre une réponse ; keepComment : une correction garde le commentaire du membre
 const saveResponse = async (db, event, userId, { answer, pupitre, accompanies, comment }, keepComment = false) => {
   const accompanying = answer === "present" && event.kind === "prestation" && Boolean(accompanies);
-  const plays = answer === "present" && event.kind !== "autre" && !accompanying;
+  const plays = answer === "present" && ["repetition", "prestation"].includes(event.kind) && !accompanying;
   const played = plays ? pupitre || null : null;
   await db.query(
     `INSERT INTO event_responses (event_id, user_id, answer, pupitre, accompanies, comment)

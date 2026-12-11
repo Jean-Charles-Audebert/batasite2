@@ -34,7 +34,7 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
   // Prestation à moins de deux semaines : réponses closes pour les membres
   const locked = Boolean(event.locksAt) && new Date(event.locksAt) <= new Date();
   const canAnswer = open && !locked;
-  const withPupitre = event.kind !== "autre";
+  const withPupitre = event.kind === "repetition" || event.kind === "prestation";
 
   const send = async (call) => {
     setBusy(true);

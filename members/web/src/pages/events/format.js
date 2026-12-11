@@ -13,7 +13,7 @@ export const STATUS_CHIPS = {
 };
 export const isClosed = (e) => e.status === "annule" || e.status === "sans_suite";
 
-export const KIND_ICONS = { repetition: "🥁", prestation: "🎉", autre: "📌" };
+export const KIND_ICONS = { repetition: "🥁", prestation: "🎉", autre: "📌", membre: "🎈" };
 
 const fmt = (iso, options) => new Date(iso).toLocaleString("fr-FR", { timeZone: TZ, ...options });
 

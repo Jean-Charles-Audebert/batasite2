@@ -10,7 +10,7 @@ export const AddToCalendar = ({ eventId }) => {
     window.location.assign(calendarApi.eventFileUrl(eventId));
   };
   return (
-    <button type="button" className="btn btn-secondary btn-small" onClick={open}>
+    <button type="button" className="btn btn-secondary btn-small add-calendar" onClick={open}>
       📅 Ajouter à mon agenda
     </button>
   );

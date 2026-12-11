@@ -5,7 +5,7 @@
  */
 const { config } = require("../config");
 
-const KIND_LABELS = { repetition: "Répétition", prestation: "Prestation", autre: "Événement" };
+const KIND_LABELS = { repetition: "Répétition", prestation: "Prestation", autre: "Événement", membre: "Proposé par un membre" };
 const STATUS = { a_confirmer: "TENTATIVE", confirme: "CONFIRMED", annule: "CANCELLED", sans_suite: "CANCELLED" };
 const DEFAULT_HOURS = 2;
 

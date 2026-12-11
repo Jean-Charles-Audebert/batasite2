@@ -3,7 +3,7 @@
  *  - par membre : présences, absences et non-réponses, par catégorie (chaque série de répétitions,
  *    répétitions hors série, prestations, autres) ;
  *  - pour le groupe : événements tenus et annulés, présents en moyenne, et par pupitre.
- * Une présence compte qu'on joue ou qu'on accompagne ; les réponses corrigées par les responsables font foi.
+ * Les événements proposés par les membres n'y figurent pas. Une présence compte qu'on joue ou qu'on accompagne ; les réponses corrigées par les responsables font foi.
  */
 const { config } = require("../config");
 const { pool } = require("../db/pool");
@@ -16,7 +16,8 @@ const SEASON_EVENTS = `
   SELECT e.*, s.title AS series_title, se.label AS season
     FROM events e
     JOIN seasons se ON se.is_current AND (e.starts_at AT TIME ZONE $1)::date BETWEEN se.start_date AND se.end_date
-    LEFT JOIN event_series s ON s.id = e.series_id`;
+    LEFT JOIN event_series s ON s.id = e.series_id
+   WHERE e.kind <> 'membre'`;
 // Événement tenu : confirmé et passé
 const HELD = "h.status = 'confirme' AND coalesce(h.ends_at, h.starts_at) < now()";
 

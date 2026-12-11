@@ -55,11 +55,9 @@ export const AgendaPage = () => {
           <Link to="/agenda/statistiques" className="btn btn-secondary">
             Statistiques
           </Link>
-          {can("events.manage") && (
-            <Link to="/agenda/nouveau" className="btn btn-primary">
-              + Nouvel événement
-            </Link>
-          )}
+          <Link to="/agenda/nouveau" className="btn btn-primary">
+            {can("events.manage") ? "+ Nouvel événement" : "+ Proposer"}
+          </Link>
         </div>
       </div>
 
