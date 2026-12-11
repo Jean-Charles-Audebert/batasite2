@@ -4,6 +4,8 @@ const { HttpError } = require("../../../../shared/http");
 const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const entries = require("../treasury/entries");
+const attachments = require("../treasury/attachments");
+const { receiveDocument, prepareDocument } = require("../lib/documentUpload");
 const { fiscalYearOf, isFiscalYear } = require("../treasury/fiscalYear");
 
 /**
@@ -14,7 +16,9 @@ router.use(requireAuth, requirePermission("treasury.read"));
 const canManage = requirePermission("treasury.manage");
 
 const id = Joi.number().integer().positive();
-const day = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).messages({ "string.pattern.base": "Date attendue au format AAAA-MM-JJ" });
+const day = Joi.string()
+  .pattern(/^\d{4}-\d{2}-\d{2}$/)
+  .messages({ "string.pattern.base": "Date attendue au format AAAA-MM-JJ" });
 const fields = {
   kind: Joi.string().valid("recette", "depense"),
   label: Joi.string().trim().min(1).max(160),
@@ -106,6 +110,44 @@ router.delete(
   "/:id/reglement",
   canManage,
   handle(async (req, res) => res.json(await entries.settleEntry(entryId(req), null, req.member))),
+);
+
+// Justificatifs : ajout (champ « fichier »), consultation dans le navigateur, retrait
+const attachmentId = (req) => parseId(req.params.fileId, "Justificatif introuvable");
+
+router.post(
+  "/:id/justificatifs",
+  canManage,
+  receiveDocument("fichier"),
+  handle(async (req, res) => {
+    const id = entryId(req);
+    await attachments.addAttachment(id, await prepareDocument(req.file), req.member);
+    res.status(201).json(await entries.getEntry(id));
+  }),
+);
+
+router.get(
+  "/:id/justificatifs/:fileId",
+  handle(async (req, res) => {
+    const file = await attachments.getAttachment(entryId(req), attachmentId(req));
+    res.set({
+      "Content-Type": file.mime,
+      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.send(file.content);
+  }),
+);
+
+router.delete(
+  "/:id/justificatifs/:fileId",
+  canManage,
+  handle(async (req, res) => {
+    const id = entryId(req);
+    await attachments.removeAttachment(id, attachmentId(req), req.member);
+    res.json(await entries.getEntry(id));
+  }),
 );
 
 module.exports = { router };

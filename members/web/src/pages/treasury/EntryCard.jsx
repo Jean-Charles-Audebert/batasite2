@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { treasuryApi } from "../../lib/api";
+import { EntryAttachments } from "./EntryAttachments";
 import { EntryForm } from "./EntryForm";
 import { SettleForm } from "./SettleForm";
 import { euros, shortDay } from "./money";
@@ -56,6 +57,7 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
         )}
       </p>
       {entry.notes && <p className="small entry-notes">{entry.notes}</p>}
+      <EntryAttachments entry={entry} canManage={canManage} onChanged={onChanged} />
       {error && (
         <p className="form-error" role="alert">
           {error}

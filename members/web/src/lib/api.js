@@ -183,6 +183,12 @@ export const treasuryApi = {
   deleteEntry: (id) => api("DELETE", `/tresorerie/ecritures/${id}`),
   settle: (id, data) => api("PUT", `/tresorerie/ecritures/${id}/reglement`, data),
   unsettle: (id) => api("DELETE", `/tresorerie/ecritures/${id}/reglement`),
+  addAttachment: (id, file) => {
+    const form = new FormData();
+    form.append("fichier", file, file.name);
+    return api("POST", `/tresorerie/ecritures/${id}/justificatifs`, form);
+  },
+  removeAttachment: (id, fileId) => api("DELETE", `/tresorerie/ecritures/${id}/justificatifs/${fileId}`),
 };
 
 export const adminApi = {

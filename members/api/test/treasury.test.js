@@ -118,3 +118,52 @@ test("écritures : saisie prévue, règlement, filtres et totaux de l'exercice",
   assert.equal((await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`)).status, 204);
   assert.equal((await tresorerie.get(`/api/tresorerie/ecritures/${entry.id}`)).status, 404);
 });
+
+test("justificatifs : photo ré-encodée sans EXIF, PDF vérifié, consultation par le bureau, retrait", async () => {
+  const sharp = require("sharp");
+  const tresorerie = await loginAs("elu_tresorerie");
+  const year = (await tresorerie.get("/api/tresorerie/referentiel")).body.fiscalYear.current;
+  const entry = (
+    await tresorerie
+      .post("/api/tresorerie/ecritures")
+      .send({ kind: "depense", label: "Ticket de test", amount: 12, dueOn: `${year.slice(0, 4)}-11-02` })
+  ).body;
+  const url = `/api/tresorerie/ecritures/${entry.id}/justificatifs`;
+
+  const photo = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: "#fff" } })
+    .jpeg()
+    .withMetadata({ exif: { IFD0: { Copyright: "secret" } } })
+    .toBuffer();
+  let res = await tresorerie
+    .post(url)
+    .attach("fichier", photo, { filename: "C:\\photos\\ticket.jpg", contentType: "image/jpeg" });
+  assert.equal(res.status, 201);
+  const image = res.body.attachments[0];
+  assert.deepEqual([image.name, image.mime], ["ticket.webp", "image/webp"]);
+
+  res = await tresorerie
+    .post(url)
+    .attach("fichier", Buffer.from("pas un pdf"), { filename: "faux.pdf", contentType: "application/pdf" });
+  assert.equal(res.status, 400);
+  res = await tresorerie.post(url).attach("fichier", Buffer.from("texte"), { filename: "note.txt", contentType: "text/plain" });
+  assert.equal(res.status, 400);
+  res = await tresorerie
+    .post(url)
+    .attach("fichier", Buffer.from("%PDF-1.4\n%%EOF\n"), { filename: "facture.pdf", contentType: "application/pdf" });
+  assert.equal(res.body.attachments.length, 2);
+
+  const bureau = await loginAs("bureau");
+  res = await bureau.get(`${url}/${image.id}`).buffer(true);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers["content-type"], "image/webp");
+  const meta = await sharp(res.body).metadata();
+  assert.equal(meta.width, 2000);
+  assert.equal(meta.exif, undefined);
+  assert.equal((await bureau.delete(`${url}/${image.id}`)).status, 403);
+  assert.equal((await (await loginAs("membre")).get(`${url}/${image.id}`)).status, 403);
+
+  res = await tresorerie.delete(`${url}/${image.id}`);
+  assert.equal(res.body.attachments.length, 1);
+  assert.equal((await tresorerie.get(`${url}/${image.id}`)).status, 404);
+  assert.equal((await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`)).status, 204);
+});

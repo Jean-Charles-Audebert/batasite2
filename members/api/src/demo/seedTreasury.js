@@ -4,6 +4,7 @@
  */
 const { config } = require("../config");
 const { fiscalYearOf } = require("../treasury/fiscalYear");
+const { receiptImage } = require("./receiptImage");
 
 // [commission, libellé, type]
 const CATEGORIES = [
@@ -91,6 +92,34 @@ const seedEntries = async (db) => {
   return count;
 };
 
+// Commerçants fictifs des tickets de caisse, par catégorie
+const SHOPS = {
+  "Achat de matériel": "PERCU-EXEMPLE",
+  "Tissus et confection": "TISSUS DU PORT",
+  "Repas et boissons": "SUPER EXEMPLE",
+  "Impression et affiches": "IMPRIM'EXPRESS",
+  Fournitures: "PAPETERIE CENTRALE",
+  Déplacements: "LOC'MINIBUS",
+};
+
+// Un ticket fictif sur chaque dépense réglée qui passe par un commerçant
+const seedReceipts = async (db) => {
+  const { rows } = await db.query(
+    `SELECT e.id, e.label, e.amount, to_char(e.paid_on, 'YYYY-MM-DD') AS day, k.label AS category
+       FROM treasury_entries e JOIN treasury_categories k ON k.id = e.category_id
+      WHERE e.status = 'reglee' AND k.label = ANY($1)`,
+    [Object.keys(SHOPS)]
+  );
+  for (const r of rows) {
+    const content = await receiptImage({ shop: SHOPS[r.category], label: r.label, amount: Number(r.amount), day: r.day });
+    await db.query(
+      "INSERT INTO treasury_attachments (entry_id, name, mime, size, content) VALUES ($1, $2, 'image/webp', $3, $4)",
+      [r.id, `ticket-${r.day}.webp`, content.length, content]
+    );
+  }
+  return rows.length;
+};
+
 const seedTreasury = async (db) => {
   await db.query("TRUNCATE payment_methods RESTART IDENTITY CASCADE");
   for (const label of PAYMENT_METHODS) await db.query("INSERT INTO payment_methods (label) VALUES ($1)", [label]);
@@ -100,7 +129,8 @@ const seedTreasury = async (db) => {
       [commission, label, kind]
     );
   }
-  return { categories: CATEGORIES.length, entries: await seedEntries(db) };
+  const entries = await seedEntries(db);
+  return { categories: CATEGORIES.length, entries, receipts: await seedReceipts(db) };
 };
 
 module.exports = { seedTreasury };

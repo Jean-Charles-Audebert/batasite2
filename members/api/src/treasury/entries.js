@@ -6,6 +6,7 @@ const { HttpError } = require("../../../../shared/http");
 const { pool, withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
 const { boundsOf } = require("./fiscalYear");
+const { attachmentsOf } = require("./attachments");
 
 const COLUMNS = {
   kind: "kind",
@@ -25,7 +26,7 @@ const SELECT = `
     LEFT JOIN treasury_categories k ON k.id = e.category_id
     LEFT JOIN payment_methods m ON m.id = e.payment_method_id`;
 
-const toEntry = (r) => ({
+const toEntry = (r, attachments = []) => ({
   id: r.id,
   kind: r.kind,
   label: r.label,
@@ -38,7 +39,17 @@ const toEntry = (r) => ({
   paymentMethod: r.payment_method_id ? { id: r.payment_method_id, label: r.payment_method } : null,
   reference: r.reference,
   notes: r.notes,
+  attachments,
 });
+
+// Lignes -> écritures, avec les métadonnées de leurs justificatifs
+const withAttachments = async (rows, db = pool) => {
+  const map = await attachmentsOf(
+    rows.map((r) => r.id),
+    db,
+  );
+  return rows.map((r) => toEntry(r, map.get(r.id)));
+};
 
 const round = (n) => Math.round(n * 100) / 100;
 
@@ -69,14 +80,14 @@ const listEntries = async (fiscalYear, filters = {}) => {
       ORDER BY coalesce(e.paid_on, e.due_on) DESC, e.id DESC`,
     [start, end, filters.kind || null, filters.commissionId || null, filters.categoryId || null, filters.status || null],
   );
-  const entries = rows.map(toEntry);
+  const entries = await withAttachments(rows);
   return { fiscalYear, start, end, entries, totals: totalsOf(entries) };
 };
 
 const getEntry = async (id, db = pool) => {
   const { rows } = await db.query(`${SELECT} WHERE e.id = $1`, [id]);
   if (!rows.length) throw new HttpError(404, "Écriture introuvable");
-  return toEntry(rows[0]);
+  return (await withAttachments(rows, db))[0];
 };
 
 // Vérifie la catégorie (existante, active, du bon type) et en reprend la commission au besoin
