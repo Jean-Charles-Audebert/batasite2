@@ -27,6 +27,8 @@ const schema = Joi.object({
   rna: text(20),
   legalNotes: text(500),
   quoteTerms: text(1000),
+  invoiceTerms: text(1000),
+  paymentDays: Joi.number().integer().min(0).max(120),
 })
   .min(1)
   .messages({ "object.min": "Aucune modification" });

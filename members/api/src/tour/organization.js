@@ -16,6 +16,8 @@ const COLUMNS = {
   rna: "rna",
   legalNotes: "legal_notes",
   quoteTerms: "quote_terms",
+  invoiceTerms: "invoice_terms",
+  paymentDays: "payment_days",
 };
 
 const toOrganization = (row) => Object.fromEntries(Object.entries(COLUMNS).map(([key, column]) => [key, row[column]]));

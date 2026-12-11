@@ -14,4 +14,12 @@ export const PRESTATION_STATUS = {
   sans_suite: "Sans suite",
 };
 
+// Facture : annulée, échue (échéance passée) ou émise
+export const invoiceChip = (invoice) =>
+  invoice.status === "annulee"
+    ? { className: "chip-off", label: "Annulée" }
+    : invoice.overdue
+      ? { className: "chip-late", label: "Échue" }
+      : { className: "chip-todo", label: "Émise" };
+
 export const emptyLine = () => ({ label: "", quantity: "1", unitPrice: "" });

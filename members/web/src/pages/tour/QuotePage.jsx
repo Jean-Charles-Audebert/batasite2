@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { AdminNav } from "../admin/AdminNav";
-import { euros, shortDay } from "../treasury/money";
+import { shortDay } from "../treasury/money";
+import { DocumentLines } from "./DocumentLines";
 import { QuoteEditor } from "./QuoteEditor";
 import { QuoteReminders } from "./QuoteReminders";
 import { TourNav } from "./TourNav";
@@ -20,39 +21,6 @@ const ACTIONS = {
   accepte: [["envoye", "Annuler l'acceptation", "btn-ghost"]],
   refuse: [["envoye", "Annuler le refus", "btn-ghost"]],
 };
-
-// Devis figé : lignes et total
-const QuoteView = ({ quote }) => (
-  <div className="card">
-    <table className="quote-table">
-      <thead>
-        <tr>
-          <th>Désignation</th>
-          <th>Qté</th>
-          <th>P.U.</th>
-          <th>Montant</th>
-        </tr>
-      </thead>
-      <tbody>
-        {quote.lines.map((l) => (
-          <tr key={l.id}>
-            <td>{l.label}</td>
-            <td>{String(l.quantity).replace(".", ",")}</td>
-            <td>{euros(l.unitPrice)}</td>
-            <td>{euros(l.amount)}</td>
-          </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th colSpan={3}>Total</th>
-          <th>{euros(quote.total)}</th>
-        </tr>
-      </tfoot>
-    </table>
-    {quote.notes && <p className="small entry-notes">{quote.notes}</p>}
-  </div>
-);
 
 /**
  * Fiche d'un devis : le brouillon se modifie ; ensuite on suit son envoi, sa décision et ses relances.
@@ -131,6 +99,11 @@ export const QuotePage = () => {
             </span>
           </p>
         )}
+        {quote.invoice && (
+          <p className="small">
+            🧾 Facturé : <Link to={`/gestion/tour/factures/${quote.invoice.id}`}>{quote.invoice.number}</Link>
+          </p>
+        )}
         <p>
           <a className="btn btn-secondary btn-small" href={tourApi.quotePdfUrl(quote.id)} target="_blank" rel="noreferrer">
             📄 {draft ? "Aperçu PDF" : "PDF du devis"}
@@ -138,16 +111,26 @@ export const QuotePage = () => {
         </p>
         {canManage && (
           <div className="form-actions start">
-            {ACTIONS[quote.status].map(([status, label, style]) => (
+            {quote.status === "accepte" && !quote.invoice && (
               <button
-                key={status}
                 type="button"
-                className={`btn btn-small ${style}`}
-                onClick={() => run(async () => setQuote(await tourApi.setQuoteStatus(quote.id, status)))}
+                className="btn btn-primary btn-small"
+                onClick={() => run(async () => navigate(`/gestion/tour/factures/${(await tourApi.createInvoice(quote.id)).id}`))}
               >
-                {label}
+                Émettre la facture
               </button>
-            ))}
+            )}
+            {!quote.invoice &&
+              ACTIONS[quote.status].map(([status, label, style]) => (
+                <button
+                  key={status}
+                  type="button"
+                  className={`btn btn-small ${style}`}
+                  onClick={() => run(async () => setQuote(await tourApi.setQuoteStatus(quote.id, status)))}
+                >
+                  {label}
+                </button>
+              ))}
             {draft && (
               <button
                 type="button"
@@ -182,7 +165,7 @@ export const QuotePage = () => {
       {draft && canManage ? (
         <QuoteEditor key={quote.id} quote={quote} clients={clients} onSaved={setQuote} />
       ) : (
-        <QuoteView quote={quote} />
+        <DocumentLines doc={quote} />
       )}
       <QuoteReminders quote={quote} canManage={canManage} onChange={setQuote} />
     </section>

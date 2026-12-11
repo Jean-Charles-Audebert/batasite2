@@ -1,6 +1,7 @@
 /**
- * Devis au format PDF (A4) : en-tête de l'association, client, objet, lignes et total, conditions, « Bon pour accord »,
- * mentions légales en pied de page. Un brouillon porte un filigrane : il n'a pas valeur de devis.
+ * Devis et factures au format PDF (A4) : en-tête de l'association, client, objet, lignes et total, conditions,
+ * mentions légales en pied de page. Le devis ajoute un cadre « Bon pour accord » ; un brouillon de devis ou une
+ * facture annulée porte un filigrane.
  */
 const PDFDocument = require("pdfkit");
 
@@ -26,7 +27,7 @@ const columns = (doc) => {
   return { label: [MARGIN, 265], qty: [MARGIN + 270, 50], unit: [MARGIN + 325, 80], amount: [right - 90, 90] };
 };
 
-const header = (doc, org, quote) => {
+const header = (doc, org, heading, meta) => {
   const top = MARGIN;
   doc.font("Helvetica-Bold").fontSize(15).fillColor("black").text(plain(org.name), MARGIN, top, { width: 280 });
   doc
@@ -49,30 +50,19 @@ const header = (doc, org, quote) => {
   const leftBottom = doc.y;
 
   const x = doc.page.width - MARGIN - 200;
-  doc.font("Helvetica-Bold").fontSize(20).fillColor("black").text("DEVIS", x, top, { width: 200, align: "right" });
+  doc.font("Helvetica-Bold").fontSize(20).fillColor("black").text(heading, x, top, { width: 200, align: "right" });
   doc
     .font("Helvetica")
     .fontSize(10)
-    .text(
-      plain(
-        lines(
-          `N° ${quote.number}`,
-          quote.issuedOn ? `Date : ${longDay(quote.issuedOn)}` : "Brouillon, non envoyé",
-          quote.validUntil && `Valable jusqu'au ${longDay(quote.validUntil)}`,
-        ),
-      ),
-      x,
-      doc.y + 2,
-      { width: 200, align: "right" },
-    );
+    .text(plain(lines(...meta)), x, doc.y + 2, { width: 200, align: "right" });
   return Math.max(leftBottom, doc.y);
 };
 
-const clientBox = (doc, client, quote, y) => {
+const clientBox = (doc, client, contact, y) => {
   const x = doc.page.width - MARGIN - 230;
   const text = plain(
     lines(
-      quote.contact && `À l'attention de ${quote.contact.name}${quote.contact.role ? ` (${quote.contact.role})` : ""}`,
+      contact && `À l'attention de ${contact.name}${contact.role ? ` (${contact.role})` : ""}`,
       client.address,
       cityLine(client),
       client.siret && `SIRET ${client.siret}`,
@@ -93,13 +83,13 @@ const clientBox = (doc, client, quote, y) => {
   return y + height;
 };
 
-const subject = (doc, quote, y) => {
+const subject = (doc, data, whenLabel, y) => {
   doc
     .font("Helvetica-Bold")
     .fontSize(11)
     .fillColor("black")
-    .text(plain(`Objet : ${quote.title}`), MARGIN, y);
-  const when = [quote.eventDay && `Prestation prévue le ${longDay(quote.eventDay)}`, quote.place].filter(Boolean).join(" · ");
+    .text(plain(`Objet : ${data.title}`), MARGIN, y);
+  const when = [data.eventDay && `${whenLabel} ${longDay(data.eventDay)}`, data.place].filter(Boolean).join(" · ");
   if (when) doc.font("Helvetica").fontSize(10).fillColor(GREY).text(plain(when));
   return doc.y + 14;
 };
@@ -124,9 +114,9 @@ const rule = (doc, y) =>
     .strokeColor(LINE)
     .stroke();
 
-const table = (doc, quote, y) => {
+const table = (doc, data, y) => {
   y = row(doc, y, { label: "Désignation", qty: "Qté", unit: "Prix unitaire", amount: "Montant" }, { bold: true });
-  for (const l of quote.lines) {
+  for (const l of data.lines) {
     if (y > doc.page.height - 200) {
       doc.addPage();
       y = MARGIN;
@@ -135,7 +125,7 @@ const table = (doc, quote, y) => {
     y = row(doc, y, { label: plain(l.label), qty: quantity(l.quantity), unit: euros(l.unitPrice), amount: euros(l.amount) });
   }
   rule(doc, y);
-  return row(doc, y + 4, { unit: "Total", amount: euros(quote.total) }, { bold: true }) + 10;
+  return row(doc, y + 4, { unit: "Total", amount: euros(data.total) }, { bold: true }) + 10;
 };
 
 const paragraph = (doc, title, text, y) => {
@@ -181,7 +171,7 @@ const footer = (doc, org) => {
   }
 };
 
-const watermark = (doc) => {
+const watermark = (doc, text) => {
   doc.save();
   doc.rotate(-35, { origin: [doc.page.width / 2, doc.page.height / 2] });
   doc
@@ -189,29 +179,76 @@ const watermark = (doc) => {
     .fontSize(90)
     .fillColor("#cc0000")
     .fillOpacity(0.08)
-    .text("BROUILLON", 0, doc.page.height / 2 - 45, { width: doc.page.width, align: "center" });
+    .text(text, 0, doc.page.height / 2 - 45, { width: doc.page.width, align: "center" });
   doc.restore();
 };
 
-/** Document PDF du devis, à envoyer dans un flux (doc.pipe(res)) ; il est déjà terminé (doc.end()). */
-const quotePdf = (quote, client, org) => {
+/**
+ * Document PDF à envoyer dans un flux (doc.pipe(res)) ; il est déjà terminé (doc.end()).
+ * spec : heading, meta (lignes sous le titre), data (title, eventDay, place, contact, lines, total), whenLabel,
+ * paragraphs ([titre, texte]), signature, watermark.
+ */
+const documentPdf = (spec, client, org) => {
   const doc = new PDFDocument({
     size: "A4",
     margin: MARGIN,
     bufferPages: true,
-    info: { Title: plain(`Devis ${quote.number} — ${quote.title}`), Author: plain(org.name) },
+    info: { Title: plain(`${spec.heading} ${spec.data.number} — ${spec.data.title}`), Author: plain(org.name) },
   });
-  if (quote.status === "brouillon") watermark(doc);
-  let y = header(doc, org, quote) + 20;
-  y = clientBox(doc, client, quote, y) + 24;
-  y = subject(doc, quote, y);
-  y = table(doc, quote, y);
-  y = paragraph(doc, "Précisions", quote.notes, y);
-  y = paragraph(doc, "Conditions", org.quoteTerms, y);
-  signature(doc, y + 6);
+  if (spec.watermark) watermark(doc, spec.watermark);
+  let y = header(doc, org, spec.heading, spec.meta) + 20;
+  y = clientBox(doc, client, spec.data.contact, y) + 24;
+  y = subject(doc, spec.data, spec.whenLabel, y);
+  y = table(doc, spec.data, y);
+  for (const [title, text] of spec.paragraphs) y = paragraph(doc, title, text, y);
+  if (spec.signature) signature(doc, y + 6);
   footer(doc, org);
   doc.end();
   return doc;
 };
 
-module.exports = { quotePdf };
+const quotePdf = (quote, client, org) =>
+  documentPdf(
+    {
+      heading: "DEVIS",
+      meta: [
+        `N° ${quote.number}`,
+        quote.issuedOn ? `Date : ${longDay(quote.issuedOn)}` : "Brouillon, non envoyé",
+        quote.validUntil && `Valable jusqu'au ${longDay(quote.validUntil)}`,
+      ],
+      data: quote,
+      whenLabel: "Prestation prévue le",
+      paragraphs: [
+        ["Précisions", quote.notes],
+        ["Conditions", org.quoteTerms],
+      ],
+      signature: true,
+      watermark: quote.status === "brouillon" && "BROUILLON",
+    },
+    client,
+    org,
+  );
+
+const invoicePdf = (invoice, client, org) =>
+  documentPdf(
+    {
+      heading: "FACTURE",
+      meta: [
+        `N° ${invoice.number}`,
+        `Date : ${longDay(invoice.issuedOn)}`,
+        `Échéance : ${longDay(invoice.dueOn)}`,
+        invoice.quote && `Devis n° ${invoice.quote.number}`,
+      ],
+      data: invoice,
+      whenLabel: "Prestation du",
+      paragraphs: [
+        ["Précisions", invoice.notes],
+        ["Règlement", org.invoiceTerms],
+      ],
+      watermark: invoice.status === "annulee" && "ANNULÉE",
+    },
+    client,
+    org,
+  );
+
+module.exports = { quotePdf, invoicePdf };

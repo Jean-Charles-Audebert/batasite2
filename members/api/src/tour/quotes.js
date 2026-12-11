@@ -9,6 +9,7 @@ const { audit } = require("../lib/audit");
 const { config } = require("../config");
 const { remindersOf, planReminder } = require("./quoteReminders");
 const { applyDecision, undoDecision } = require("./quoteAgenda");
+const { invoiceOfQuote } = require("./invoices");
 const { flushOutboxLater } = require("../notifications/service");
 
 const STATUSES = Object.freeze([
@@ -75,9 +76,10 @@ const listQuotes = async ({ status, clientId } = {}) => {
 const getQuote = async (id, db = pool) => {
   const { rows } = await db.query(`${SELECT} WHERE q.id = $1`, [id]);
   if (!rows.length) throw new HttpError(404, "Devis introuvable");
-  const [{ rows: lines }, reminders] = await Promise.all([
+  const [{ rows: lines }, reminders, invoice] = await Promise.all([
     db.query("SELECT * FROM quote_lines WHERE quote_id = $1 ORDER BY position, id", [id]),
     remindersOf(db, id),
+    invoiceOfQuote(db, id),
   ]);
   return {
     ...toQuote(rows[0]),
@@ -89,6 +91,7 @@ const getQuote = async (id, db = pool) => {
       amount: round(l.quantity * l.unit_price),
     })),
     reminders,
+    invoice,
   };
 };
 
@@ -223,6 +226,9 @@ const setStatus = async (id, { status, validUntil }, actor) => {
         409,
         `Un devis ${STATUSES.find((s) => s.key === current.status).label.toLowerCase()} ne peut pas passer à ce statut`,
       );
+    }
+    if (current.status === "accepte" && (await invoiceOfQuote(db, id))) {
+      throw new HttpError(409, "Ce devis est facturé : annulez d'abord la facture");
     }
     if (status === "envoye" && current.status === "brouillon") {
       const { rows } = await db.query("SELECT count(*)::int AS n FROM quote_lines WHERE quote_id = $1", [id]);

@@ -61,12 +61,18 @@ const ORGANIZATION = {
   city: "La Rochelle",
   email: "contact@batala-exemple.fr",
   phone: "05 00 00 00 00",
+  website: null,
   siret: "000 000 000 00000",
   rna: "W000000000",
   legal_notes: "Association loi 1901 (coordonnées fictives de démonstration) — TVA non applicable, article 293 B du CGI.",
   quote_terms:
     "Repas et boissons pour les musiciens à la charge de l'organisateur. Acompte de 30 % à la signature, solde à réception " +
     "de la facture. Devis à retourner daté et signé, avec la mention « Bon pour accord ».",
+  invoice_terms:
+    "Paiement à 30 jours par virement (IBAN fictif FR76 0000 0000 0000 0000 0000 000) ou par chèque à l'ordre de " +
+    "Batala Démo. Pas d'escompte pour paiement anticipé. Clients professionnels : en cas de retard, pénalités au taux " +
+    "d'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.",
+  payment_days: 30,
 };
 
 const seedQuotes = async (db) => {

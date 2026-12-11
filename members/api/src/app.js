@@ -26,6 +26,7 @@ const { router: claimsRouter } = require("./routes/claims");
 const { router: clientsRouter } = require("./routes/clients");
 const { router: quotesRouter } = require("./routes/quotes");
 const { router: organizationRouter } = require("./routes/organization");
+const { router: invoicesRouter } = require("./routes/invoices");
 
 const createApp = () => {
   const app = express();
@@ -59,6 +60,7 @@ const createApp = () => {
   app.use("/api/tour/clients", clientsRouter);
   app.use("/api/tour/devis", quotesRouter);
   app.use("/api/tour/association", organizationRouter);
+  app.use("/api/tour/factures", invoicesRouter);
   app.use("/api/tresorerie/ecritures", treasuryEntriesRouter);
   app.use("/api/tresorerie", treasuryRouter);
   app.use("/api/events/series", eventSeriesRouter);

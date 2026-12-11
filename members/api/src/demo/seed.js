@@ -17,6 +17,7 @@ const { seedTreasury } = require("./seedTreasury");
 const { seedClaims } = require("./seedClaims");
 const { seedClients } = require("./seedClients");
 const { seedQuotes } = require("./seedQuotes");
+const { seedInvoices } = require("./seedInvoices");
 const { seedCostumes, seedAssignments, seedLoans, seedEventCostumes, svgCostume } = require("./seedCostumes");
 
 // Générateur pseudo-aléatoire déterministe : la démo est identique à chaque réinitialisation
@@ -471,7 +472,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
 
     const agenda = await seedEvents(db, await personaId("meneur"));
     log(`✓ Démo : agenda avec ${agenda.venues} lieux et ${agenda.events} événements`);
-    log(`✓ Démo : ${await seedClients(db)} clients du Tour et ${await seedQuotes(db)} devis`);
+    log(`✓ Démo : ${await seedClients(db)} clients du Tour, ${await seedQuotes(db)} devis et ${await seedInvoices(db)} facture(s)`);
 
     costumes = await seedCostumes(db, rand);
     await seedEventCostumes(db);

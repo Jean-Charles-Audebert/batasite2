@@ -6,7 +6,7 @@ const quotes = require("../tour/quotes");
 const reminders = require("../tour/quoteReminders");
 const { getClient } = require("../tour/clients");
 const { getOrganization } = require("../tour/organization");
-const { quotePdf } = require("../tour/quotePdf");
+const { quotePdf } = require("../tour/documentPdf");
 
 /**
  * Tour : devis et leurs relances. Le bureau consulte, la commission Tour gère.

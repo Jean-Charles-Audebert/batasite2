@@ -14,14 +14,16 @@ const FIELDS = [
   ["website", "Site web", 160],
   ["siret", "SIRET", 17],
   ["rna", "Numéro RNA (W…)", 20],
+  ["paymentDays", "Délai de paiement des factures (jours)", 3],
 ];
 const TEXTS = [
   ["legalNotes", "Mentions légales (pied de page)", 500, "Association loi 1901 — TVA non applicable, article 293 B du CGI."],
   ["quoteTerms", "Conditions imprimées sur chaque devis", 1000, "Acompte, repas des musiciens, « Bon pour accord »…"],
+  ["invoiceTerms", "Règlement des factures", 1000, "Virement (IBAN…), chèque à l'ordre de…, pénalités de retard…"],
 ];
 
 /**
- * Coordonnées de l'association imprimées sur les devis (et bientôt les factures) : la Com' Tour les tient à jour.
+ * Coordonnées de l'association imprimées sur les devis et les factures : la Com' Tour les tient à jour.
  */
 export const OrganizationPage = () => {
   const { can } = useSession();
@@ -42,7 +44,7 @@ export const OrganizationPage = () => {
     e.preventDefault();
     setBusy(true);
     try {
-      await tourApi.saveOrganization(form);
+      await tourApi.saveOrganization({ ...form, paymentDays: Number(form.paymentDays) });
       setMessage({ text: "Coordonnées enregistrées." });
     } catch (err) {
       setMessage({ error: true, text: err.message });
@@ -61,14 +63,14 @@ export const OrganizationPage = () => {
         </p>
       ) : (
         <form onSubmit={submit} className="card client-form">
-          <p className="muted small">Ces informations figurent en en-tête et en pied de page des devis.</p>
+          <p className="muted small">Ces informations figurent en en-tête et en pied de page des devis et des factures.</p>
           <fieldset disabled={!canManage} className="plain-fieldset">
             {FIELDS.map(([key, label, max]) => (
               <div key={key}>
                 <label htmlFor={`org-${key}`}>{label}</label>
                 <input
                   id={`org-${key}`}
-                  type={key === "email" ? "email" : "text"}
+                  type={{ email: "email", paymentDays: "number" }[key] || "text"}
                   value={form[key]}
                   onChange={set(key)}
                   maxLength={max}
