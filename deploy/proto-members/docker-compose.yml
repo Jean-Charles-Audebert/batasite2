@@ -3,7 +3,7 @@
 # Adresse publique : https://proto-members.batala-lr.com
 services:
   members-api:
-    image: iousco/batasite2:members-api-latest
+    image: iousco/batasite2:members-api-proto
     pull_policy: always
     container_name: proto_members_api
     env_file: .env
@@ -27,7 +27,7 @@ services:
       retries: 3
 
   members-web:
-    image: iousco/batasite2:members-web-latest
+    image: iousco/batasite2:members-web-proto
     pull_policy: always
     container_name: proto_members_web
     depends_on:

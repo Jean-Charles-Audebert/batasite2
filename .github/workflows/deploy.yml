@@ -66,9 +66,9 @@ jobs:
           npm test
 
   # ------------------------------------------------------------------
-  # Construction des images et déploiement (main uniquement)
+  # Production (main) : site vitrine et appli membres réelle
   # ------------------------------------------------------------------
-  build-and-deploy:
+  deploy-prod:
     needs: checks
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -112,12 +112,6 @@ jobs:
             echo "🟢 Site : mise à jour des images…"
             docker compose pull
             docker compose up -d --remove-orphans
-            if [ -d /home/debian/proto-members ]; then
-              echo "🟢 Prototype appli membres : mise à jour…"
-              cd /home/debian/proto-members
-              docker compose pull
-              docker compose up -d --remove-orphans
-            fi
             if [ -d /home/debian/members ]; then
               echo "🟢 Appli membres : mise à jour…"
               cd /home/debian/members
@@ -125,3 +119,42 @@ jobs:
               docker compose up -d --remove-orphans
             fi
             echo "✅ Deployment finished"
+
+  # ------------------------------------------------------------------
+  # Démo (develop) : prototype de l'appli membres, images « proto » à part
+  # ------------------------------------------------------------------
+  deploy-proto:
+    needs: checks
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - name: Build & Push Members Proto Images
+        run: |
+          docker build -f members/api/Dockerfile -t iousco/batasite2:members-api-proto .
+          docker push iousco/batasite2:members-api-proto
+          docker build -f members/web/Dockerfile -t iousco/batasite2:members-web-proto .
+          docker push iousco/batasite2:members-web-proto
+
+      - name: SSH and Update proto
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          port: ${{ secrets.VPS_PORT }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            cd /home/debian/proto-members
+            echo "🟢 Prototype appli membres : mise à jour…"
+            docker compose pull
+            docker compose up -d --remove-orphans
+            echo "✅ Proto deployment finished"
