@@ -142,3 +142,37 @@ test("le nombre d'accompagnants souhaités se règle sur l'événement", async (
   assert.equal(res.body.event.accompanistsWanted, 6);
   assert.equal((await meneur.patch(`/api/events/${presta.id}`).send({ accompanistsWanted: -1 })).status, 400);
 });
+
+test("un meneur corrige les présences, même après l'événement ou le verrou, sans toucher au commentaire", async () => {
+  const meneur = await loginAs("meneur");
+  const membre = await loginAs("membre");
+  const membreId = (await membre.get("/api/auth/me")).body.member.id;
+  const past = (await meneur.get("/api/events?passes=1")).body.events.find((e) => e.status === "confirme" && e.kind === "repetition");
+
+  let r = (await meneur.put(`/api/events/${past.id}/reponses/${membreId}`).send({ answer: "present", pupitre: "caixa" })).body.responses;
+  assert.equal(r.present.find((p) => p.userId === membreId).pupitre, "caixa");
+  r = (await meneur.put(`/api/events/${past.id}/reponses/${membreId}`).send({ answer: "absent" })).body.responses;
+  assert.ok(r.absent.some((p) => p.userId === membreId));
+  r = (await meneur.put(`/api/events/${past.id}/reponses/${membreId}`).send({ answer: null })).body.responses;
+  assert.ok(![...r.present, ...r.absent].some((p) => p.userId === membreId), "réponse effacée");
+
+  const [open] = await upcoming(membre, (e) => e.kind === "prestation" && unlocked(e));
+  await membre.put(`/api/events/${open.id}/reponse`).send({ answer: "present", comment: "Je covoiture" });
+  r = (await meneur.put(`/api/events/${open.id}/reponses/${membreId}`).send({ answer: "present", accompanies: true })).body.responses;
+  const corrected = r.accompanists.find((p) => p.userId === membreId);
+  assert.equal(corrected.comment, "Je covoiture", "commentaire du membre conservé");
+  await membre.delete(`/api/events/${open.id}/reponse`);
+});
+
+test("correction des présences : réservée aux responsables ; membre et événement valides", async () => {
+  const meneur = await loginAs("meneur");
+  const membre = await loginAs("membre");
+  const membreId = (await membre.get("/api/auth/me")).body.member.id;
+  const all = (await meneur.get("/api/events")).body.events;
+  const id = all.find((e) => e.status === "confirme").id;
+  assert.equal((await membre.put(`/api/events/${id}/reponses/${membreId}`).send({ answer: "present" })).status, 403);
+  assert.equal((await meneur.put(`/api/events/${id}/reponses/999999`).send({ answer: "present" })).status, 404);
+  assert.equal((await meneur.put(`/api/events/${id}/reponses/${membreId}`).send({ answer: "peut-être" })).status, 400);
+  const cancelled = all.find((e) => e.status === "annule");
+  assert.equal((await meneur.put(`/api/events/${cancelled.id}/reponses/${membreId}`).send({ answer: "present" })).status, 409);
+});

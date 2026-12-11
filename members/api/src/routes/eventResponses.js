@@ -1,11 +1,11 @@
 const express = require("express");
 const Joi = require("joi");
-const { requireAuth } = require("../auth/middleware");
+const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const { pool, withTransaction } = require("../db/pool");
 const { PUPITRE_KEYS } = require("../lib/pupitres");
 const { getEvent } = require("../events/service");
-const { respond, withdraw, responsesOf, addGuest, removeGuest } = require("../events/responses");
+const { respond, withdraw, responsesOf, addGuest, removeGuest, correctResponse } = require("../events/responses");
 
 /**
  * Réponse du membre connecté à un événement : présent (avec le pupitre joué, ou en accompagnant)
@@ -40,6 +40,24 @@ router.delete(
   handle(async (req, res) => {
     const id = eventId(req);
     await withdraw(pool, await getEvent(id), req.member.id);
+    await reply(res, id, req.member);
+  })
+);
+
+// PUT /api/events/:id/reponses/:userId : correction des présences par les meneurs et le bureau
+const correctionSchema = Joi.object({
+  answer: Joi.string().valid("present", "absent").allow(null).required(),
+  pupitre: Joi.string().valid(...PUPITRE_KEYS).allow(null),
+  accompanies: Joi.boolean(),
+});
+router.put(
+  "/reponses/:userId",
+  requirePermission("events.manage"),
+  handle(async (req, res) => {
+    const data = validate(correctionSchema, req.body);
+    const id = eventId(req);
+    const userId = parseId(req.params.userId, "Membre introuvable");
+    await withTransaction(async (db) => correctResponse(db, await getEvent(id, db), userId, data, req.member));
     await reply(res, id, req.member);
   })
 );

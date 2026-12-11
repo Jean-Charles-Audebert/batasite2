@@ -4,6 +4,7 @@ import { eventsApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { EventForm } from "./EventForm";
 import { LeadersEditor } from "./LeadersEditor";
+import { AttendanceEditor } from "./AttendanceEditor";
 import { ResponsesPanel } from "./ResponsesPanel";
 import { Avatar } from "../../components/Identity";
 import { KIND_ICONS, STATUS_CHIPS, dayLabel, hoursLabel, isClosed } from "./format";
@@ -19,7 +20,7 @@ export const EventPage = () => {
   const navigate = useNavigate();
   const { can } = useSession();
   const [data, setData] = useState(null);
-  // Panneau ouvert : null, « infos » ou « meneurs »
+  // Panneau ouvert : null, « infos », « meneurs » ou « presences »
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -86,6 +87,15 @@ export const EventPage = () => {
         </div>
       )}
       {editing === "meneurs" && <LeadersEditor event={e} onCancel={() => setEditing(null)} onSaved={saved} />}
+      {editing === "presences" && (
+        <AttendanceEditor
+          event={e}
+          responses={data.responses}
+          pupitres={data.pupitres}
+          onChange={(responses) => setData({ ...data, responses })}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {!editing && (
         <div className="card">
           <dl className="facts">
@@ -170,6 +180,11 @@ export const EventPage = () => {
               <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("meneurs")} disabled={busy}>
                 Meneurs
               </button>
+              {!isClosed(e) && (
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("presences")} disabled={busy}>
+                  Présences
+                </button>
+              )}
               {isClosed(e) ? (
                 <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("confirme")} disabled={busy}>
                   Rétablir

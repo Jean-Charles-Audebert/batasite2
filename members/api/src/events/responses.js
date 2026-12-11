@@ -8,6 +8,7 @@ const { HttpError } = require("../../../../shared/http");
 const { displayName, hasPermission } = require("../auth/permissions");
 const { avatarUrl } = require("../lib/avatars");
 const { PUPITRE_KEYS } = require("../lib/pupitres");
+const { audit } = require("../lib/audit");
 
 // Pupitre habituel d'un membre : celui de son instrument principal, sinon son rattachement
 const MEMBER_PUPITRE = `coalesce(
@@ -87,8 +88,8 @@ const checkOpen = (event) => {
   }
 };
 
-const respond = async (db, event, userId, { answer, pupitre, accompanies, comment }) => {
-  checkOpen(event);
+// Enregistre une réponse ; keepComment : une correction garde le commentaire du membre
+const saveResponse = async (db, event, userId, { answer, pupitre, accompanies, comment }, keepComment = false) => {
   const accompanying = answer === "present" && event.kind === "prestation" && Boolean(accompanies);
   const plays = answer === "present" && event.kind !== "autre" && !accompanying;
   const played = plays ? pupitre || null : null;
@@ -97,9 +98,27 @@ const respond = async (db, event, userId, { answer, pupitre, accompanies, commen
      VALUES ($1, $2, $3, coalesce($4, CASE WHEN $6 THEN (SELECT ${MEMBER_PUPITRE} FROM users u WHERE u.id = $2) END), $7, $5)
      ON CONFLICT (event_id, user_id)
      DO UPDATE SET answer = EXCLUDED.answer, pupitre = EXCLUDED.pupitre, accompanies = EXCLUDED.accompanies,
-                   comment = EXCLUDED.comment, updated_at = now()`,
-    [event.id, userId, answer, played, comment || null, plays, accompanying]
+                   comment = CASE WHEN $8 THEN event_responses.comment ELSE EXCLUDED.comment END, updated_at = now()`,
+    [event.id, userId, answer, played, comment || null, plays, accompanying, keepComment]
   );
+};
+
+const respond = async (db, event, userId, data) => {
+  checkOpen(event);
+  await saveResponse(db, event, userId, data);
+};
+
+/**
+ * Correction par un meneur ou le bureau, sans faire l'appel : à tout moment, même après l'événement
+ * ou le verrou de J-14, pour n'importe quel membre actif. answer null efface la réponse.
+ */
+const correctResponse = async (db, event, userId, data, actor) => {
+  if (event.status === "annule" || event.status === "sans_suite") throw new HttpError(409, "Cet événement n'a pas eu lieu");
+  const { rows } = await db.query("SELECT 1 FROM users WHERE id = $1 AND status = 'actif'", [userId]);
+  if (!rows.length) throw new HttpError(404, "Membre introuvable");
+  if (data.answer) await saveResponse(db, event, userId, data, true);
+  else await db.query("DELETE FROM event_responses WHERE event_id = $1 AND user_id = $2", [event.id, userId]);
+  await audit(db, { actorId: actor.id, action: "event.attendance", targetType: "event", targetId: event.id, details: { userId, ...data } });
 };
 
 const withdraw = async (db, event, userId) => {
@@ -124,4 +143,4 @@ const removeGuest = async (db, event, member, guestId) => {
   await db.query("DELETE FROM event_guests WHERE id = $1", [guestId]);
 };
 
-module.exports = { summariesOf, responsesOf, respond, withdraw, addGuest, removeGuest };
+module.exports = { summariesOf, responsesOf, respond, withdraw, correctResponse, addGuest, removeGuest };
