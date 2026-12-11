@@ -29,6 +29,11 @@ const PERSONAS = [
     description: "Gère les cotisations et les cautions.",
   },
   {
+    key: "elu_costume",
+    label: "Élu Com' Costume (Bureau)",
+    description: "Gère les collections de costumes et leur stock.",
+  },
+  {
     key: "bureau",
     label: "Élu Com' Communication (Bureau)",
     description: "Comme tout le bureau : gère les membres, les saisons, les rôles et les commissions. Consulte les instruments.",

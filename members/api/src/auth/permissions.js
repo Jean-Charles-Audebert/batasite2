@@ -18,6 +18,7 @@ const PERMISSIONS = Object.freeze([
   "instruments.manage",
   "repairs.notify",
   "events.manage",
+  "costumes.manage",
 ]);
 
 // Permission spéciale ('*') d'un rôle secret : toutes les permissions, présentes et futures.

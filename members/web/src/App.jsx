@@ -26,6 +26,8 @@ import { VenuesPage } from "./pages/events/VenuesPage";
 import { SeriesPage } from "./pages/events/SeriesPage";
 import { StatsPage } from "./pages/events/StatsPage";
 import { CalendarSubscribePage } from "./pages/events/CalendarSubscribePage";
+import { CostumesPage } from "./pages/costumes/CostumesPage";
+import { CollectionPage } from "./pages/costumes/CollectionPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -97,6 +99,8 @@ export const App = () => (
           <Route path="agenda/statistiques" element={<StatsPage />} />
           <Route path="agenda/abonnement" element={<CalendarSubscribePage />} />
           <Route path="agenda/:id" element={<EventPage />} />
+          <Route path="costumes" element={<CostumesPage />} />
+          <Route path="costumes/:id" element={<CollectionPage />} />
           <Route path="signaler" element={<ReportWizard />} />
           <Route path="signaler/:instrumentId" element={<ReportWizard />} />
           <Route path="reparations/:id" element={<RepairPage />} />

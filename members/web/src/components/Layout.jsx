@@ -67,6 +67,7 @@ export const Layout = () => {
         </NavLink>
         <NavLink to="/agenda">Agenda</NavLink>
         {can("instruments.read") && <NavLink to="/instruments">Instruments</NavLink>}
+        {can("costumes.manage") && <NavLink to="/costumes">Costumes</NavLink>}
         {["members.read_private", "dues.manage", "roles.manage", "seasons.manage"].some(can) && (
           <NavLink to="/gestion">Gestion</NavLink>
         )}

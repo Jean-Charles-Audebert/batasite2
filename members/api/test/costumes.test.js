@@ -1,0 +1,86 @@
+/**
+ * Tests des costumes : collections, pièces et stock par taille.
+ */
+process.env.NODE_ENV = "test";
+process.env.DEMO_MODE = "true";
+process.env.DEMO_CODE = process.env.DEMO_CODE || "code-de-test";
+process.env.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || "test-acces-secret";
+process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || "test-refresh-secret";
+if (process.env.TEST_DB_NAME) process.env.DB_NAME = process.env.TEST_DB_NAME;
+
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const request = require("supertest");
+const { config } = require("../src/config");
+const { pool } = require("../src/db/pool");
+const { seedDemo } = require("../src/demo/seed");
+const { createApp } = require("../src/app");
+
+let app;
+
+before(async () => {
+  await seedDemo({ log: () => {} });
+  app = createApp();
+});
+
+after(async () => {
+  await pool.end();
+});
+
+const loginAs = async (persona) => {
+  const agent = request.agent(app);
+  const res = await agent.post("/api/demo/login").send({ code: config.demo.code, persona });
+  assert.equal(res.status, 200, `connexion ${persona}`);
+  return agent;
+};
+
+const sizes = (piece) => piece.stock.map((s) => `${s.size}:${s.quantity}`).join(" ");
+
+test("tout membre consulte les collections ; seule la commission Costume les modifie", async () => {
+  const membre = await loginAs("membre");
+  const list = (await membre.get("/api/costumes")).body;
+  assert.ok(list.collections.length >= 3);
+  const rougeNoir = list.collections.find((c) => c.name === "Rouge et noir");
+  assert.deepEqual(rougeNoir.variants, ["Filles", "Garçons"]);
+  assert.ok(rougeNoir.photoUrl && rougeNoir.total > 0);
+  assert.equal((await membre.get(`/api/costumes/${rougeNoir.id}`)).body.collection.pieces.length, 5);
+  assert.equal((await membre.post("/api/costumes").send({ name: "Pirate" })).status, 403);
+  assert.equal((await membre.put(`/api/costumes/pieces/1/stock`).send({ sizes: [] })).status, 403);
+});
+
+test("la commission Costume crée une collection, ses pièces et leur stock", async () => {
+  const costume = await loginAs("elu_costume");
+  const created = await costume.post("/api/costumes").send({ name: "Pirate", description: "" });
+  assert.equal(created.status, 201);
+  const { id } = created.body.collection;
+  assert.equal(created.body.collection.description, null);
+  assert.equal((await costume.post("/api/costumes").send({ name: "Pirate" })).status, 409);
+
+  let res = await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "haut", variant: "Filles" });
+  assert.equal(res.status, 201);
+  assert.equal((await costume.post(`/api/costumes/${id}/pieces`).send({ name: "gilet", part: "haut", variant: "filles" })).status, 409);
+  res = await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "haut", variant: "Garçons" });
+  const piece = res.body.collection.pieces.find((p) => p.variant === "Filles");
+
+  res = await costume.put(`/api/costumes/pieces/${piece.id}/stock`).send({
+    sizes: [
+      { size: "xl", quantity: 2 },
+      { size: "38", quantity: 1 },
+      { size: "S", quantity: 3 },
+      { size: "s", quantity: 1 },
+      { size: "M", quantity: 0 },
+    ],
+  });
+  const saved = res.body.collection.pieces.find((p) => p.id === piece.id);
+  assert.equal(sizes(saved), "S:4 XL:2 38:1", "tailles fusionnées, triées, quantité nulle retirée");
+  assert.equal(saved.total, 7);
+  assert.deepEqual(res.body.collection.variants, ["Filles", "Garçons"]);
+
+  res = await costume.patch(`/api/costumes/${id}`).send({ retired: true, description: "Pour le carnaval des enfants" });
+  assert.equal(res.body.collection.retired, true);
+  assert.equal(res.body.collection.description, "Pour le carnaval des enfants");
+  res = await costume.delete(`/api/costumes/pieces/${piece.id}`);
+  assert.equal(res.body.collection.pieces.length, 1);
+  assert.equal((await costume.delete(`/api/costumes/${id}`)).status, 204);
+  assert.equal((await costume.get(`/api/costumes/${id}`)).status, 404);
+});

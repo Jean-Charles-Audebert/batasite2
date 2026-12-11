@@ -1,11 +1,11 @@
 const express = require("express");
 const path = require("path");
-const multer = require("multer");
 const Joi = require("joi");
 const { HttpError } = require("../../../../shared/http");
 const { pool } = require("../db/pool");
 const { requireAuth } = require("../auth/middleware");
 const { listTrombinoscope, getProfile } = require("../members/profiles");
+const { imageUpload } = require("../lib/imageUpload");
 const { AVATAR_DIR, isAvatarFile, saveAvatar, removeAvatar } = require("../lib/avatars");
 const { PUPITRES } = require("../lib/pupitres");
 const { EMAIL_PREFERENCES } = require("../notifications/service");
@@ -105,17 +105,8 @@ router.post("/me/onboarding", async (req, res, next) => {
 });
 
 // ------------------------------------------------------------------ Avatar
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
-  fileFilter: (req, file, cb) => {
-    const ok = ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype);
-    cb(ok ? null : new HttpError(400, "Format accepté : JPEG, PNG ou WebP"), ok);
-  },
-});
-
 // PUT /api/members/me/avatar (champ « avatar »)
-router.put("/me/avatar", upload.single("avatar"), async (req, res, next) => {
+router.put("/me/avatar", imageUpload.single("avatar"), async (req, res, next) => {
   try {
     if (!req.file) throw new HttpError(400, "Aucune image reçue");
     let file;

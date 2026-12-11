@@ -13,6 +13,7 @@ const path = require("path");
 const { AVATAR_DIR, saveAvatar } = require("../lib/avatars");
 const { svgAvatar } = require("./avatarArt");
 const { seedEvents } = require("./seedEvents");
+const { seedCostumes, svgCostume } = require("./seedCostumes");
 
 // Générateur pseudo-aléatoire déterministe : la démo est identique à chaque réinitialisation
 const makeRandom = (seed) => () => {
@@ -49,6 +50,7 @@ const PERSONA_MEMBERS = [
   { persona: "elu_instru", first: "Ilan", last: "Démo", nickname: "Clé de 12", commissions: [["instru", "elu"]] },
   { persona: "suppleant_instru", first: "Lou", last: "Démo", nickname: "Watt", commissions: [["instru", "suppleant"]] },
   { persona: "elu_tresorerie", first: "Tess", last: "Démo", nickname: null, commissions: [["tresorerie", "elu"]] },
+  { persona: "elu_costume", first: "Coline", last: "Démo", nickname: "Paillettes", commissions: [["costume", "elu"]] },
   { persona: "bureau", first: "Bruno", last: "Démo", nickname: "Président", commissions: [["communication", "elu"]] },
   { persona: "admin_site", first: "Ada", last: "Démo", nickname: "Admin", roles: ["admin_site"] },
 ];
@@ -60,6 +62,7 @@ const PERSONA_PUPITRE = {
   elu_instru: "basse1",
   suppleant_instru: "dobra",
   elu_tresorerie: "basse2",
+  elu_costume: "caixa",
   bureau: "caixa",
   admin_site: "dobra",
 };
@@ -80,7 +83,6 @@ const OTHER_COMMISSIONS = [
   { commissions: [["secretariat", "elu"]] },
   { commissions: [["tour", "elu"]] },
   { commissions: [["evenement", "elu"]] },
-  { commissions: [["costume", "elu"]] },
   { commissions: [["costume", "suppleant"]] },
   { commissions: [["evenement", "suppleant"]] },
 ];
@@ -179,10 +181,11 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
 
   await migrate({ log: () => {} });
 
+  let costumes = [];
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, outbox_emails, notifications, repair_requests, light_loans, light_equipment, event_reminders, event_guests, event_responses, events, event_series, venues,
+      TRUNCATE audit_log, costume_collections, outbox_emails, notifications, repair_requests, light_loans, light_equipment, event_reminders, event_guests, event_responses, events, event_series, venues,
                instrument_assignments, instruments,
                user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
     `);
@@ -463,6 +466,9 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     const agenda = await seedEvents(db, await personaId("meneur"));
     log(`✓ Démo : agenda avec ${agenda.venues} lieux et ${agenda.events} événements`);
 
+    costumes = await seedCostumes(db, rand);
+    log(`✓ Démo : ${costumes.length} collections de costumes`);
+
     log(`✓ Démo : ${members.length} membres fictifs, 2 saisons (2026-2027 en cours), ${PERSONA_MEMBERS.length} profils de démonstration`);
   });
 
@@ -481,6 +487,10 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     const file = await saveAvatar(png);
     await pool.query("UPDATE users SET avatar_path = $1 WHERE id = $2", [file, u.id]);
     count += 1;
+  }
+  for (const c of costumes) {
+    const file = await saveAvatar(await sharp(Buffer.from(svgCostume(c.colors))).png().toBuffer());
+    await pool.query("UPDATE costume_collections SET photo_path = $1 WHERE id = $2", [file, c.id]);
   }
   log(`✓ Démo : ${count} avatars illustrés générés dans ${path.relative(process.cwd(), AVATAR_DIR) || AVATAR_DIR}`);
 };

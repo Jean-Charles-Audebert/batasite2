@@ -80,6 +80,24 @@ export const instrumentsApi = {
   setPrimary: (id) => api("POST", `/instruments/${id}/primary`),
 };
 
+export const costumesApi = {
+  list: () => api("GET", "/costumes"),
+  get: (id) => api("GET", `/costumes/${id}`),
+  create: (data) => api("POST", "/costumes", data),
+  update: (id, changes) => api("PATCH", `/costumes/${id}`, changes),
+  remove: (id) => api("DELETE", `/costumes/${id}`),
+  uploadPhoto: (id, file) => {
+    const form = new FormData();
+    form.append("photo", file, file.name);
+    return api("PUT", `/costumes/${id}/photo`, form);
+  },
+  removePhoto: (id) => api("DELETE", `/costumes/${id}/photo`),
+  addPiece: (id, data) => api("POST", `/costumes/${id}/pieces`, data),
+  updatePiece: (pieceId, changes) => api("PATCH", `/costumes/pieces/${pieceId}`, changes),
+  removePiece: (pieceId) => api("DELETE", `/costumes/pieces/${pieceId}`),
+  setStock: (pieceId, sizes) => api("PUT", `/costumes/pieces/${pieceId}/stock`, { sizes }),
+};
+
 export const repairsApi = {
   meta: () => api("GET", "/repairs/meta"),
   report: (data) => api("POST", "/repairs", data),
