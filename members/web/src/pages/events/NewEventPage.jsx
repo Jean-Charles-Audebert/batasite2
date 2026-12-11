@@ -25,7 +25,7 @@ export const NewEventPage = () => {
       {!manager && (
         <p className="muted small">
           Un repas, une sortie, un covoiturage pour un festival… Tout le monde est prévenu et peut indiquer s'il vient. Vous pourrez le
-          modifier ou le supprimer ; les meneurs et le bureau aussi.
+          modifier ou le supprimer ; les meneurs et le bureau aussi. Il s'efface tout seul quelques semaines après sa date.
         </p>
       )}
       {lists ? (

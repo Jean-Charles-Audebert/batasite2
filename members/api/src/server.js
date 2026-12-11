@@ -4,6 +4,7 @@ const { migrate } = require("./db/migrate");
 const { createApp } = require("./app");
 const { startEmailScheduler } = require("./notifications/service");
 const { startReminderScheduler } = require("./events/notifications");
+const { startCleanupScheduler } = require("./events/cleanup");
 
 const start = async () => {
   try {
@@ -19,6 +20,7 @@ const start = async () => {
 
     startEmailScheduler();
     startReminderScheduler();
+    startCleanupScheduler();
 
     createApp().listen(config.port, () => {
       console.log(`✓ API membres sur le port ${config.port}${config.demo.enabled ? " (mode démo)" : ""}`);

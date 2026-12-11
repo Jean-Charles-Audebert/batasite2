@@ -14,6 +14,7 @@ const assert = require("node:assert/strict");
 const request = require("supertest");
 const { config } = require("../src/config");
 const { pool } = require("../src/db/pool");
+const { purgeMemberEvents } = require("../src/events/cleanup");
 const { seedDemo } = require("../src/demo/seed");
 const { createApp } = require("../src/app");
 
@@ -77,4 +78,25 @@ test("les responsables suppriment un événement de membre ; on y répond sans p
   assert.equal(r.present[0].pupitre, null, "on ne joue pas à un événement de membre");
   assert.ok(!(await meneur.get("/api/events/stats")).body.categories.some((c) => c.key === "membre"));
   assert.equal((await meneur.delete(`/api/events/${id}`)).status, 200);
+});
+
+test("effacement automatique : un événement de membre disparaît 28 jours après sa date, pas avant ; les autres restent", async () => {
+  const membre = await loginAs("membre");
+  const meneur = await loginAs("meneur");
+  const old = (await propose(membre, { title: "Vieux repas" })).body.event.id;
+  const recent = (await propose(membre, { title: "Repas récent" })).body.event.id;
+  const autre = (await meneur.post("/api/events").send({ kind: "autre", title: "Vieille réunion", startsAt: startsAt() })).body.event.id;
+  await membre.put(`/api/events/${old}/reponse`).send({ answer: "present" });
+  await pool.query("UPDATE events SET starts_at = now() - interval '29 days', ends_at = NULL WHERE id = ANY($1)", [[old, autre]]);
+  await pool.query("UPDATE events SET starts_at = now() - interval '27 days', ends_at = NULL WHERE id = $1", [recent]);
+
+  const { deletesAt } = (await membre.get(`/api/events/${recent}`)).body.event;
+  assert.ok(Math.abs(new Date(deletesAt) - (Date.now() + 86400000)) < 60000, "effacé dans un jour");
+  assert.ok((await purgeMemberEvents()) >= 1);
+  assert.equal((await membre.get(`/api/events/${old}`)).status, 404);
+  assert.equal((await membre.get(`/api/events/${recent}`)).status, 200);
+  assert.equal((await meneur.get(`/api/events/${autre}`)).status, 200, "seuls les événements de membres");
+  const { rows } = await pool.query("SELECT 1 FROM audit_log WHERE action = 'event.purge' AND target_id = $1", [old]);
+  assert.equal(rows.length, 1, "tracé dans le journal");
+  for (const id of [recent, autre]) await meneur.delete(`/api/events/${id}`);
 });

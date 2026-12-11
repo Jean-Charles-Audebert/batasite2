@@ -172,6 +172,7 @@ export const EventPage = () => {
               </>
             )}
           </dl>
+          {e.deletesAt && <p className="muted small">Effacé automatiquement le {dayLabel(e.deletesAt)}.</p>}
           <AddToCalendar eventId={e.id} />
           {e.description && <p className="event-description">{e.description}</p>}
           {e.practicalInfo && (

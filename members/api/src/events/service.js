@@ -10,6 +10,7 @@ const { leadersOf, replaceLeaders } = require("./leaders");
 const { summariesOf } = require("./responses");
 const { setsOf, replaceSets } = require("./sets");
 const { notifyCreated } = require("./notifications");
+const { deletesAt } = require("./cleanup");
 const { expandPosition, positionOf } = require("../lib/position");
 const { flushOutboxLater } = require("../notifications/service");
 
@@ -55,6 +56,7 @@ const toEvent = (row) => ({
   startsAt: row.starts_at,
   respondBy: row.respond_by_day,
   locksAt: locksAt(row),
+  deletesAt: deletesAt(row),
   endsAt: row.ends_at,
   venue: row.venue_id
     ? { id: row.venue_id, name: row.venue_name, address: row.venue_address, position: positionOf(row.venue_latitude, row.venue_longitude) }

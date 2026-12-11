@@ -19,6 +19,7 @@ const EVENTS = [
   ["repetition", "Répétition exceptionnelle à la plage", 16, "10:00", "12:00", 2, "annule", "Annulée : grande marée."],
   ["prestation", "Inauguration de la médiathèque", 8, "11:00", "12:00", "Médiathèque, Ville-Exemple", "confirme", "Réponses closes : à moins de deux semaines."],
   ["membre", "Galette des rois", 27, "19:00", "22:00", "Salle du Parc, Ville-Exemple", "confirme", "Chacun apporte une galette ou de quoi boire. Fève dorée pour le meilleur roulement !"],
+  ["membre", "Restau après le Marché de Noël", -12, "18:00", "20:00", "Crêperie du port, La Rochelle", "confirme", "On se retrouve après la presta !"],
   ["prestation", "Marché de Noël", -12, "15:00", "17:00", "Place du Marché, Ville-Exemple", "confirme", null],
 ];
 
