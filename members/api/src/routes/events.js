@@ -119,6 +119,16 @@ router.get(
   handle(async (req, res) => res.json(await stats.seasonStats()))
 );
 
+// GET /api/events/stats/classement?nombre=5|10 : les plus et les moins présents, pour les meneurs et le bureau
+router.get(
+  "/stats/classement",
+  requirePermission("events.manage"),
+  handle(async (req, res) => {
+    const { nombre } = validate(Joi.object({ nombre: Joi.number().valid(5, 10).default(5) }), req.query);
+    res.json(await stats.ranking(nombre));
+  })
+);
+
 // GET /api/events/stats/membres/:userId : présences d'un membre, pour lui-même, les meneurs et le bureau
 router.get(
   "/stats/membres/:userId",

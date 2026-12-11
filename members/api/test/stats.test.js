@@ -81,3 +81,18 @@ test("récap de la saison : catégories, moyenne de présents, moyenne par pupit
   const caixa = body.pupitres.repetition.find((p) => p.key === "caixa");
   assert.ok(caixa.average > 0);
 });
+
+test("classement : les plus et les moins présents, pour les meneurs et le bureau seulement", async () => {
+  assert.equal((await (await loginAs("membre")).get("/api/events/stats/classement")).status, 403);
+  const meneur = await loginAs("meneur");
+  assert.equal((await meneur.get("/api/events/stats/classement?nombre=7")).status, 400);
+  const { body } = await meneur.get("/api/events/stats/classement?nombre=10");
+  assert.equal(body.top.length, 10);
+  assert.ok(body.held.repetitions > 0 && body.held.prestations > 0);
+  const rates = [...body.top, ...[...body.bottom].reverse()].map((m) => m.rate);
+  assert.deepEqual(rates, [...rates].sort((a, b) => b - a), "du plus au moins présent");
+  assert.ok(!body.bottom.some((m) => body.top.some((t) => t.id === m.id)), "pas de doublon");
+  const first = body.top[0];
+  assert.equal(first.rate, Math.round(((first.repetitions + first.prestations) / (body.held.repetitions + body.held.prestations)) * 100));
+  assert.equal((await meneur.get("/api/events/stats/classement")).body.top.length, 5);
+});

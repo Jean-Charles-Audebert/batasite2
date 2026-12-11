@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { eventsApi } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { AttendanceRanking } from "./AttendanceRanking";
 
 const decimal = (n) => (n == null ? "—" : n.toLocaleString("fr-FR"));
 
 /**
- * Récap de la saison pour le groupe : événements tenus et annulés, présents en moyenne, et par pupitre.
+ * Récap de la saison pour le groupe : événements tenus et annulés, présents en moyenne, et par pupitre ;
+ * pour les meneurs et le bureau, le classement des adhérents par présence.
  */
 export const StatsPage = () => {
+  const { can } = useSession();
   const [stats, setStats] = useState(null);
   const [error, setError] = useState(null);
 
@@ -77,7 +81,10 @@ export const StatsPage = () => {
               </tbody>
             </table>
           </div>
-          <p className="muted small">Événements passés et confirmés de la saison, d'après les présences corrigées par les meneurs et le bureau.</p>
+          {can("events.manage") && <AttendanceRanking />}
+          <p className="muted small">
+            Événements passés et confirmés de la saison, d'après les présences corrigées par les meneurs et le bureau.
+          </p>
         </>
       )}
     </section>

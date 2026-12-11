@@ -6,6 +6,7 @@ import { Avatar, MemberBadges } from "../components/Identity";
 import { AvatarEditor } from "../components/AvatarEditor";
 import { PushSettings } from "../components/PushSettings";
 import { MemberCostumes } from "./costumes/MemberCostumes";
+import { MemberAttendance } from "./events/MemberAttendance";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
@@ -217,6 +218,7 @@ export const MyProfilePage = () => {
           </div>
         ))}
       </div>
+      <MemberAttendance memberId={member.id} isMe />
       <MemberCostumes memberId={member.id} isMe />
 
       <div className="card">

@@ -159,6 +159,7 @@ export const eventsApi = {
   setSets: (id, sets) => api("PUT", `/events/${id}/sets`, { sets }),
   stats: () => api("GET", "/events/stats"),
   memberStats: (userId) => api("GET", `/events/stats/membres/${userId}`),
+  ranking: (count) => api("GET", `/events/stats/classement?nombre=${count}`),
   weather: (id) => api("GET", `/events/${id}/meteo`),
   correctResponse: (id, userId, data) => api("PUT", `/events/${id}/reponses/${userId}`, data),
   setLeaders: (id, leaders) => api("PUT", `/events/${id}/leaders`, { leaders }),
