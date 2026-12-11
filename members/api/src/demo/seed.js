@@ -45,10 +45,10 @@ const STREETS = ["rue des Embruns", "quai des Tambours", "allée du Rythme", "av
 const PERSONA_MEMBERS = [
   { persona: "membre", first: "Camille", last: "Démo", nickname: null },
   { persona: "meneur", first: "Malo", last: "Démo", nickname: "Baguette", roles: ["meneur"] },
-  { persona: "elu_instru", first: "Ilan", last: "Démo", nickname: "Clé de 12", roles: ["bureau"], commissions: [["instru", "elu"]] },
+  { persona: "elu_instru", first: "Ilan", last: "Démo", nickname: "Clé de 12", commissions: [["instru", "elu"]] },
   { persona: "suppleant_instru", first: "Lou", last: "Démo", nickname: "Watt", commissions: [["instru", "suppleant"]] },
-  { persona: "elu_tresorerie", first: "Tess", last: "Démo", nickname: null, roles: ["bureau"], commissions: [["tresorerie", "elu"]] },
-  { persona: "bureau", first: "Bruno", last: "Démo", nickname: "Président", roles: ["bureau"], commissions: [["communication", "elu"]] },
+  { persona: "elu_tresorerie", first: "Tess", last: "Démo", nickname: null, commissions: [["tresorerie", "elu"]] },
+  { persona: "bureau", first: "Bruno", last: "Démo", nickname: "Président", commissions: [["communication", "elu"]] },
   { persona: "admin_site", first: "Ada", last: "Démo", nickname: "Admin", roles: ["admin_site"] },
 ];
 
@@ -74,12 +74,12 @@ const PARC = [
 // Répartition des membres actifs par pupitre (les derniers restent sans instrument)
 const DISTRIBUTION = ["basse1", "basse1", "basse2", "basse2", "dobra", "dobra", "dobra", "caixa", "caixa", "caixa", "repinique", "repinique"];
 
-// Autres élus du bureau, et quelques suppléants hors bureau
+// Autres élus et quelques suppléants (tous au bureau)
 const OTHER_COMMISSIONS = [
-  { commissions: [["secretariat", "elu"]], roles: ["bureau"] },
-  { commissions: [["tour", "elu"]], roles: ["bureau"] },
-  { commissions: [["evenement", "elu"]], roles: ["bureau"] },
-  { commissions: [["costume", "elu"]], roles: ["bureau"] },
+  { commissions: [["secretariat", "elu"]] },
+  { commissions: [["tour", "elu"]] },
+  { commissions: [["evenement", "elu"]] },
+  { commissions: [["costume", "elu"]] },
   { commissions: [["costume", "suppleant"]] },
   { commissions: [["evenement", "suppleant"]] },
 ];

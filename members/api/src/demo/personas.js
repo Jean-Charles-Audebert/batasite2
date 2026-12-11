@@ -21,7 +21,7 @@ const PERSONAS = [
   {
     key: "suppleant_instru",
     label: "Suppléant Com' Instru",
-    description: "Mêmes droits que l'élu sur les instruments, sans être au bureau.",
+    description: "Au bureau, avec les mêmes droits que l'élu sur les instruments.",
   },
   {
     key: "elu_tresorerie",
@@ -30,8 +30,8 @@ const PERSONAS = [
   },
   {
     key: "bureau",
-    label: "Bureau",
-    description: "Gère les membres, les saisons, les rôles et les commissions. Consulte les instruments.",
+    label: "Élu Com' Communication (Bureau)",
+    description: "Comme tout le bureau : gère les membres, les saisons, les rôles et les commissions. Consulte les instruments.",
   },
   {
     key: "admin_site",

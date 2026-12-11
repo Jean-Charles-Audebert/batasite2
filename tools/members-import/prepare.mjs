@@ -209,7 +209,6 @@ ws.eachRow((row, r) => {
   const commissionLabel = text(get(COLS.coprez));
   const commission = commissionOf(commissionLabel);
   if (commission === undefined) note("Commission non reconnue (ignorée)", `${who} : ${commissionLabel}`);
-  if (commission) roles.push("bureau");
 
   members.push({
     row: r,

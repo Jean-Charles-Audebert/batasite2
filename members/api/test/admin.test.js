@@ -200,25 +200,28 @@ test("rôles : attribuer, protéger « Admin du site », rôle secret introuvabl
   const created = await bureau.post("/api/admin/roles").send({ label: "Porte-drapeau", color: "#123456" });
   assert.equal(created.status, 201);
   await bureau.post(`/api/admin/members/${target}/roles`).send({ role: created.body.key });
-  assert.equal((await bureau.delete("/api/admin/roles/bureau")).status, 403, "rôle système protégé");
+  assert.equal((await bureau.delete("/api/admin/roles/meneur")).status, 403, "rôle système protégé");
+  assert.ok(!org.roles.some((r) => r.key === "bureau"), "le bureau vient des commissions, pas d'un rôle");
   assert.equal((await bureau.delete(`/api/admin/roles/${created.body.key}`)).status, 200);
 });
 
-test("commissions : l'élu doit être au bureau ; un nouvel élu rend l'ancien suppléant", async () => {
+test("commissions : y entrer donne les droits du bureau ; un nouvel élu rend l'ancien suppléant", async () => {
   const bureau = await loginAs("bureau");
-  const outsider = await anyActive();
-  const notBureau = await bureau.put(`/api/admin/commissions/instru/members/${outsider}`).send({ level: "elu" });
-  assert.equal(notBureau.status, 409);
+  const member = await idOf("membre");
+  const asMember = await loginAs("membre");
+  assert.equal((await asMember.get("/api/admin/members")).status, 403);
 
-  const tresorier = await idOf("elu_tresorerie"); // membre du bureau
+  assert.equal((await bureau.put(`/api/admin/commissions/costume/members/${member}`).send({ level: "suppleant" })).status, 200);
+  assert.equal((await asMember.get("/api/admin/members")).status, 200, "un suppléant est au bureau");
+  assert.equal((await bureau.delete(`/api/admin/commissions/costume/members/${member}`)).status, 200);
+  assert.equal((await asMember.get("/api/admin/members")).status, 403, "hors commission, plus de droits du bureau");
+
+  const tresorier = await idOf("elu_tresorerie");
   assert.equal((await bureau.put(`/api/admin/commissions/instru/members/${tresorier}`).send({ level: "elu" })).status, 200);
   const instru = (await bureau.get("/api/admin/organisation")).body.commissions.find((c) => c.key === "instru");
   assert.equal(instru.members.find((m) => m.id === tresorier).level, "elu");
   const formerElu = instru.members.find((m) => m.level === "suppleant" && m.displayName === "Clé de 12");
   assert.ok(formerElu, "l'ancien élu devient suppléant");
-
-  // Retirer le rôle bureau à un élu est refusé
-  assert.equal((await bureau.delete(`/api/admin/members/${tresorier}/roles/bureau`)).status, 409);
   assert.equal((await bureau.delete(`/api/admin/commissions/instru/members/${tresorier}`)).status, 200);
 });
 

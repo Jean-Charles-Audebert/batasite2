@@ -157,16 +157,6 @@ const revokeRole = (userId, key, actor) =>
   withTransaction(async (db) => {
     const role = await visibleRole(db, key);
     checkRoleGrant(role, actor);
-    if (key === "bureau") {
-      // Un élu de commission doit rester au bureau
-      const { rows } = await db.query(
-        `SELECT c.label FROM user_commissions uc JOIN commissions c ON c.id = uc.commission_id
-           JOIN seasons s ON s.id = uc.season_id AND s.is_current
-          WHERE uc.user_id = $1 AND uc.level = 'elu'`,
-        [userId]
-      );
-      if (rows.length) throw new HttpError(409, `Élu de la Com' ${rows[0].label} : désignez d'abord un autre élu`);
-    }
     await db.query("DELETE FROM user_roles WHERE user_id = $1 AND role_id = $2", [userId, role.id]);
     await audit(db, { actorId: actor.id, action: "role.revoke", targetType: "member", targetId: userId, details: { role: key } });
   });
@@ -218,8 +208,8 @@ const deleteRole = (key, actor) =>
   });
 
 /**
- * Place un membre dans une commission (saison en cours) comme élu ou suppléant.
- * L'élu doit être au bureau ; s'il y avait déjà un élu, celui-ci devient suppléant.
+ * Place un membre dans une commission (saison en cours) comme élu ou suppléant :
+ * il entre ainsi au bureau. S'il y avait déjà un élu, celui-ci devient suppléant.
  */
 const setCommissionMember = (commissionKey, userId, level, actor) =>
   withTransaction(async (db) => {
@@ -229,11 +219,6 @@ const setCommissionMember = (commissionKey, userId, level, actor) =>
     if (!season.length) throw new HttpError(409, "Aucune saison en cours");
     await activeMember(db, userId);
     if (level === "elu") {
-      const { rows: bureau } = await db.query(
-        "SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1 AND r.key = 'bureau'",
-        [userId]
-      );
-      if (!bureau.length) throw new HttpError(409, "L'élu d'une commission doit faire partie du bureau");
       await db.query(
         "UPDATE user_commissions SET level = 'suppleant' WHERE commission_id = $1 AND season_id = $2 AND level = 'elu' AND user_id <> $3",
         [c[0].id, season[0].id, userId]

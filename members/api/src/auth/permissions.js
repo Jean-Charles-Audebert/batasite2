@@ -1,6 +1,8 @@
 /**
  * Droits d'un membre = union des permissions de ses rôles
  * et de ses commissions de la saison en cours (élu ou suppléant, mêmes droits).
+ * Le bureau est formé des membres des commissions : chaque commission porte donc
+ * les droits du bureau en plus de ceux de son domaine.
  */
 const { pool } = require("../db/pool");
 const { avatarUrl } = require("../lib/avatars");

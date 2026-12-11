@@ -2,7 +2,7 @@
  * Import initial des données réelles (mise en production), en une seule transaction :
  *  - saison en cours (members-import.json) ;
  *  - parc d'instruments (instruments.json, export Firebase) ;
- *  - membres, adhésions, rôles (meneur, bureau), commissions (élus) et instruments attribués ;
+ *  - membres, adhésions, rôle meneur, commissions (le bureau) et instruments attribués ;
  *  - rôle super admin pour l'adresse donnée, avec un lien d'activation affiché ici (aucun e-mail).
  *
  * Aucun compte n'est activé : les membres ont une adresse mais pas de mot de passe (« à inviter »).
@@ -24,7 +24,7 @@ const { audit } = require("../lib/audit");
 const { PUPITRE_KEYS } = require("../lib/pupitres");
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, "../../data"));
-const ROLE_KEYS = new Set(["meneur", "bureau"]);
+const ROLE_KEYS = new Set(["meneur"]);
 const COMMISSION_KEYS = new Set(["tresorerie", "secretariat", "tour", "evenement", "instru", "costume", "communication"]);
 const INVITATION_DAYS = 7;
 

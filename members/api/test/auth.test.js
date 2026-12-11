@@ -61,7 +61,10 @@ test("les cookies de session sont HttpOnly et SameSite=Strict", async () => {
 const EXPECTED = {
   membre: [],
   meneur: ["instruments.read", "members.read_private"],
-  suppleant_instru: ["instruments.manage", "instruments.read", "repairs.notify"],
+  suppleant_instru: [
+    "instruments.manage", "instruments.read", "members.manage", "members.read_private",
+    "repairs.notify", "roles.manage", "seasons.manage",
+  ],
   elu_instru: [
     "instruments.manage", "instruments.read", "members.manage", "members.read_private",
     "repairs.notify", "roles.manage", "seasons.manage",
@@ -86,7 +89,7 @@ for (const [persona, permissions] of Object.entries(EXPECTED)) {
   });
 }
 
-test("seul le bureau peut modifier les instruments s'il est à la Com' Instru", async () => {
+test("au bureau, seule la Com' Instru modifie les instruments", async () => {
   const bureau = await (await loginAs("bureau")).get("/api/auth/me");
   assert.ok(!bureau.body.member.permissions.includes("instruments.manage"));
   const suppleant = await (await loginAs("suppleant_instru")).get("/api/auth/me");
