@@ -45,6 +45,7 @@ const toForm = (p) => {
   const b = p.birthday;
   form.birthDate = b?.year ? `${b.year}-${pad(b.month)}-${pad(b.day)}` : "";
   form.birthYearPublic = b?.yearPublic ?? true;
+  form.joinedYear = p.joinedYear ? String(p.joinedYear) : "";
   form.notifyEmail = p.preferences?.notifyEmail || "si_non_lu";
   return form;
 };
@@ -93,7 +94,11 @@ export const MyProfilePage = () => {
     setSaving(true);
     setStatus(null);
     try {
-      const { profile: p } = await membersApi.updateMe({ ...form, birthDate: form.birthDate || null });
+      const { profile: p } = await membersApi.updateMe({
+        ...form,
+        birthDate: form.birthDate || null,
+        joinedYear: form.joinedYear ? Number(form.joinedYear) : null,
+      });
       await applyProfile(p, "Profil enregistré");
     } catch (err) {
       setStatus({ type: "error", text: err.message });
@@ -238,6 +243,19 @@ export const MyProfilePage = () => {
             <VisibilityToggle id={`${f.key}-public`} checked={form[f.flag]} onChange={set(f.flag)} />
           </div>
         ))}
+      </div>
+
+      <div className="card">
+        <h2>Batala</h2>
+        <label htmlFor="joinedYear">Année d'arrivée dans l'association</label>
+        <input
+          id="joinedYear"
+          type="number"
+          min={1990}
+          max={new Date().getFullYear()}
+          value={form.joinedYear}
+          onChange={(e) => set("joinedYear")(e.target.value)}
+        />
       </div>
 
       <div className="card">

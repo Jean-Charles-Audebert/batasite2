@@ -135,3 +135,10 @@ test("paiements : recettes de la trésorerie, partiels admis, plafonnés au rest
   assert.deepEqual([res.body.paid, res.body.payments.length], [invoice.total - 100, 1]);
   assert.ok(!(await treasurer.get(`/api/tresorerie/ecritures?exercice=2026-2027`)).body.entries.some((e) => e.id === entryId));
 });
+
+test("une facture émise est définitive : ni suppression, ni modification de son contenu", async () => {
+  const { rows } = await pool.query("SELECT id FROM invoices LIMIT 1");
+  await assert.rejects(pool.query("DELETE FROM invoices WHERE id = $1", [rows[0].id]), /définitive/);
+  await assert.rejects(pool.query("UPDATE invoices SET number = 'X' WHERE id = $1", [rows[0].id]), /définitive/);
+  await assert.rejects(pool.query("DELETE FROM invoice_lines WHERE invoice_id = $1", [rows[0].id]), /définitive/);
+});

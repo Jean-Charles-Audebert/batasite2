@@ -136,6 +136,9 @@ export const QuotesPage = () => {
           ))}
         </select>
       </div>
+      {!can("tour.manage") && (
+        <p className="muted small">Consultation seule : les devis sont créés, modifiés et supprimés par la commission Tour.</p>
+      )}
       {can("tour.manage") &&
         (adding && clients.length ? (
           <NewQuote clients={clients} clientId={clientId} onCancel={() => setAdding(false)} />
