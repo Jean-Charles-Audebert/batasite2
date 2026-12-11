@@ -32,6 +32,7 @@ import { LoansPage } from "./pages/costumes/LoansPage";
 import { CostumesOverviewPage } from "./pages/costumes/CostumesOverviewPage";
 import { TreasurySettingsPage } from "./pages/treasury/TreasurySettingsPage";
 import { EntriesPage } from "./pages/treasury/EntriesPage";
+import { SummaryPage } from "./pages/treasury/SummaryPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -87,6 +88,14 @@ export const App = () => (
             element={
               <RequirePermission permission="treasury.read">
                 <EntriesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="gestion/tresorerie/bilan"
+            element={
+              <RequirePermission permission="treasury.read">
+                <SummaryPage />
               </RequirePermission>
             }
           />

@@ -2241,3 +2241,69 @@ input[type="color"] {
 .dues-amount input {
   max-width: 7rem;
 }
+
+.breakdown,
+.months {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.breakdown li + li {
+  margin-top: 0.6rem;
+}
+
+.breakdown-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.breakdown-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  margin-top: 0.2rem;
+}
+
+.breakdown-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.bar-recette {
+  background: #2e8b57;
+}
+
+.bar-depense {
+  background: var(--red);
+}
+
+.months li {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+
+.months-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.months-bars .breakdown-bar {
+  height: 0.45rem;
+  min-width: 1px;
+}
+
+.legend {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  vertical-align: middle;
+}

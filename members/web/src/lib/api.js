@@ -170,14 +170,16 @@ export const eventsApi = {
   updateSeries: (id, changes) => api("PATCH", `/events/series/${id}`, changes),
 };
 
+// Paramètres de recherche sans les valeurs vides
+const toQuery = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v));
+
 export const treasuryApi = {
   references: () => api("GET", "/tresorerie/referentiel"),
   saveCategory: (id, data) => (id ? api("PATCH", `/tresorerie/categories/${id}`, data) : api("POST", "/tresorerie/categories", data)),
   saveMethod: (id, data) => (id ? api("PATCH", `/tresorerie/modes/${id}`, data) : api("POST", "/tresorerie/modes", data)),
-  entries: (filters) => {
-    const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
-    return api("GET", `/tresorerie/ecritures?${query}`);
-  },
+  entries: (filters) => api("GET", `/tresorerie/ecritures?${toQuery(filters)}`),
+  summary: (filters) => api("GET", `/tresorerie/ecritures/bilan?${toQuery(filters)}`),
+  csvUrl: (filters) => `/api/tresorerie/ecritures/export.csv?${toQuery(filters)}`,
   createEntry: (data) => api("POST", "/tresorerie/ecritures", data),
   updateEntry: (id, data) => api("PATCH", `/tresorerie/ecritures/${id}`, data),
   deleteEntry: (id) => api("DELETE", `/tresorerie/ecritures/${id}`),

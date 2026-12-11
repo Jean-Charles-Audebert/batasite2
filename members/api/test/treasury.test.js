@@ -213,3 +213,36 @@ test("cotisations : la recette suit l'adhésion et le montant de la saison, et n
   assert.equal(await findEntry(), undefined);
   await tresorerie.patch(`/api/admin/seasons/${current.id}`).send({ duesAmount: current.duesAmount });
 });
+
+test("bilan de l'exercice : répartitions en % cohérentes et export CSV protégé contre les formules", async () => {
+  const bureau = await loginAs("bureau");
+  const year = (await bureau.get("/api/tresorerie/referentiel")).body.fiscalYear.current;
+  const previous = `${Number(year.slice(0, 4)) - 1}-${year.slice(0, 4)}`;
+  const report = (await bureau.get(`/api/tresorerie/ecritures/bilan?exercice=${previous}`)).body;
+  const sum = (list) => Math.round(list.reduce((t, g) => t + g.amount, 0) * 100) / 100;
+  assert.equal(sum(report.recettes.byCategory), report.totals.recettes.reglee);
+  assert.equal(sum(report.depenses.byCommission), report.totals.depenses.reglee);
+  const percents = report.depenses.byCategory.reduce((t, g) => t + g.percent, 0);
+  assert.ok(Math.abs(percents - 100) < 1, `total des % : ${percents}`);
+  assert.equal(report.months.length, 12);
+  assert.equal(report.months[0].month, `${previous.slice(0, 4)}-10`);
+  assert.equal(sum(report.months.map((m) => ({ amount: m.recettes }))), report.totals.recettes.reglee);
+
+  const tresorerie = await loginAs("elu_tresorerie");
+  const entry = (
+    await tresorerie
+      .post("/api/tresorerie/ecritures")
+      .send({ kind: "depense", label: '=HYPERLINK("x");test', amount: 3.5, dueOn: `${year.slice(0, 4)}-12-01` })
+  ).body;
+  const res = await bureau.get(`/api/tresorerie/ecritures/export.csv?exercice=${year}&type=depense`).buffer(true);
+  assert.equal(res.status, 200);
+  assert.match(res.headers["content-type"], /^text\/csv/);
+  // Le BOM (pour Excel) peut être retiré au décodage du texte
+  const csv = res.text.replace(/^\uFEFF/, "");
+  assert.ok(csv.startsWith("Date;Statut;Type;Libellé"));
+  assert.ok(csv.includes(`"'=HYPERLINK(""x"");test"`));
+  assert.ok(csv.includes(";-3,50;"));
+  assert.ok(!csv.includes(";Recette;"));
+  assert.equal((await (await loginAs("membre")).get("/api/tresorerie/ecritures/export.csv")).status, 403);
+  await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`);
+});

@@ -5,6 +5,7 @@ const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const entries = require("../treasury/entries");
 const attachments = require("../treasury/attachments");
+const summary = require("../treasury/summary");
 const { receiveDocument, prepareDocument } = require("../lib/documentUpload");
 const { fiscalYearOf, isFiscalYear } = require("../treasury/fiscalYear");
 
@@ -52,20 +53,36 @@ const filterSchema = Joi.object({
 const entryId = (req) => parseId(req.params.id, "Écriture introuvable");
 const blankNotes = (data) => ("notes" in data && !data.notes ? { ...data, notes: null } : data);
 
+// Exercice (l'exercice en cours par défaut) et filtres de la requête
+const readFilters = (req) => {
+  const q = validate(filterSchema, req.query);
+  const fiscalYear = q.exercice || fiscalYearOf(new Date());
+  if (!isFiscalYear(fiscalYear)) throw new HttpError(400, "Exercice invalide");
+  return [fiscalYear, { kind: q.type, commissionId: q.commission, categoryId: q.categorie, status: q.statut }];
+};
+
 router.get(
   "/",
+  handle(async (req, res) => res.json(await entries.listEntries(...readFilters(req)))),
+);
+
+// Bilan : totaux, répartitions en %, mois par mois
+router.get(
+  "/bilan",
+  handle(async (req, res) => res.json(await summary.getSummary(...readFilters(req)))),
+);
+
+// Export CSV des écritures filtrées (ouvert directement par le tableur)
+router.get(
+  "/export.csv",
   handle(async (req, res) => {
-    const q = validate(filterSchema, req.query);
-    const fiscalYear = q.exercice || fiscalYearOf(new Date());
-    if (!isFiscalYear(fiscalYear)) throw new HttpError(400, "Exercice invalide");
-    res.json(
-      await entries.listEntries(fiscalYear, {
-        kind: q.type,
-        commissionId: q.commission,
-        categoryId: q.categorie,
-        status: q.statut,
-      }),
-    );
+    const [fiscalYear, filters] = readFilters(req);
+    res.set({
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="tresorerie-${fiscalYear}.csv"`,
+      "Cache-Control": "no-store",
+    });
+    res.send(await summary.entriesCsv(fiscalYear, filters));
   }),
 );
 
