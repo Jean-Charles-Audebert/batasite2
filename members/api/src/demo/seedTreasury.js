@@ -162,6 +162,36 @@ const seedDues = async (db) => {
   return rows.length;
 };
 
+// Virements internes de chaque exercice : [mois depuis le début, jour, de, vers, montant, libellé]
+const TRANSFERS = [
+  [0, 2, "Compte courant", "Livret d'épargne", 300, "Épargne trimestrielle"],
+  [1, 20, "Caisse", "Compte courant", 800, "Dépôt des espèces à la banque"],
+  [3, 2, "Compte courant", "Livret d'épargne", 300, "Épargne trimestrielle"],
+  [6, 2, "Compte courant", "Livret d'épargne", 300, "Épargne trimestrielle"],
+  [7, 15, "Caisse", "Compte courant", 800, "Dépôt des espèces à la banque"],
+  [9, 2, "Compte courant", "Livret d'épargne", 300, "Épargne trimestrielle"],
+];
+
+// Virements passés de l'exercice précédent et de l'exercice en cours
+const seedTransfers = async (db) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const current = Number(fiscalYearOf(today).slice(0, 4));
+  let count = 0;
+  for (const first of [current - 1, current]) {
+    for (const [months, day, from, to, amount, label] of TRANSFERS) {
+      const date = dateOf(first, months, day);
+      if (date > today) continue;
+      await db.query(
+        `INSERT INTO treasury_transfers (from_account_id, to_account_id, amount, day, label)
+         SELECT f.id, t.id, $3, $4, $5 FROM treasury_accounts f, treasury_accounts t WHERE f.label = $1 AND t.label = $2`,
+        [from, to, amount, date, label],
+      );
+      count += 1;
+    }
+  }
+  return count;
+};
+
 const seedTreasury = async (db) => {
   await db.query("TRUNCATE payment_methods, treasury_accounts RESTART IDENTITY CASCADE");
   const openingOn = `${Number(fiscalYearOf(new Date().toISOString().slice(0, 10)).slice(0, 4)) - 1}-${String(config.fiscalYearStartMonth).padStart(2, "0")}-01`;
@@ -182,7 +212,8 @@ const seedTreasury = async (db) => {
   }
   const entries = await seedEntries(db);
   const dues = await seedDues(db);
-  return { categories: CATEGORIES.length, entries, receipts: await seedReceipts(db), dues };
+  const transfers = await seedTransfers(db);
+  return { categories: CATEGORIES.length, entries, receipts: await seedReceipts(db), dues, transfers };
 };
 
 module.exports = { seedTreasury };

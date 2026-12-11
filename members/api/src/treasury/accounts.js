@@ -10,14 +10,17 @@ const { boundsOf } = require("./fiscalYear");
 
 const round = (n) => Math.round(Number(n) * 100) / 100;
 
-// Mouvements réglés de chaque compte : montant signé (recette +, dépense −) et nature
+// Mouvements de chaque compte : écritures réglées (recette +, dépense −) et virements internes (reçu +, émis −)
 const MOVES = `
   SELECT account_id, paid_on AS day, CASE WHEN kind = 'recette' THEN amount ELSE -amount END AS amount, kind
-    FROM treasury_entries WHERE status = 'reglee'`;
+    FROM treasury_entries WHERE status = 'reglee'
+  UNION ALL SELECT to_account_id, day, amount, 'virement' FROM treasury_transfers
+  UNION ALL SELECT from_account_id, day, -amount, 'virement' FROM treasury_transfers`;
 
 /**
  * Comptes avec, sur l'exercice : solde de départ (au début de l'exercice, ou à l'ouverture du compte si elle est
- * postérieure), recettes et dépenses réglées, solde de fin (à la fin de l'exercice, ou aujourd'hui pour l'exercice en cours).
+ * postérieure), recettes et dépenses réglées, virements internes (solde net), solde de fin (à la fin de l'exercice,
+ * ou aujourd'hui pour l'exercice en cours), et la liste des virements de l'exercice.
  */
 const listAccounts = async (fiscalYear) => {
   const { start, end } = boundsOf(fiscalYear);
@@ -26,7 +29,8 @@ const listAccounts = async (fiscalYear) => {
             to_char(greatest(a.opening_on, $1::date), 'YYYY-MM-DD') AS from_day,
             a.opening_balance + coalesce(sum(m.amount) FILTER (WHERE m.day < $1), 0) AS start_balance,
             coalesce(sum(m.amount) FILTER (WHERE m.day BETWEEN $1 AND $2 AND m.kind = 'recette'), 0) AS recettes,
-            coalesce(-sum(m.amount) FILTER (WHERE m.day BETWEEN $1 AND $2 AND m.kind = 'depense'), 0) AS depenses
+            coalesce(-sum(m.amount) FILTER (WHERE m.day BETWEEN $1 AND $2 AND m.kind = 'depense'), 0) AS depenses,
+            coalesce(sum(m.amount) FILTER (WHERE m.day BETWEEN $1 AND $2 AND m.kind = 'virement'), 0) AS transfers
        FROM treasury_accounts a
        LEFT JOIN (${MOVES}) m ON m.account_id = a.id AND m.day >= a.opening_on
       GROUP BY a.id
@@ -37,6 +41,7 @@ const listAccounts = async (fiscalYear) => {
     const startBalance = round(a.start_balance);
     const recettes = round(a.recettes);
     const depenses = round(a.depenses);
+    const transfers = round(a.transfers);
     return {
       id: a.id,
       label: a.label,
@@ -50,16 +55,33 @@ const listAccounts = async (fiscalYear) => {
       startBalance,
       recettes,
       depenses,
-      endBalance: round(startBalance + recettes - depenses),
+      transfers,
+      endBalance: round(startBalance + recettes - depenses + transfers),
     };
   });
   const active = accounts.filter((a) => a.inYear);
   const sum = (key) => round(active.reduce((t, a) => t + a[key], 0));
+  const { rows: transfers } = await pool.query(
+    `SELECT t.id, to_char(t.day, 'YYYY-MM-DD') AS day, t.amount, t.label, f.label AS from_label, d.label AS to_label
+       FROM treasury_transfers t
+       JOIN treasury_accounts f ON f.id = t.from_account_id
+       JOIN treasury_accounts d ON d.id = t.to_account_id
+      WHERE t.day BETWEEN $1 AND $2 ORDER BY t.day DESC, t.id DESC`,
+    [start, end],
+  );
   return {
     fiscalYear,
     start,
     end,
     accounts,
+    transfers: transfers.map((t) => ({
+      id: t.id,
+      day: t.day,
+      amount: round(t.amount),
+      label: t.label,
+      from: t.from_label,
+      to: t.to_label,
+    })),
     totals: {
       startBalance: sum("startBalance"),
       recettes: sum("recettes"),

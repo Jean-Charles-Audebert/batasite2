@@ -4,6 +4,7 @@ const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const references = require("../treasury/references");
 const accounts = require("../treasury/accounts");
+const transfers = require("../treasury/transfers");
 const { HttpError } = require("../../../../shared/http");
 const { fiscalYearOf, isFiscalYear } = require("../treasury/fiscalYear");
 
@@ -112,6 +113,35 @@ router.patch(
   handle(async (req, res) => {
     await accounts.saveAccount(parseId(req.params.id, "Compte introuvable"), validate(accountUpdate, req.body), req.member);
     res.json(await references.getReferences());
+  }),
+);
+
+// Virements internes entre comptes
+const transferSchema = Joi.object({
+  fromAccountId: Joi.number().integer().positive().required(),
+  toAccountId: Joi.number().integer().positive().required(),
+  amount: Joi.number().positive().precision(2).max(99999999).required(),
+  day: Joi.string()
+    .pattern(/^\d{4}-\d{2}-\d{2}$/)
+    .required(),
+  label: Joi.string().trim().max(160).allow(""),
+});
+
+router.post(
+  "/virements",
+  canManage,
+  handle(async (req, res) => {
+    await transfers.createTransfer(validate(transferSchema, req.body), req.member);
+    res.status(201).end();
+  }),
+);
+
+router.delete(
+  "/virements/:id",
+  canManage,
+  handle(async (req, res) => {
+    await transfers.deleteTransfer(parseId(req.params.id, "Virement introuvable"), req.member);
+    res.status(204).end();
   }),
 );
 

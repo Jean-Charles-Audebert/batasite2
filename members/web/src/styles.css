@@ -2331,3 +2331,11 @@ input[type="color"] {
 .account-form {
   margin: 0.5rem 0;
 }
+
+.transfer-list {
+  margin-top: 0.6rem;
+}
+
+.transfer-list .reference-row {
+  flex-wrap: nowrap;
+}

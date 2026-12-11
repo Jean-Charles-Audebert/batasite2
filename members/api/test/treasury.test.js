@@ -313,3 +313,44 @@ test("comptes : solde d'ouverture, règlement sur un compte, soldes reportés d'
   await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`);
   assert.equal((await tresorerie.patch(`/api/tresorerie/comptes/${fund.id}`).send({ archived: true })).status, 200);
 });
+
+test("virements internes : déplacent l'argent entre comptes sans changer le total ni le bilan", async () => {
+  const tresorerie = await loginAs("elu_tresorerie");
+  const ref = (await tresorerie.get("/api/tresorerie/referentiel")).body;
+  const year = ref.fiscalYear.current;
+  const [from, to] = ref.accounts.filter((a) => !a.archived);
+  const day = (await tresorerie.get(`/api/tresorerie/comptes?exercice=${year}`)).body.start;
+  const before = (await tresorerie.get(`/api/tresorerie/comptes?exercice=${year}`)).body;
+  const summary = (await tresorerie.get(`/api/tresorerie/ecritures/bilan?exercice=${year}`)).body.totals;
+
+  const send = (body) =>
+    tresorerie.post("/api/tresorerie/virements").send({ fromAccountId: from.id, toAccountId: to.id, amount: 150, day, ...body });
+  assert.equal((await send({ toAccountId: from.id })).status, 400);
+  assert.equal((await send({ day: "1990-01-01" })).status, 400);
+  assert.equal(
+    (
+      await (
+        await loginAs("bureau")
+      )
+        .post("/api/tresorerie/virements")
+        .send({ fromAccountId: from.id, toAccountId: to.id, amount: 1, day })
+    ).status,
+    403,
+  );
+  assert.equal((await send({ label: "Mise de côté" })).status, 201);
+
+  const after = (await tresorerie.get(`/api/tresorerie/comptes?exercice=${year}`)).body;
+  const delta = (id) => after.accounts.find((a) => a.id === id).endBalance - before.accounts.find((a) => a.id === id).endBalance;
+  assert.deepEqual([delta(from.id), delta(to.id)], [-150, 150]);
+  assert.equal(after.totals.endBalance, before.totals.endBalance);
+  assert.deepEqual((await tresorerie.get(`/api/tresorerie/ecritures/bilan?exercice=${year}`)).body.totals, summary);
+  const transfer = after.transfers.find((t) => t.label === "Mise de côté");
+  assert.deepEqual([transfer.from, transfer.to, transfer.amount], [from.label, to.label, 150]);
+
+  assert.equal((await tresorerie.delete(`/api/tresorerie/virements/${transfer.id}`)).status, 204);
+  assert.equal(
+    (await tresorerie.get(`/api/tresorerie/comptes?exercice=${year}`)).body.totals.endBalance,
+    before.totals.endBalance,
+  );
+  assert.equal((await tresorerie.delete(`/api/tresorerie/virements/${transfer.id}`)).status, 404);
+});
