@@ -1,0 +1,173 @@
+/**
+ * Écritures de la trésorerie : recettes et dépenses d'un exercice, « prévues » puis « réglées ».
+ * La catégorie doit convenir au type d'écriture ; sa commission est reprise si aucune n'est indiquée.
+ */
+const { HttpError } = require("../../../../shared/http");
+const { pool, withTransaction } = require("../db/pool");
+const { audit } = require("../lib/audit");
+const { boundsOf } = require("./fiscalYear");
+
+const COLUMNS = {
+  kind: "kind",
+  label: "label",
+  amount: "amount",
+  commissionId: "commission_id",
+  categoryId: "category_id",
+  dueOn: "due_on",
+  notes: "notes",
+};
+
+const SELECT = `
+  SELECT e.*, to_char(e.due_on, 'YYYY-MM-DD') AS due_day, to_char(e.paid_on, 'YYYY-MM-DD') AS paid_day,
+         c.label AS commission, k.label AS category, m.label AS payment_method
+    FROM treasury_entries e
+    LEFT JOIN commissions c ON c.id = e.commission_id
+    LEFT JOIN treasury_categories k ON k.id = e.category_id
+    LEFT JOIN payment_methods m ON m.id = e.payment_method_id`;
+
+const toEntry = (r) => ({
+  id: r.id,
+  kind: r.kind,
+  label: r.label,
+  amount: Number(r.amount),
+  commission: r.commission_id ? { id: r.commission_id, label: r.commission } : null,
+  category: r.category_id ? { id: r.category_id, label: r.category } : null,
+  dueOn: r.due_day,
+  status: r.status,
+  paidOn: r.paid_day,
+  paymentMethod: r.payment_method_id ? { id: r.payment_method_id, label: r.payment_method } : null,
+  reference: r.reference,
+  notes: r.notes,
+});
+
+const round = (n) => Math.round(n * 100) / 100;
+
+// Totaux : réglé et prévu, par type, et solde de ce qui est réglé
+const totalsOf = (entries) => {
+  const sum = (kind, status) =>
+    round(entries.filter((e) => e.kind === kind && e.status === status).reduce((total, e) => total + e.amount, 0));
+  const totals = {
+    recettes: { reglee: sum("recette", "reglee"), prevue: sum("recette", "prevue") },
+    depenses: { reglee: sum("depense", "reglee"), prevue: sum("depense", "prevue") },
+  };
+  totals.solde = round(totals.recettes.reglee - totals.depenses.reglee);
+  totals.soldePrevu = round(totals.solde + totals.recettes.prevue - totals.depenses.prevue);
+  return totals;
+};
+
+/**
+ * Écritures d'un exercice (les plus récentes d'abord), avec filtres facultatifs : type, commission, catégorie, statut.
+ * Les totaux portent sur les écritures filtrées.
+ */
+const listEntries = async (fiscalYear, filters = {}) => {
+  const { start, end } = boundsOf(fiscalYear);
+  const { rows } = await pool.query(
+    `${SELECT}
+      WHERE coalesce(e.paid_on, e.due_on) BETWEEN $1 AND $2
+        AND ($3::text IS NULL OR e.kind = $3) AND ($4::int IS NULL OR e.commission_id = $4)
+        AND ($5::int IS NULL OR e.category_id = $5) AND ($6::text IS NULL OR e.status = $6)
+      ORDER BY coalesce(e.paid_on, e.due_on) DESC, e.id DESC`,
+    [start, end, filters.kind || null, filters.commissionId || null, filters.categoryId || null, filters.status || null],
+  );
+  const entries = rows.map(toEntry);
+  return { fiscalYear, start, end, entries, totals: totalsOf(entries) };
+};
+
+const getEntry = async (id, db = pool) => {
+  const { rows } = await db.query(`${SELECT} WHERE e.id = $1`, [id]);
+  if (!rows.length) throw new HttpError(404, "Écriture introuvable");
+  return toEntry(rows[0]);
+};
+
+// Vérifie la catégorie (existante, active, du bon type) et en reprend la commission au besoin
+const withCategory = async (db, data, kind) => {
+  if (!data.categoryId) return data;
+  const { rows } = await db.query("SELECT kind, commission_id, archived FROM treasury_categories WHERE id = $1", [
+    data.categoryId,
+  ]);
+  const category = rows[0];
+  if (!category || category.archived) throw new HttpError(400, "Catégorie inconnue ou archivée");
+  if (category.kind !== "les_deux" && category.kind !== kind) {
+    throw new HttpError(400, `Cette catégorie est réservée aux ${category.kind === "recette" ? "recettes" : "dépenses"}`);
+  }
+  return "commissionId" in data ? data : { ...data, commissionId: category.commission_id };
+};
+
+const createEntry = (input, actor) =>
+  withTransaction(async (db) => {
+    const data = await withCategory(db, input, input.kind);
+    const keys = Object.keys(COLUMNS).filter((k) => k in data);
+    const { rows } = await db.query(
+      `INSERT INTO treasury_entries (${keys.map((k) => COLUMNS[k]).join(", ")}, created_by)
+       VALUES (${keys.map((_, i) => `$${i + 1}`).join(", ")}, $${keys.length + 1}) RETURNING id`,
+      [...keys.map((k) => data[k]), actor.id],
+    );
+    await audit(db, {
+      actorId: actor.id,
+      action: "treasury.entry.create",
+      targetType: "treasury_entry",
+      targetId: rows[0].id,
+      details: data,
+    });
+    return getEntry(rows[0].id, db);
+  });
+
+const updateEntry = (id, input, actor) =>
+  withTransaction(async (db) => {
+    const current = await getEntry(id, db);
+    const changes = await withCategory(db, input, input.kind || current.kind);
+    const keys = Object.keys(COLUMNS).filter((k) => k in changes);
+    await db.query(
+      `UPDATE treasury_entries SET ${keys.map((k, i) => `${COLUMNS[k]} = $${i + 1}`).join(", ")}, updated_at = now()
+        WHERE id = $${keys.length + 1}`,
+      [...keys.map((k) => changes[k]), id],
+    );
+    await audit(db, {
+      actorId: actor.id,
+      action: "treasury.entry.update",
+      targetType: "treasury_entry",
+      targetId: id,
+      details: changes,
+    });
+    return getEntry(id, db);
+  });
+
+const deleteEntry = (id, actor) =>
+  withTransaction(async (db) => {
+    const entry = await getEntry(id, db);
+    await db.query("DELETE FROM treasury_entries WHERE id = $1", [id]);
+    await audit(db, {
+      actorId: actor.id,
+      action: "treasury.entry.delete",
+      targetType: "treasury_entry",
+      targetId: id,
+      details: { label: entry.label, amount: entry.amount, kind: entry.kind, status: entry.status },
+    });
+  });
+
+// Enregistre le règlement (date, mode, référence) : l'écriture passe à « réglée » ; sans règlement, elle redevient « prévue »
+const settleEntry = (id, payment, actor) =>
+  withTransaction(async (db) => {
+    await getEntry(id, db);
+    if (payment) {
+      const { rows } = await db.query("SELECT archived FROM payment_methods WHERE id = $1", [payment.paymentMethodId]);
+      if (!rows.length || rows[0].archived) throw new HttpError(400, "Mode de paiement inconnu ou archivé");
+    }
+    await db.query(
+      `UPDATE treasury_entries SET status = $1, paid_on = $2, payment_method_id = $3, reference = $4, updated_at = now()
+        WHERE id = $5`,
+      payment
+        ? ["reglee", payment.paidOn, payment.paymentMethodId, payment.reference || null, id]
+        : ["prevue", null, null, null, id],
+    );
+    await audit(db, {
+      actorId: actor.id,
+      action: payment ? "treasury.entry.settle" : "treasury.entry.unsettle",
+      targetType: "treasury_entry",
+      targetId: id,
+      details: payment || {},
+    });
+    return getEntry(id, db);
+  });
+
+module.exports = { listEntries, getEntry, createEntry, updateEntry, deleteEntry, settleEntry };

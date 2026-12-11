@@ -53,11 +53,15 @@ test("le bureau consulte le référentiel ; seule la Trésorerie le modifie ; un
 
   const tresorerie = await loginAs("elu_tresorerie");
   const costume = ref.commissions.find((c) => c.key === "costume");
-  let res = await tresorerie.post("/api/tresorerie/categories").send({ label: "Retouches", kind: "depense", commissionId: costume.id });
+  let res = await tresorerie
+    .post("/api/tresorerie/categories")
+    .send({ label: "Retouches", kind: "depense", commissionId: costume.id });
   assert.equal(res.status, 201);
   const created = res.body.categories.find((c) => c.label === "Retouches");
   assert.equal(created.commissionId, costume.id);
-  res = await tresorerie.post("/api/tresorerie/categories").send({ label: "retouches", kind: "depense", commissionId: costume.id });
+  res = await tresorerie
+    .post("/api/tresorerie/categories")
+    .send({ label: "retouches", kind: "depense", commissionId: costume.id });
   assert.equal(res.status, 409);
   res = await tresorerie.patch(`/api/tresorerie/categories/${created.id}`).send({ archived: true });
   assert.equal(res.body.categories.find((c) => c.id === created.id).archived, true);
@@ -65,4 +69,52 @@ test("le bureau consulte le référentiel ; seule la Trésorerie le modifie ; un
   res = await tresorerie.post("/api/tresorerie/modes").send({ label: "Chèque vacances" });
   assert.equal(res.status, 201);
   assert.equal((await tresorerie.post("/api/tresorerie/modes").send({ label: "Chèque vacances" })).status, 409);
+});
+
+test("écritures : saisie prévue, règlement, filtres et totaux de l'exercice", async () => {
+  const tresorerie = await loginAs("elu_tresorerie");
+  const ref = (await tresorerie.get("/api/tresorerie/referentiel")).body;
+  const repairs = ref.categories.find((c) => c.label === "Réparations");
+  const cheque = ref.paymentMethods.find((m) => m.label === "Chèque");
+  const year = ref.fiscalYear.current;
+  const dueOn = `${year.slice(5)}-03-15`;
+
+  // Une catégorie de dépense est refusée pour une recette ; la commission vient de la catégorie
+  let res = await tresorerie
+    .post("/api/tresorerie/ecritures")
+    .send({ kind: "recette", label: "Erreur", amount: 10, categoryId: repairs.id, dueOn });
+  assert.equal(res.status, 400);
+  res = await tresorerie
+    .post("/api/tresorerie/ecritures")
+    .send({ kind: "depense", label: "Fût de surdo", amount: 120.5, categoryId: repairs.id, dueOn });
+  assert.equal(res.status, 201);
+  const entry = res.body;
+  assert.equal(entry.status, "prevue");
+  assert.equal(entry.commission.id, repairs.commissionId);
+
+  const before = (await tresorerie.get(`/api/tresorerie/ecritures?exercice=${year}`)).body;
+  assert.ok(before.entries.some((e) => e.id === entry.id));
+
+  res = await tresorerie
+    .put(`/api/tresorerie/ecritures/${entry.id}/reglement`)
+    .send({ paidOn: dueOn, paymentMethodId: cheque.id, reference: "0001234" });
+  assert.equal(res.body.status, "reglee");
+  assert.equal(res.body.paymentMethod.label, "Chèque");
+  const after = (await tresorerie.get(`/api/tresorerie/ecritures?exercice=${year}`)).body;
+  assert.equal(after.totals.depenses.reglee, Math.round((before.totals.depenses.reglee + 120.5) * 100) / 100);
+  assert.equal(after.totals.depenses.prevue, Math.round((before.totals.depenses.prevue - 120.5) * 100) / 100);
+
+  const filtered = (await tresorerie.get(`/api/tresorerie/ecritures?exercice=${year}&categorie=${repairs.id}&statut=reglee`))
+    .body;
+  assert.ok(filtered.entries.every((e) => e.category.id === repairs.id && e.status === "reglee"));
+
+  // Le bureau consulte sans pouvoir modifier ; annulation du règlement puis suppression
+  const bureau = await loginAs("bureau");
+  assert.equal((await bureau.get(`/api/tresorerie/ecritures/${entry.id}`)).status, 200);
+  assert.equal((await bureau.delete(`/api/tresorerie/ecritures/${entry.id}`)).status, 403);
+  res = await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}/reglement`);
+  assert.equal(res.body.status, "prevue");
+  assert.equal(res.body.paidOn, null);
+  assert.equal((await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`)).status, 204);
+  assert.equal((await tresorerie.get(`/api/tresorerie/ecritures/${entry.id}`)).status, 404);
 });

@@ -11,7 +11,7 @@ export const AdminNav = () => {
       </NavLink>
       <NavLink to="/gestion/saisons">Saisons</NavLink>
       <NavLink to="/gestion/roles">Rôles et commissions</NavLink>
-      {can("treasury.read") && <NavLink to="/gestion/tresorerie/reglages">Trésorerie</NavLink>}
+      {can("treasury.read") && <NavLink to="/gestion/tresorerie">Trésorerie</NavLink>}
     </nav>
   );
 };

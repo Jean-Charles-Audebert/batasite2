@@ -174,6 +174,15 @@ export const treasuryApi = {
   references: () => api("GET", "/tresorerie/referentiel"),
   saveCategory: (id, data) => (id ? api("PATCH", `/tresorerie/categories/${id}`, data) : api("POST", "/tresorerie/categories", data)),
   saveMethod: (id, data) => (id ? api("PATCH", `/tresorerie/modes/${id}`, data) : api("POST", "/tresorerie/modes", data)),
+  entries: (filters) => {
+    const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
+    return api("GET", `/tresorerie/ecritures?${query}`);
+  },
+  createEntry: (data) => api("POST", "/tresorerie/ecritures", data),
+  updateEntry: (id, data) => api("PATCH", `/tresorerie/ecritures/${id}`, data),
+  deleteEntry: (id) => api("DELETE", `/tresorerie/ecritures/${id}`),
+  settle: (id, data) => api("PUT", `/tresorerie/ecritures/${id}/reglement`, data),
+  unsettle: (id) => api("DELETE", `/tresorerie/ecritures/${id}/reglement`),
 };
 
 export const adminApi = {

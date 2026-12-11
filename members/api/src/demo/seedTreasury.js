@@ -1,6 +1,10 @@
 /**
- * Jeu de démo de la trésorerie : modes de paiement d'origine et catégories par commission (fictives mais réalistes).
+ * Jeu de démo de la trésorerie : modes de paiement d'origine, catégories par commission et écritures
+ * de l'exercice précédent et de l'exercice en cours (fictives mais réalistes, datées par rapport à aujourd'hui).
  */
+const { config } = require("../config");
+const { fiscalYearOf } = require("../treasury/fiscalYear");
+
 // [commission, libellé, type]
 const CATEGORIES = [
   ["tresorerie", "Cotisations", "recette"],
@@ -21,6 +25,72 @@ const CATEGORIES = [
 // Modes de paiement remis à leur état d'origine (les mêmes que la migration 027)
 const PAYMENT_METHODS = ["Virement", "Chèque", "Espèces", "Carte bancaire", "Paiement en ligne"];
 
+// [mois depuis le début de l'exercice, jour, libellé, montant, catégorie, mode de paiement]
+const ENTRIES = [
+  [0, 5, "Assurance responsabilité civile", 412, "Assurance", "Virement"],
+  [0, 18, "Peaux de caisses claires (lot de 6)", 186.4, "Achat de matériel", "Carte bancaire"],
+  [1, 3, "Frais de tenue de compte", 9.5, "Frais bancaires", "Virement"],
+  [1, 22, "Cachet : fête de quartier de Ville-Exemple", 450, "Cachets de prestations", "Chèque"],
+  [2, 8, "Flyers du stage de percussions", 74.9, "Impression et affiches", "Carte bancaire"],
+  [2, 14, "Buvette du stage de percussions", 312.5, "Buvette", "Espèces"],
+  [2, 14, "Courses de la buvette", 128.3, "Repas et boissons", "Carte bancaire"],
+  [3, 10, "Subvention de fonctionnement (mairie)", 1500, "Subventions", "Virement"],
+  [4, 2, "Tissu rouge et noir (12 m)", 143.6, "Tissus et confection", "Carte bancaire"],
+  [4, 20, "Réparation d'une surdo fendue", 95, "Réparations", "Chèque"],
+  [5, 7, "Cachet : carnaval d'Exempleville", 1200, "Cachets de prestations", "Virement"],
+  [5, 7, "Location d'un minibus pour le carnaval", 236, "Déplacements", "Carte bancaire"],
+  [6, 15, "Ramettes et enveloppes", 32.8, "Fournitures", "Carte bancaire"],
+  [7, 21, "Cachet : inauguration de la médiathèque", 600, "Cachets de prestations", "Chèque"],
+  [8, 6, "Affiches du festival d'été", 118, "Impression et affiches", "Virement"],
+  [8, 27, "Buvette de la soirée de fin d'année", 540, "Buvette", "Espèces"],
+  [9, 12, "Cachet : festival de rue de Port-Exemple", 900, "Cachets de prestations", "Virement"],
+  [10, 4, "Baguettes et mailloches", 88.2, "Achat de matériel", "Carte bancaire"],
+  [11, 16, "Frais de tenue de compte", 9.5, "Frais bancaires", "Virement"],
+];
+
+const pad = (n) => String(n).padStart(2, "0");
+
+// Date d'une écriture : l'exercice commençant l'année « first », décalé de « months » mois
+const dateOf = (first, months, day) => {
+  const index = config.fiscalYearStartMonth - 1 + months;
+  return `${first + Math.floor(index / 12)}-${pad((index % 12) + 1)}-${pad(day)}`;
+};
+
+// Les écritures passées sont réglées ; celles à venir restent prévues
+const seedEntries = async (db) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const current = Number(fiscalYearOf(today).slice(0, 4));
+  const { rows: categories } = await db.query("SELECT id, label, commission_id FROM treasury_categories");
+  const { rows: methods } = await db.query("SELECT id, label FROM payment_methods");
+  const byLabel = (list, label) => list.find((x) => x.label === label);
+  let count = 0;
+  for (const first of [current - 1, current]) {
+    for (const [months, day, label, amount, categoryLabel, methodLabel] of ENTRIES) {
+      const category = byLabel(categories, categoryLabel);
+      const kind = CATEGORIES.find(([, l]) => l === categoryLabel)[2];
+      const date = dateOf(first, months, day);
+      const paid = date <= today;
+      await db.query(
+        `INSERT INTO treasury_entries (kind, label, amount, commission_id, category_id, due_on, status, paid_on, payment_method_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          kind,
+          label,
+          amount,
+          category.commission_id,
+          category.id,
+          date,
+          paid ? "reglee" : "prevue",
+          paid ? date : null,
+          paid ? byLabel(methods, methodLabel).id : null,
+        ]
+      );
+      count += 1;
+    }
+  }
+  return count;
+};
+
 const seedTreasury = async (db) => {
   await db.query("TRUNCATE payment_methods RESTART IDENTITY CASCADE");
   for (const label of PAYMENT_METHODS) await db.query("INSERT INTO payment_methods (label) VALUES ($1)", [label]);
@@ -30,7 +100,7 @@ const seedTreasury = async (db) => {
       [commission, label, kind]
     );
   }
-  return { categories: CATEGORIES.length };
+  return { categories: CATEGORIES.length, entries: await seedEntries(db) };
 };
 
 module.exports = { seedTreasury };

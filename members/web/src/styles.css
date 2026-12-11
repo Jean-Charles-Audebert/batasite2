@@ -2128,3 +2128,74 @@ input[type="color"] {
 .row-actions {
   white-space: nowrap;
 }
+
+.treasury-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.treasury-totals > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.treasury-totals strong {
+  font-size: 1.1rem;
+}
+
+.negative {
+  color: var(--red);
+}
+
+.entry-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.entry-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.entry-amount {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.entry-recette .entry-amount {
+  color: #1f7a3a;
+}
+
+.entry-card p {
+  margin: 0.25rem 0;
+}
+
+.entry-notes {
+  font-style: italic;
+}
+
+.entry-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.settle-form {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.treasury-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.treasury-filters select {
+  font-size: 0.9rem;
+  padding: 0.5rem 0.6rem;
+}
