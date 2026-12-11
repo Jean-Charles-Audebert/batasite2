@@ -7,8 +7,7 @@ import { TourNav } from "./TourNav";
 import { shortDay } from "../treasury/money";
 import { ClientForm } from "./ClientForm";
 import { Contacts } from "./Contacts";
-
-const STATUS_LABELS = { a_confirmer: "À confirmer", confirme: "Confirmée", annule: "Annulée", sans_suite: "Sans suite" };
+import { PRESTATION_STATUS } from "./quoteFormat";
 
 /**
  * Fiche d'un client : coordonnées, contacts (dont le principal), prestations passées et à venir.
@@ -105,7 +104,7 @@ export const ClientPage = () => {
                 <Link to={`/agenda/${p.id}`}>{p.title}</Link>
                 <span className="muted small">
                   {" "}
-                  · {shortDay(p.day)} · {STATUS_LABELS[p.status]}
+                  · {shortDay(p.day)} · {PRESTATION_STATUS[p.status]}
                 </span>
               </span>
             </li>

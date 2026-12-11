@@ -62,7 +62,7 @@ test("une prestation à confirmer recueille les dispos ; classée sans suite, el
   const meneur = await loginAs("meneur");
   const fete = await prestation(membre, "Fête de quartier");
   assert.equal(fete.status, "a_confirmer");
-  assert.equal(fete.feeNote, "Au chapeau");
+  assert.equal(fete.feeNote, "Selon devis");
   assert.equal((await membre.put(`/api/events/${fete.id}/reponse`).send({ answer: "present" })).status, 200);
 
   assert.equal((await meneur.patch(`/api/events/${fete.id}`).send({ status: "sans_suite" })).status, 200);

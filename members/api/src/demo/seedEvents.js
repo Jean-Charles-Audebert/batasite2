@@ -41,7 +41,7 @@ const DETAILS = {
     truck: true,
     bureau_notes: "Contrat signé. Facture à envoyer au service animation de la mairie après la prestation.",
   },
-  "Fête de quartier": { meeting_time: "15:30", fee_note: "Au chapeau", costume_top: "T-shirt noir", costume_bottom: "Jean", truck: true },
+  "Fête de quartier": { meeting_time: "15:30", fee_note: "Selon devis", costume_top: "T-shirt noir", costume_bottom: "Jean", truck: true },
   "Marché de Noël": { fee_amount: 200, costume_top: "Pull de Noël", costume_bottom: "Pantalon noir" },
 };
 

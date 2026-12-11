@@ -72,7 +72,12 @@ test("envoi, relances, acceptation ; un devis envoyé est figé ; le bureau cons
   const quote = (
     await tour
       .post("/api/tour/devis")
-      .send({ clientId: agence.id, title: "Gala", lines: [{ label: "Show", quantity: 1, unitPrice: 400 }] })
+      .send({
+        clientId: agence.id,
+        title: "Gala",
+        eventDay: "2027-06-12",
+        lines: [{ label: "Show", quantity: 1, unitPrice: 400 }],
+      })
   ).body;
   assert.equal(
     (await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "accepte" })).status,
@@ -127,11 +132,14 @@ test("envoi, relances, acceptation ; un devis envoyé est figé ; le bureau cons
 test("devis en PDF avec les coordonnées de l'association ; coordonnées modifiables par la Com' Tour seulement", async () => {
   const tour = await loginAs("elu_tour");
   const [sent] = (await tour.get("/api/tour/devis?statut=envoye")).body.quotes;
-  const res = await tour.get(`/api/tour/devis/${sent.id}/pdf`).buffer(true).parse((r, done) => {
-    const chunks = [];
-    r.on("data", (c) => chunks.push(c));
-    r.on("end", () => done(null, Buffer.concat(chunks)));
-  });
+  const res = await tour
+    .get(`/api/tour/devis/${sent.id}/pdf`)
+    .buffer(true)
+    .parse((r, done) => {
+      const chunks = [];
+      r.on("data", (c) => chunks.push(c));
+      r.on("end", () => done(null, Buffer.concat(chunks)));
+    });
   assert.equal(res.status, 200);
   assert.match(res.headers["content-type"], /application\/pdf/);
   assert.match(res.headers["content-disposition"], new RegExp(`${sent.number}\\.pdf`));
@@ -145,4 +153,55 @@ test("devis en PDF avec les coordonnées de l'association ; coordonnées modifia
   const saved = (await tour.patch("/api/tour/association").send({ phone: "05 11 11 11 11", website: "" })).body;
   assert.deepEqual([saved.phone, saved.website, saved.name], ["05 11 11 11 11", null, "Batala Démo"]);
   assert.equal((await (await loginAs("membre")).get(`/api/tour/devis/${sent.id}/pdf`)).status, 403);
+});
+
+test("décision reportée dans l'agenda : confirmée, créée, sans suite ; annuler la décision rétablit la prestation", async () => {
+  const tour = await loginAs("elu_tour");
+  const eventOf = async (id) => (await tour.get(`/api/events/${id}`)).body.event;
+
+  // Devis envoyé rattaché à une prestation « à confirmer » : l'accepter la confirme et reporte le cachet
+  const sent = (await tour.get("/api/tour/devis?statut=envoye")).body.quotes.find((q) => q.event);
+  assert.equal((await eventOf(sent.event.id)).status, "a_confirmer");
+  let res = await tour.put(`/api/tour/devis/${sent.id}/statut`).send({ status: "accepte" });
+  assert.equal(res.body.event.status, "confirme");
+  assert.equal((await eventOf(sent.event.id)).feeAmount, sent.total);
+  res = await tour.put(`/api/tour/devis/${sent.id}/statut`).send({ status: "envoye" });
+  assert.equal(res.body.event.status, "a_confirmer", "annuler l'acceptation");
+
+  // Refusé : la prestation encore à confirmer passe sans suite, et revient si on annule le refus
+  res = await tour.put(`/api/tour/devis/${sent.id}/statut`).send({ status: "refuse" });
+  assert.equal(res.body.event.status, "sans_suite");
+  res = await tour.put(`/api/tour/devis/${sent.id}/statut`).send({ status: "envoye" });
+  assert.equal(res.body.event.status, "a_confirmer");
+
+  // Sans prestation : il faut une date ; l'acceptation crée la prestation confirmée et prévient les membres
+  const mairie = (await tour.get("/api/tour/clients?q=mairie")).body.clients[0];
+  const line = { label: "Déambulation", quantity: 1, unitPrice: 300 };
+  const quote = (
+    await tour
+      .post("/api/tour/devis")
+      .send({ clientId: mairie.id, contactId: mairie.contact.id, title: "Fête du port", lines: [line] })
+  ).body;
+  await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "envoye" });
+  assert.equal(
+    (await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "accepte" })).status,
+    400,
+    "date prévue manquante",
+  );
+  await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "brouillon" });
+  await tour.patch(`/api/tour/devis/${quote.id}`).send({ eventDay: "2027-07-14", place: "Quai Exemple" });
+  await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "envoye" });
+  res = await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "accepte" });
+  assert.equal(res.status, 200);
+  const event = await eventOf(res.body.event.id);
+  assert.deepEqual(
+    [event.kind, event.title, event.status, event.place, event.client.id, event.organizer.id, event.feeAmount],
+    ["prestation", "Fête du port", "confirme", "Quai Exemple", mairie.id, mairie.contact.id, 300],
+  );
+  const { rows } = await pool.query("SELECT count(*)::int AS n FROM notifications WHERE type = 'event.new' AND link = $1", [
+    `/agenda/${event.id}`,
+  ]);
+  assert.ok(rows[0].n > 0, "membres prévenus");
+  res = await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "envoye" });
+  assert.deepEqual([res.body.event.id, res.body.event.status], [event.id, "a_confirmer"], "prestation gardée, à confirmer");
 });

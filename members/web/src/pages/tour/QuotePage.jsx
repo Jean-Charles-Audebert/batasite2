@@ -7,7 +7,7 @@ import { euros, shortDay } from "../treasury/money";
 import { QuoteEditor } from "./QuoteEditor";
 import { QuoteReminders } from "./QuoteReminders";
 import { TourNav } from "./TourNav";
-import { quoteChip } from "./quoteFormat";
+import { PRESTATION_STATUS, quoteChip } from "./quoteFormat";
 
 // Actions possibles selon le statut : [statut visé, libellé, style]
 const ACTIONS = {
@@ -125,6 +125,10 @@ export const QuotePage = () => {
         {quote.event && (
           <p className="small">
             🥁 <Link to={`/agenda/${quote.event.id}`}>{quote.event.title}</Link>
+            <span className="muted">
+              {" "}
+              · {shortDay(quote.event.day)} · {PRESTATION_STATUS[quote.event.status]}
+            </span>
           </p>
         )}
         <p>
@@ -160,6 +164,13 @@ export const QuotePage = () => {
               </button>
             )}
           </div>
+        )}
+        {canManage && quote.status === "envoye" && (
+          <p className="muted small">
+            {quote.event
+              ? "Accepté : la prestation est confirmée dans l'agenda. Refusé : elle passe « sans suite » si elle était à confirmer."
+              : "Accepté : la prestation est ajoutée à l'agenda, confirmée, à la date prévue (14 h, à ajuster)."}
+          </p>
         )}
         {error && (
           <p className="form-error" role="alert">

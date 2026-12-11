@@ -8,6 +8,8 @@ const { pool, withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
 const { config } = require("../config");
 const { remindersOf, planReminder } = require("./quoteReminders");
+const { applyDecision, undoDecision } = require("./quoteAgenda");
+const { flushOutboxLater } = require("../notifications/service");
 
 const STATUSES = Object.freeze([
   { key: "brouillon", label: "Brouillon" },
@@ -35,7 +37,7 @@ const SELECT = `
   SELECT q.*, ${day("q.event_day")} AS event_date, ${day("q.issued_on")} AS issued_date, ${day("q.valid_until")} AS valid_date,
          ${day("q.decided_on")} AS decided_date, q.status = 'envoye' AND q.valid_until < CURRENT_DATE AS expired,
          c.name AS client_name, ct.name AS contact_name, ct.role AS contact_role, ct.email AS contact_email,
-         e.title AS event_title, to_char(e.starts_at AT TIME ZONE '${config.timeZone}', 'YYYY-MM-DD') AS event_starts,
+         e.title AS event_title, e.status AS event_status, to_char(e.starts_at AT TIME ZONE '${config.timeZone}', 'YYYY-MM-DD') AS event_starts,
          (SELECT coalesce(sum(l.quantity * l.unit_price), 0) FROM quote_lines l WHERE l.quote_id = q.id) AS total
     FROM quotes q
     JOIN clients c ON c.id = q.client_id
@@ -47,7 +49,7 @@ const toQuote = (r) => ({
   number: r.number,
   client: { id: r.client_id, name: r.client_name },
   contact: r.contact_id ? { id: r.contact_id, name: r.contact_name, role: r.contact_role, email: r.contact_email } : null,
-  event: r.event_id ? { id: r.event_id, title: r.event_title, day: r.event_starts } : null,
+  event: r.event_id ? { id: r.event_id, title: r.event_title, day: r.event_starts, status: r.event_status } : null,
   title: r.title,
   eventDay: r.event_date,
   place: r.place,
@@ -210,10 +212,11 @@ const deleteQuote = (id, actor) =>
 
 /**
  * Change le statut. L'envoi exige au moins une ligne, date le devis (validUntil : 30 jours par défaut) et prévoit
- * une relance 15 jours plus tard ; accepter ou refuser date la décision.
+ * une relance 15 jours plus tard ; accepter ou refuser date la décision et la reporte dans l'agenda (quoteAgenda).
  */
-const setStatus = (id, { status, validUntil }, actor) =>
-  withTransaction(async (db) => {
+const setStatus = async (id, { status, validUntil }, actor) => {
+  let notified = false;
+  const quote = await withTransaction(async (db) => {
     const current = await lockQuote(db, id);
     if (!TRANSITIONS[current.status].includes(status)) {
       throw new HttpError(
@@ -232,6 +235,7 @@ const setStatus = (id, { status, validUntil }, actor) =>
       await planReminder(db, id, REMINDER_DAYS, "Relancer le client si le devis n'est pas revenu");
     } else if (status === "envoye") {
       await db.query("UPDATE quotes SET status = 'envoye', decided_on = NULL, updated_at = now() WHERE id = $1", [id]);
+      await undoDecision(db, current, actor);
     } else if (status === "brouillon") {
       await db.query(
         "UPDATE quotes SET status = 'brouillon', issued_on = NULL, valid_until = NULL, updated_at = now() WHERE id = $1",
@@ -246,6 +250,11 @@ const setStatus = (id, { status, validUntil }, actor) =>
         actor.id,
         id,
       ]);
+      const { rows } = await db.query(
+        "SELECT coalesce(sum(quantity * unit_price), 0) AS total FROM quote_lines WHERE quote_id = $1",
+        [id],
+      );
+      notified = await applyDecision(db, current, status, round(rows[0].total), actor);
     }
     await audit(db, {
       actorId: actor.id,
@@ -256,5 +265,8 @@ const setStatus = (id, { status, validUntil }, actor) =>
     });
     return getQuote(id, db);
   });
+  if (notified) flushOutboxLater();
+  return quote;
+};
 
 module.exports = { STATUSES, STATUS_KEYS, listQuotes, getQuote, createQuote, updateQuote, deleteQuote, setStatus };
