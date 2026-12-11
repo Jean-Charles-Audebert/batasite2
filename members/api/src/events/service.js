@@ -6,6 +6,7 @@ const { pool, withTransaction } = require("../db/pool");
 const { displayName } = require("../auth/permissions");
 const { audit } = require("../lib/audit");
 const { leadersOf, replaceLeaders } = require("./leaders");
+const { summariesOf } = require("./responses");
 
 const KINDS = Object.freeze([
   { key: "repetition", label: "Répétition" },
@@ -43,14 +44,16 @@ const withLeaders = async (db, rows) => {
   return rows.map((r) => ({ ...toEvent(r), leaders: leaders.get(r.id) }));
 };
 
-// À venir : du début de la journée, dans l'ordre ; passés : les plus récents d'abord
-const listEvents = async ({ past = false } = {}) => {
+// À venir : du début de la journée, dans l'ordre ; passés : les plus récents d'abord.
+// Chaque événement porte le résumé des réponses (présents, absents, celle du membre qui consulte).
+const listEvents = async (viewerId, { past = false } = {}) => {
   const { rows } = await pool.query(
     past
       ? `${SELECT} WHERE e.starts_at < date_trunc('day', now()) ORDER BY e.starts_at DESC LIMIT 100`
       : `${SELECT} WHERE e.starts_at >= date_trunc('day', now()) ORDER BY e.starts_at LIMIT 200`
   );
-  return withLeaders(pool, rows);
+  const [list, summaries] = await Promise.all([withLeaders(pool, rows), summariesOf(pool, rows.map((r) => r.id), viewerId)]);
+  return list.map((e) => ({ ...e, responses: summaries.get(e.id) }));
 };
 
 const getEvent = async (id, db = pool) => {

@@ -1,0 +1,183 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { eventsApi } from "../../lib/api";
+import { Avatar } from "../../components/Identity";
+
+const People = ({ people }) => (
+  <ul className="people">
+    {people.map((p) => (
+      <li key={p.userId}>
+        <Link to={`/membres/${p.userId}`} className="leader">
+          <Avatar member={p} size={24} /> {p.displayName}
+        </Link>
+        {p.comment && <span className="muted small"> · {p.comment}</span>}
+      </li>
+    ))}
+  </ul>
+);
+
+/**
+ * Présences d'un événement : ma réponse (explicite, vide par défaut) et la liste de qui vient,
+ * rangée par pupitre. Tout le monde voit tout.
+ */
+export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
+  const mine = responses.mine;
+  const [comment, setComment] = useState(mine?.comment || "");
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const open =
+    event.status !== "annule" &&
+    new Date(event.endsAt || event.startsAt) > new Date();
+  const withPupitre = event.kind !== "autre";
+
+  const send = async (call) => {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange((await call()).responses);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const answer = (value, pupitre = mine?.pupitre) =>
+    send(() =>
+      eventsApi.respond(event.id, {
+        answer: value,
+        pupitre: value === "present" ? pupitre || null : null,
+        comment,
+      }),
+    );
+
+  const groups = withPupitre
+    ? [
+        ...pupitres.map((p) => ({
+          ...p,
+          people: responses.present.filter((r) => r.pupitre === p.key),
+        })),
+        {
+          key: "autre",
+          label: "Pupitre non précisé",
+          people: responses.present.filter((r) => !r.pupitre),
+        },
+      ]
+    : [{ key: "tous", label: null, people: responses.present }];
+
+  return (
+    <>
+      {open && (
+        <div className="card">
+          <h2>Ma présence</h2>
+          {!mine && (
+            <p className="muted small">Vous n'avez pas encore répondu.</p>
+          )}
+          <div className="answer-buttons">
+            <button
+              type="button"
+              className={`btn ${mine?.answer === "present" ? "btn-primary" : "btn-secondary"}`}
+              onClick={() => answer("present")}
+              disabled={busy}
+              aria-pressed={mine?.answer === "present"}
+            >
+              Je viens
+            </button>
+            <button
+              type="button"
+              className={`btn ${mine?.answer === "absent" ? "btn-primary" : "btn-secondary"}`}
+              onClick={() => answer("absent")}
+              disabled={busy}
+              aria-pressed={mine?.answer === "absent"}
+            >
+              Je ne viens pas
+            </button>
+          </div>
+          {mine?.answer === "present" && withPupitre && (
+            <>
+              <label htmlFor="rp-pupitre">Je joue</label>
+              <select
+                id="rp-pupitre"
+                value={mine.pupitre || ""}
+                onChange={(e) => answer("present", e.target.value)}
+                disabled={busy}
+              >
+                <option value="">Pupitre non précisé</option>
+                {pupitres.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                    {p.key === responses.myPupitre ? " (mon pupitre)" : ""}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {mine && (
+            <>
+              <label htmlFor="rp-comment">Commentaire (facultatif)</label>
+              <div className="inline-field">
+                <input
+                  id="rp-comment"
+                  value={comment}
+                  maxLength={200}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="J'arrive à 19h30…"
+                />
+                {comment !== (mine.comment || "") && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-small"
+                    onClick={() => answer(mine.answer)}
+                    disabled={busy}
+                  >
+                    Enregistrer
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => send(() => eventsApi.withdraw(event.id))}
+                disabled={busy}
+              >
+                Retirer ma réponse
+              </button>
+            </>
+          )}
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        </div>
+      )}
+
+      <div className="card">
+        <h2>
+          {responses.present.length} présent
+          {responses.present.length > 1 ? "s" : ""}
+          <span className="muted small">
+            {" "}
+            · {responses.absent.length} absent
+            {responses.absent.length > 1 ? "s" : ""}
+          </span>
+        </h2>
+        {groups
+          .filter((g) => g.people.length)
+          .map((g) => (
+            <section key={g.key} className="pupitre-group">
+              {g.label && (
+                <h3 className="small">
+                  {g.label} ({g.people.length})
+                </h3>
+              )}
+              <People people={g.people} />
+            </section>
+          ))}
+        {responses.absent.length > 0 && (
+          <details>
+            <summary className="small">Voir les absents</summary>
+            <People people={responses.absent} />
+          </details>
+        )}
+      </div>
+    </>
+  );
+};

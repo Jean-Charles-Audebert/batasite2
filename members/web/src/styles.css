@@ -1713,3 +1713,30 @@ input[type="color"] {
   gap: 0.5rem;
   align-items: center;
 }
+
+.chip-todo {
+  background: #fff3d6;
+  color: #7a5300;
+}
+
+.answer-buttons {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.answer-buttons .btn {
+  flex: 1;
+}
+
+.people {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pupitre-group h3 {
+  margin: 0.5rem 0 0.35rem;
+}

@@ -80,6 +80,22 @@ const seedLeaders = async (db) => {
   if (guest.length) await db.query("INSERT INTO event_leaders (event_id, name, position) VALUES ($1, 'Mestre Lucas (invité)', 1)", [guest[0].id]);
 };
 
+// Réponses de démo : chaque membre actif répond à environ deux tiers des événements à venir,
+// de façon reproductible. La persona « membre » ne répond à rien, pour essayer.
+const seedResponses = async (db) => {
+  await db.query(
+    `INSERT INTO event_responses (event_id, user_id, answer, pupitre)
+     SELECT e.id, u.id,
+            CASE WHEN (e.id * 7 + u.id * 13) % 5 = 0 THEN 'absent' ELSE 'present' END,
+            CASE WHEN (e.id * 7 + u.id * 13) % 5 <> 0 AND e.kind <> 'autre'
+                 THEN coalesce((SELECT i.pupitre FROM instrument_assignments a JOIN instruments i ON i.id = a.instrument_id
+                                 WHERE a.user_id = u.id AND a.end_date IS NULL AND a.is_primary LIMIT 1), u.pupitre) END
+       FROM events e CROSS JOIN users u
+      WHERE e.status = 'confirme' AND e.starts_at > now() AND u.status = 'actif'
+        AND u.demo_persona IS DISTINCT FROM 'membre' AND (e.id * 3 + u.id * 11) % 3 <> 0`
+  );
+};
+
 const seedEvents = async (db, creatorId) => {
   const venueIds = [];
   for (const [name, address] of VENUES) {
@@ -106,6 +122,7 @@ const seedEvents = async (db, creatorId) => {
   }
   await seedSeries(db, venueIds, creatorId);
   await seedLeaders(db);
+  await seedResponses(db);
   const { rows } = await db.query("SELECT count(*)::int AS n FROM events");
   return { venues: venueIds.length, events: rows[0].n };
 };

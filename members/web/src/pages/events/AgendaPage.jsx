@@ -22,6 +22,13 @@ const byMonth = (events) =>
 /**
  * Agenda de l'association : événements à venir ou passés, par mois.
  */
+// Ma réponse : présent, absent, ou à donner pour un événement à venir
+const AnswerChip = ({ answer, past }) => {
+  if (answer === "present") return <span className="chip chip-free">Présent</span>;
+  if (answer === "absent") return <span className="chip chip-off">Absent</span>;
+  return past ? null : <span className="chip chip-todo">À répondre</span>;
+};
+
 export const AgendaPage = () => {
   const { can } = useSession();
   const [past, setPast] = useState(false);
@@ -95,7 +102,11 @@ export const AgendaPage = () => {
                         {e.leaders.length > 0 && ` · avec ${e.leaders.map((l) => l.displayName || l.name).join(", ")}`}
                       </span>
                     </span>
-                    {e.status === "annule" && <span className="chip chip-taken">Annulé</span>}
+                    {e.status === "annule" ? (
+                      <span className="chip chip-taken">Annulé</span>
+                    ) : (
+                      <AnswerChip answer={e.responses.mine} past={past} />
+                    )}
                   </Link>
                 </li>
               ))}

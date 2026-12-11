@@ -15,6 +15,7 @@ const { router: lightsRouter } = require("./routes/lights");
 const { router: adminRouter } = require("./routes/admin");
 const { router: eventsRouter } = require("./routes/events");
 const { router: eventSeriesRouter } = require("./routes/eventSeries");
+const { router: eventResponsesRouter } = require("./routes/eventResponses");
 
 const createApp = () => {
   const app = express();
@@ -41,6 +42,7 @@ const createApp = () => {
   app.use("/api/lights", lightsRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/events/series", eventSeriesRouter);
+  app.use("/api/events/:id/reponse", eventResponsesRouter);
   app.use("/api/events", eventsRouter);
   if (config.demo.enabled) app.use("/api/demo", demoRouter);
 

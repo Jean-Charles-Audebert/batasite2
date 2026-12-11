@@ -4,6 +4,7 @@ import { eventsApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { EventForm } from "./EventForm";
 import { LeadersEditor } from "./LeadersEditor";
+import { ResponsesPanel } from "./ResponsesPanel";
 import { Avatar } from "../../components/Identity";
 import { KIND_ICONS, dayLabel, hoursLabel } from "./format";
 
@@ -168,6 +169,9 @@ export const EventPage = () => {
             </div>
           )}
         </div>
+      )}
+      {!editing && (
+        <ResponsesPanel event={e} responses={data.responses} pupitres={data.pupitres} onChange={(responses) => setData({ ...data, responses })} />
       )}
     </article>
   );

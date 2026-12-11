@@ -3,6 +3,9 @@ const Joi = require("joi");
 const { requireAuth, requirePermission } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const events = require("../events/service");
+const { responsesOf } = require("../events/responses");
+const { PUPITRES } = require("../lib/pupitres");
+const { pool } = require("../db/pool");
 const venues = require("../events/venues");
 
 const router = express.Router();
@@ -41,7 +44,7 @@ const venueFields = { name: Joi.string().trim().min(1).max(80), address: text(20
 router.get(
   "/",
   handle(async (req, res) => {
-    res.json({ kinds: events.KINDS, events: await events.listEvents({ past: req.query.passes === "1" }) });
+    res.json({ kinds: events.KINDS, events: await events.listEvents(req.member.id, { past: req.query.passes === "1" }) });
   })
 );
 
@@ -75,7 +78,8 @@ router.patch(
 router.get(
   "/:id",
   handle(async (req, res) => {
-    res.json({ kinds: events.KINDS, event: await events.getEvent(parseId(req.params.id, "Événement introuvable")) });
+    const event = await events.getEvent(parseId(req.params.id, "Événement introuvable"));
+    res.json({ kinds: events.KINDS, pupitres: PUPITRES, event, responses: await responsesOf(pool, event.id, req.member.id) });
   })
 );
 
