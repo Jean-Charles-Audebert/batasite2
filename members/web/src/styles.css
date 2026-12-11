@@ -2489,3 +2489,34 @@ input[type="color"] {
 .credit a {
   color: inherit;
 }
+
+/* Aperçu d'un import CSV */
+.import-rows {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.import-rows li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.import-error {
+  color: var(--red);
+}
+.import-ignore {
+  opacity: 0.6;
+}
+
+/* Hors ligne et synchronisation */
+.sync-banner {
+  background: #fff4d6;
+  color: #5c4300;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.sync-banner p {
+  margin: 0.25rem 0 0;
+}

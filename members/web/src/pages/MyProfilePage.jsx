@@ -94,12 +94,16 @@ export const MyProfilePage = () => {
     setSaving(true);
     setStatus(null);
     try {
-      const { profile: p } = await membersApi.updateMe({
-        ...form,
-        birthDate: form.birthDate || null,
-        joinedYear: form.joinedYear ? Number(form.joinedYear) : null,
-      });
-      await applyProfile(p, "Profil enregistré");
+      const result = await membersApi.updateMe(
+        {
+          ...form,
+          birthDate: form.birthDate || null,
+          joinedYear: form.joinedYear ? Number(form.joinedYear) : null,
+        },
+        profile,
+      );
+      if (result.queued) setStatus({ type: "success", text: "Hors ligne : profil enregistré sur l'appareil, envoyé au retour du réseau." });
+      else await applyProfile(result.profile, "Profil enregistré");
     } catch (err) {
       setStatus({ type: "error", text: err.message });
     } finally {

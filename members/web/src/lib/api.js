@@ -1,7 +1,11 @@
 /**
  * Appels à l'API membres. La session est portée par des cookies HttpOnly :
  * aucun jeton n'est manipulé ni stocké par le JavaScript de l'application.
+ * Hors ligne, les lectures déjà faites se relisent depuis l'appareil et certaines actions attendent le réseau
+ * (voir offline.js).
  */
+import { enqueue, flush, isNetworkError, recall, remember } from "./offline";
+
 export class ApiError extends Error {
   constructor(status, message, details) {
     super(message);
@@ -16,20 +20,21 @@ const parse = async (res) => {
   return data;
 };
 
+// Corps JSON, ou envoyé tel quel (formulaire de fichiers, fichier brut qui porte son propre type)
 const send = (method, path, body) => {
-  const isForm = body instanceof FormData;
+  const raw = body instanceof FormData || body instanceof Blob;
   return fetch(`/api${path}`, {
     method,
     credentials: "same-origin",
-    headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
-    body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+    headers: body && !raw ? { "Content-Type": "application/json" } : undefined,
+    body: body ? (raw ? body : JSON.stringify(body)) : undefined,
   });
 };
 
 let refreshing = null;
 
 // Requête authentifiée : en cas de 401, tente une fois de renouveler la session
-export const api = async (method, path, body) => {
+const request = async (method, path, body) => {
   let res = await send(method, path, body);
   if (res.status === 401 && !path.startsWith("/auth/")) {
     refreshing ||= send("POST", "/auth/refresh").finally(() => {
@@ -40,6 +45,43 @@ export const api = async (method, path, body) => {
   }
   return parse(res);
 };
+
+// Requête authentifiée ; une lecture réussie est gardée sur l'appareil et relue hors ligne
+export const api = async (method, path, body) => {
+  try {
+    const data = await request(method, path, body);
+    if (method === "GET") remember(path, data);
+    return data;
+  } catch (err) {
+    if (method !== "GET" || !isNetworkError(err)) throw err;
+    const copy = await recall(path);
+    if (copy === undefined) throw new ApiError(0, "Hors ligne : cette page n'a pas encore été ouverte sur cet appareil");
+    return copy;
+  }
+};
+
+/**
+ * Action qui peut attendre le réseau : hors ligne, elle rejoint la file d'envois et retourne `offline()`
+ * (le résultat affiché en attendant, marqué `queued`) ; `refresh` met à jour la copie locale d'une lecture.
+ */
+const deferrable = async (method, path, body, { label, offline, refresh }) => {
+  try {
+    return await request(method, path, body);
+  } catch (err) {
+    if (!isNetworkError(err)) throw err;
+    await enqueue(method, path, body, label);
+    const result = { ...offline(), queued: true };
+    if (refresh) {
+      const [readPath, update] = refresh;
+      const copy = await recall(readPath);
+      if (copy) await remember(readPath, update(copy, result));
+    }
+    return result;
+  }
+};
+
+/** Envoie les actions en attente ; retourne celles que l'API a refusées. */
+export const syncPending = () => flush(request);
 
 export const authApi = {
   me: () => api("GET", "/auth/me"),
@@ -59,7 +101,9 @@ export const demoApi = {
 export const membersApi = {
   trombinoscope: () => api("GET", "/members"),
   profile: (id) => api("GET", `/members/${id}`),
-  updateMe: (changes) => api("PATCH", "/members/me", changes),
+  // Hors ligne : le profil affiché reste celui saisi, envoyé au retour du réseau
+  updateMe: (changes, current) =>
+    deferrable("PATCH", "/members/me", changes, { label: "Modification du profil", offline: () => ({ profile: current }) }),
   uploadAvatar: (blob) => {
     const form = new FormData();
     form.append("avatar", blob, "avatar.jpg");
@@ -152,8 +196,19 @@ export const eventsApi = {
   create: (data) => api("POST", "/events", data),
   update: (id, changes) => api("PATCH", `/events/${id}`, changes),
   remove: (id) => api("DELETE", `/events/${id}`),
-  respond: (id, data) => api("PUT", `/events/${id}/reponse`, data),
-  withdraw: (id) => api("DELETE", `/events/${id}/reponse`),
+  // Hors ligne : `offline` calcule les présences affichées en attendant ; la page de l'événement les garde
+  respond: (id, data, offline) =>
+    deferrable("PUT", `/events/${id}/reponse`, data, {
+      label: "Réponse à un événement",
+      offline,
+      refresh: [`/events/${id}`, (copy, r) => ({ ...copy, responses: r.responses })],
+    }),
+  withdraw: (id, offline) =>
+    deferrable("DELETE", `/events/${id}/reponse`, undefined, {
+      label: "Réponse à un événement",
+      offline,
+      refresh: [`/events/${id}`, (copy, r) => ({ ...copy, responses: r.responses })],
+    }),
   addGuest: (id, name) => api("POST", `/events/${id}/invites`, { name }),
   removeGuest: (id, guestId) => api("DELETE", `/events/${id}/invites/${guestId}`),
   setSets: (id, sets) => api("PUT", `/events/${id}/sets`, { sets }),
@@ -227,6 +282,9 @@ export const adminApi = {
   update: (id, changes) => api("PATCH", `/admin/members/${id}`, changes),
   invite: (id) => api("POST", `/admin/members/${id}/invite`),
   inviteAll: () => api("POST", "/admin/members/invite-all"),
+  exportUrl: (status) => `/api/admin/members/export?status=${status}`,
+  importCsv: (text, apply) =>
+    api("POST", `/admin/members/import${apply ? "?appliquer=1" : ""}`, new Blob([text], { type: "text/csv" })),
   archive: (id) => api("POST", `/admin/members/${id}/archive`),
   reactivate: (id) => api("POST", `/admin/members/${id}/reactivate`),
   remove: (id) => api("DELETE", `/admin/members/${id}`),

@@ -6,6 +6,8 @@ import { dayLabel, isClosed } from "./format";
 import { LockedNotice } from "./LockedNotice";
 import { AccompanistsCard } from "./AccompanistsCard";
 import { PushPrompt } from "../../components/PushPrompt";
+import { useSession } from "../../lib/session";
+import { withMyResponse } from "./myResponse";
 
 const ACCOMPANY = "accompagne";
 
@@ -27,7 +29,9 @@ const People = ({ people }) => (
  * rangée par pupitre. Tout le monde voit tout.
  */
 export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
+  const { member } = useSession();
   const mine = responses.mine;
+  const [queued, setQueued] = useState(false);
   const [comment, setComment] = useState(mine?.comment || "");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -41,7 +45,9 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
     setBusy(true);
     setError(null);
     try {
-      onChange((await call()).responses);
+      const result = await call();
+      setQueued(Boolean(result.queued));
+      onChange(result.responses);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -51,14 +57,13 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
   // choice : un pupitre, ACCOMPANY, ou vide (pupitre non précisé) ; par défaut, le choix actuel
   const answer = (value, choice = mine?.accompanies ? ACCOMPANY : mine?.pupitre) => {
     const present = value === "present";
-    return send(() =>
-      eventsApi.respond(event.id, {
-        answer: value,
-        pupitre: present && choice && choice !== ACCOMPANY ? choice : null,
-        accompanies: present && choice === ACCOMPANY,
-        comment,
-      }),
-    );
+    const data = {
+      answer: value,
+      pupitre: present && choice && choice !== ACCOMPANY ? choice : null,
+      accompanies: present && choice === ACCOMPANY,
+      comment,
+    };
+    return send(() => eventsApi.respond(event.id, data, () => ({ responses: withMyResponse(responses, member, data) })));
   };
 
   const groups = withPupitre
@@ -149,13 +154,16 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
               <button
                 type="button"
                 className="btn btn-ghost btn-small"
-                onClick={() => send(() => eventsApi.withdraw(event.id))}
+                onClick={() =>
+                  send(() => eventsApi.withdraw(event.id, () => ({ responses: withMyResponse(responses, member, null) })))
+                }
                 disabled={busy}
               >
                 Retirer ma réponse
               </button>
             </>
           )}
+          {queued && <p className="muted small">Hors ligne : réponse enregistrée sur l'appareil, envoyée au retour du réseau.</p>}
           <p className="form-error" role="alert">
             {error}
           </p>
@@ -191,7 +199,9 @@ export const ResponsesPanel = ({ event, responses, pupitres, onChange }) => {
           </details>
         )}
       </div>
-      {event.kind === "prestation" && <AccompanistsCard event={event} responses={responses} open={canAnswer} onChange={onChange} />}
+      {event.kind === "prestation" && (
+        <AccompanistsCard event={event} responses={responses} open={canAnswer} onChange={onChange} />
+      )}
     </>
   );
 };

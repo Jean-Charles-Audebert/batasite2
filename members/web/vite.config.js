@@ -26,9 +26,16 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // L'API n'est jamais mise en cache par le service worker (données personnelles, sessions)
+        // Les données de l'API ne passent pas par le service worker (copie hors ligne gérée par l'application,
+        // effacée à la déconnexion) ; seuls les avatars, images sans nom, restent en cache pour le hors ligne
         navigateFallbackDenylist: [/^\/api\//],
-        runtimeCaching: [],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith("/api/avatars/"),
+            handler: "CacheFirst",
+            options: { cacheName: "avatars", expiration: { maxEntries: 300, maxAgeSeconds: 30 * 86400 } },
+          },
+        ],
         // Réception et ouverture des notifications push
         importScripts: ["/push-sw.js"],
       },

@@ -66,7 +66,7 @@ const toAdminMember = (u, badges) => ({
   address: u.address,
   costumeTopSize: u.costume_top_size,
   costumeBottomSize: u.costume_bottom_size,
-  birthDate: u.birth_date ? new Date(u.birth_date).toISOString().slice(0, 10) : null,
+  birthDate: u.birth_day, // texte AAAA-MM-JJ : pas de décalage de fuseau horaire
   joinedYear: u.joined_year,
   archivedAt: u.archived_at,
   instrumentCode: u.instrument_code,
@@ -79,7 +79,7 @@ const toAdminMember = (u, badges) => ({
 });
 
 const SELECT = `
-  SELECT u.*, i.code AS instrument_code, i.pupitre AS instrument_pupitre, s.label AS season_label,
+  SELECT u.*, to_char(u.birth_date, 'YYYY-MM-DD') AS birth_day, i.code AS instrument_code, i.pupitre AS instrument_pupitre, s.label AS season_label,
          m.dues_status, m.dues_amount_paid, m.deposit_given
     FROM users u
     LEFT JOIN instrument_assignments a ON a.user_id = u.id AND a.end_date IS NULL AND a.is_primary
@@ -160,26 +160,32 @@ const sendAccountLink = async (db, user, purpose, actor) => {
   return token;
 };
 
-const createMember = async (data, { invite }, actor) => {
+/** Crée la fiche d'un membre et son adhésion à la saison en cours ; retourne son id. */
+const insertMember = async (db, data, actor) => {
   const values = normalizeValues(data);
-  const result = await withTransaction(async (db) => {
-    const cols = Object.keys(values).map((k) => COLUMNS[k]);
-    let id;
-    try {
-      const { rows } = await db.query(
-        `INSERT INTO users (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING id`,
-        Object.values(values)
-      );
-      id = rows[0].id;
-    } catch (err) {
-      uniqueEmailError(err);
-    }
-    // Adhésion de la saison en cours
-    await db.query(
-      `INSERT INTO memberships (user_id, season_id) SELECT $1, id FROM seasons WHERE is_current ON CONFLICT DO NOTHING`,
-      [id]
+  const cols = Object.keys(values).map((k) => COLUMNS[k]);
+  let id;
+  try {
+    const { rows } = await db.query(
+      `INSERT INTO users (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING id`,
+      Object.values(values)
     );
-    await audit(db, { actorId: actor.id, action: "member.create", targetType: "member", targetId: id, details: { firstName: values.firstName, lastName: values.lastName } });
+    id = rows[0].id;
+  } catch (err) {
+    uniqueEmailError(err);
+  }
+  await db.query(
+    `INSERT INTO memberships (user_id, season_id) SELECT $1, id FROM seasons WHERE is_current ON CONFLICT DO NOTHING`,
+    [id]
+  );
+  await audit(db, { actorId: actor.id, action: "member.create", targetType: "member", targetId: id, details: { firstName: values.firstName, lastName: values.lastName } });
+  return id;
+};
+
+const createMember = async (data, { invite }, actor) => {
+  const result = await withTransaction(async (db) => {
+    const id = await insertMember(db, data, actor);
+    const values = normalizeValues(data);
     let token = null;
     if (invite) {
       if (!values.email) throw new HttpError(400, "Une adresse e-mail est nécessaire pour inviter le membre");
@@ -339,6 +345,7 @@ const updateMembership = (id, changes, actor) =>
   });
 
 module.exports = {
+  insertMember,
   listMembers,
   getMember,
   createMember,

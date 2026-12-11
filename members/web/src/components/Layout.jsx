@@ -4,6 +4,7 @@ import { notificationsApi } from "../lib/api";
 import { useSession } from "../lib/session";
 import { Avatar } from "./Identity";
 import { Onboarding } from "./Onboarding";
+import { SyncBanner } from "./SyncBanner";
 import logo from "../logo.png";
 
 /**
@@ -56,6 +57,7 @@ export const Layout = () => {
         </div>
       </header>
 
+      <SyncBanner />
       <main className="content" id="contenu">
         <Outlet context={{ refreshUnread }} />
       </main>

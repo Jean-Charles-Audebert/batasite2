@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { authApi, demoApi, healthApi } from "./api";
+import { forget } from "./offline";
 
 const SessionContext = createContext(null);
 
@@ -38,16 +39,19 @@ export const SessionProvider = ({ children }) => {
 
   const login = useCallback(async (email, password) => {
     const { member: m } = await authApi.login(email, password);
+    await forget(); // pas de données d'un autre compte sur l'appareil
     setMember(m);
   }, []);
 
   const demoLogin = useCallback(async (code, persona) => {
     const { member: m } = await demoApi.login(code, persona);
+    await forget();
     setMember(m);
   }, []);
 
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => {});
+    await forget();
     setMember(null);
   }, []);
 

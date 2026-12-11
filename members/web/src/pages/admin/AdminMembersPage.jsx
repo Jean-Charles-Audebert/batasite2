@@ -4,6 +4,7 @@ import { adminApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Avatar, MemberBadges } from "../../components/Identity";
 import { AdminNav } from "./AdminNav";
+import { MembersImport } from "./MembersImport";
 import { ACCOUNT_LABELS, DUES_LABELS } from "./labels";
 
 const normalize = (s) =>
@@ -27,6 +28,7 @@ export const AdminMembersPage = () => {
   const [reload, setReload] = useState(0);
   const [notice, setNotice] = useState(null);
   const [inviting, setInviting] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +100,26 @@ export const AdminMembersPage = () => {
           {notice.text}
         </p>
       )}
+      {can("members.manage") &&
+        (importing ? (
+          <MembersImport
+            onClose={() => setImporting(false)}
+            onImported={(created) => {
+              setImporting(false);
+              setNotice({ type: "success", text: `${created} membre(s) importé(s), à inviter.` });
+              setReload((n) => n + 1);
+            }}
+          />
+        ) : (
+          <div className="form-actions start">
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => setImporting(true)}>
+              Importer (CSV)
+            </button>
+            <a className="btn btn-ghost btn-small" href={adminApi.exportUrl(status === "ancien" ? "tous" : status)} download>
+              Exporter (CSV)
+            </a>
+          </div>
+        ))}
       {can("members.manage") && status === "actif" && totals?.toInvite > 0 && (
         <div className="card invite-banner">
           <p>

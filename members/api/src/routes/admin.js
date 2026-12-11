@@ -4,6 +4,7 @@ const { HttpError } = require("../../../../shared/http");
 const { requireAuth } = require("../auth/middleware");
 const { hasPermission } = require("../auth/permissions");
 const members = require("../admin/members");
+const membersCsv = require("../admin/membersCsv");
 const { PUPITRE_KEYS } = require("../lib/pupitres");
 const organisation = require("../admin/organisation");
 
@@ -60,6 +61,37 @@ router.get(
   handle(async (req, res) => {
     const status = ["actif", "ancien", "tous"].includes(req.query.status) ? req.query.status : "actif";
     res.json({ members: await members.listMembers(status) });
+  })
+);
+
+// Import et export CSV des adhérents, pour le bureau et l'admin du site (déclarés avant /members/:id)
+const canImport = requireAny("members.manage");
+const newMemberSchema = Joi.object({
+  ...memberFields,
+  firstName: memberFields.firstName.required(),
+  lastName: memberFields.lastName.required(),
+});
+
+router.get(
+  "/members/export",
+  canImport,
+  handle(async (req, res) => {
+    const status = req.query.status === "tous" ? "tous" : "actif";
+    res.type("text/csv; charset=utf-8");
+    res.attachment(`adherents-${new Date().toISOString().slice(0, 10)}.csv`);
+    res.send(await membersCsv.exportMembers(status));
+  })
+);
+
+// Corps : le fichier CSV tel quel ; ?appliquer=1 crée les membres, sinon simple vérification
+router.post(
+  "/members/import",
+  canImport,
+  express.text({ type: "text/csv", limit: "1mb" }),
+  handle(async (req, res) => {
+    if (typeof req.body !== "string" || !req.body.trim()) throw new HttpError(400, "Fichier CSV vide");
+    const apply = req.query.appliquer === "1";
+    res.json(await membersCsv.importMembers(req.body, { apply, validate: (data) => validate(newMemberSchema, data) }, req.member));
   })
 );
 
