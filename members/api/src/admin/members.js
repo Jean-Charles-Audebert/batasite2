@@ -12,6 +12,7 @@ const { pool, withTransaction } = require("../db/pool");
 const { displayName } = require("../auth/permissions");
 const { avatarUrl, removeAvatar } = require("../lib/avatars");
 const { audit } = require("../lib/audit");
+const { syncDuesEntry } = require("../treasury/dues");
 const { notify, flushOutboxLater } = require("../notifications/service");
 
 const INVITATION_DAYS = 7;
@@ -332,6 +333,7 @@ const updateMembership = (id, changes, actor) =>
         Object.hasOwn(changes, "duesAmountPaid"),
       ]
     );
+    await syncDuesEntry(db, id, season[0].id);
     await audit(db, { actorId: actor.id, action: "member.membership", targetType: "member", targetId: id, details: changes });
     return getMember(id, db);
   });

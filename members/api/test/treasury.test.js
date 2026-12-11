@@ -167,3 +167,49 @@ test("justificatifs : photo ré-encodée sans EXIF, PDF vérifié, consultation 
   assert.equal((await tresorerie.get(`${url}/${image.id}`)).status, 404);
   assert.equal((await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`)).status, 204);
 });
+
+test("cotisations : la recette suit l'adhésion et le montant de la saison, et ne se modifie pas dans la trésorerie", async () => {
+  const tresorerie = await loginAs("elu_tresorerie");
+  const seasons = (await tresorerie.get("/api/admin/seasons")).body.seasons;
+  const current = seasons.find((s) => s.isCurrent);
+  const target = (await tresorerie.get("/api/admin/members")).body.members.find((m) => m.membership?.duesStatus === "non_payee");
+  const membership = (changes) => tresorerie.patch(`/api/admin/members/${target.id}/membership`).send(changes);
+  // Recette encaissée aujourd'hui : dans l'exercice en cours
+  const findEntry = async () =>
+    (await tresorerie.get("/api/tresorerie/ecritures?type=recette")).body.entries.find(
+      (e) => e.membership?.userId === target.id && e.membership.seasonId === current.id,
+    );
+
+  await membership({ duesStatus: "payee", duesAmountPaid: null });
+  let entry = await findEntry();
+  assert.equal(entry.amount, current.duesAmount);
+  assert.equal(entry.status, "reglee");
+  assert.equal(entry.category.label, "Cotisations");
+  assert.match(entry.label, new RegExp(`^Cotisation ${current.label} : `));
+
+  // Le montant saisi l'emporte ; un nouveau montant de saison ne touche que les cotisations sans montant
+  await membership({ duesStatus: "partielle", duesAmountPaid: 30 });
+  assert.equal((await findEntry()).amount, 30);
+  await membership({ duesStatus: "payee", duesAmountPaid: null });
+  assert.equal((await tresorerie.patch(`/api/admin/seasons/${current.id}`).send({ duesAmount: 95 })).status, 200);
+  entry = await findEntry();
+  assert.equal(entry.amount, 95);
+
+  // Ni modification ni suppression dans la trésorerie ; le règlement peut être précisé
+  assert.equal((await tresorerie.patch(`/api/tresorerie/ecritures/${entry.id}`).send({ amount: 1 })).status, 409);
+  assert.equal((await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`)).status, 409);
+  assert.equal((await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}/reglement`)).status, 409);
+  const ref = (await tresorerie.get("/api/tresorerie/referentiel")).body;
+  const cheque = ref.paymentMethods.find((m) => m.label === "Chèque");
+  const res = await tresorerie
+    .put(`/api/tresorerie/ecritures/${entry.id}/reglement`)
+    .send({ paidOn: entry.paidOn, paymentMethodId: cheque.id });
+  assert.equal(res.body.paymentMethod.label, "Chèque");
+  const dues = ref.categories.find((c) => c.system);
+  assert.equal((await tresorerie.patch(`/api/tresorerie/categories/${dues.id}`).send({ archived: true })).status, 409);
+
+  // Cotisation redevenue non payée : plus de recette ; les cautions n'en créent jamais
+  await membership({ duesStatus: "non_payee", duesAmountPaid: null, depositGiven: true });
+  assert.equal(await findEntry(), undefined);
+  await tresorerie.patch(`/api/admin/seasons/${current.id}`).send({ duesAmount: current.duesAmount });
+});

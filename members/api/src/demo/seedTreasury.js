@@ -5,6 +5,7 @@
 const { config } = require("../config");
 const { fiscalYearOf } = require("../treasury/fiscalYear");
 const { receiptImage } = require("./receiptImage");
+const { syncDuesEntry } = require("../treasury/dues");
 
 // [commission, libellé, type]
 const CATEGORIES = [
@@ -84,7 +85,7 @@ const seedEntries = async (db) => {
           paid ? "reglee" : "prevue",
           paid ? date : null,
           paid ? byLabel(methods, methodLabel).id : null,
-        ]
+        ],
       );
       count += 1;
     }
@@ -108,14 +109,41 @@ const seedReceipts = async (db) => {
     `SELECT e.id, e.label, e.amount, to_char(e.paid_on, 'YYYY-MM-DD') AS day, k.label AS category
        FROM treasury_entries e JOIN treasury_categories k ON k.id = e.category_id
       WHERE e.status = 'reglee' AND k.label = ANY($1)`,
-    [Object.keys(SHOPS)]
+    [Object.keys(SHOPS)],
   );
   for (const r of rows) {
     const content = await receiptImage({ shop: SHOPS[r.category], label: r.label, amount: Number(r.amount), day: r.day });
     await db.query(
       "INSERT INTO treasury_attachments (entry_id, name, mime, size, content) VALUES ($1, $2, 'image/webp', $3, $4)",
-      [r.id, `ticket-${r.day}.webp`, content.length, content]
+      [r.id, `ticket-${r.day}.webp`, content.length, content],
     );
+  }
+  return rows.length;
+};
+
+// Cotisations : 85 € puis 90 €, 45 € versés pour les cotisations partielles ; une recette par adhésion payée,
+// encaissée entre le 1er octobre et le 30 novembre du début de saison (jamais après aujourd'hui)
+const DUES_AMOUNTS = { "2025-2026": 85, "2026-2027": 90 };
+const DUES_METHODS = ["Chèque", "Virement", "Chèque", "Espèces", "Paiement en ligne"];
+
+const seedDues = async (db) => {
+  await db.query("UPDATE treasury_categories SET system_key = 'cotisations' WHERE label = 'Cotisations' AND kind = 'recette'");
+  for (const [label, amount] of Object.entries(DUES_AMOUNTS)) {
+    await db.query("UPDATE seasons SET dues_amount = $1 WHERE label = $2", [amount, label]);
+  }
+  await db.query("UPDATE memberships SET dues_amount_paid = 45 WHERE dues_status = 'partielle'");
+  const { rows: methods } = await db.query("SELECT id, label FROM payment_methods");
+  const { rows } = await db.query(
+    `SELECT m.user_id, m.season_id, s.label FROM memberships m JOIN seasons s ON s.id = m.season_id
+      WHERE m.dues_status <> 'non_payee' ORDER BY m.season_id, m.user_id`,
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  for (const m of rows) {
+    const first = Number(m.label.slice(0, 4));
+    const offset = (m.user_id * 7) % 61; // du 1er octobre au 30 novembre
+    const day = new Date(Date.UTC(first, 9, 1 + offset)).toISOString().slice(0, 10);
+    const method = methods.find((x) => x.label === DUES_METHODS[m.user_id % DUES_METHODS.length]);
+    await syncDuesEntry(db, m.user_id, m.season_id, { paidOn: day < today ? day : today, paymentMethodId: method.id });
   }
   return rows.length;
 };
@@ -126,11 +154,12 @@ const seedTreasury = async (db) => {
   for (const [commission, label, kind] of CATEGORIES) {
     await db.query(
       "INSERT INTO treasury_categories (commission_id, label, kind) SELECT id, $2, $3 FROM commissions WHERE key = $1",
-      [commission, label, kind]
+      [commission, label, kind],
     );
   }
   const entries = await seedEntries(db);
-  return { categories: CATEGORIES.length, entries, receipts: await seedReceipts(db) };
+  const dues = await seedDues(db);
+  return { categories: CATEGORIES.length, entries, receipts: await seedReceipts(db), dues };
 };
 
 module.exports = { seedTreasury };

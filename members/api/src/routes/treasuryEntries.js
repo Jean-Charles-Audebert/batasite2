@@ -134,7 +134,6 @@ router.get(
       "Content-Type": file.mime,
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
       "Cache-Control": "private, max-age=3600",
-      "X-Content-Type-Options": "nosniff",
     });
     res.send(file.content);
   }),

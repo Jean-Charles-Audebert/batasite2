@@ -261,6 +261,7 @@ export const AdminMemberPage = () => {
                       min="0"
                       step="1"
                       defaultValue={m.membership.duesAmountPaid ?? ""}
+                      placeholder="celui de la saison"
                       disabled={busy}
                       onBlur={(e) =>
                         run(

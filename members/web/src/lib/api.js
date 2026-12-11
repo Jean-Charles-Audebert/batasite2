@@ -206,6 +206,7 @@ export const adminApi = {
   revokeRole: (id, role) => api("DELETE", `/admin/members/${id}/roles/${role}`),
   seasons: () => api("GET", "/admin/seasons"),
   openSeason: (carryCommissions) => api("POST", "/admin/seasons", { carryCommissions }),
+  setDuesAmount: (id, duesAmount) => api("PATCH", `/admin/seasons/${id}`, { duesAmount }),
   organisation: () => api("GET", "/admin/organisation"),
   createRole: (label, color) => api("POST", "/admin/roles", { label, color }),
   deleteRole: (key) => api("DELETE", `/admin/roles/${key}`),

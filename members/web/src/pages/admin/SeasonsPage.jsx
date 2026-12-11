@@ -5,6 +5,40 @@ import { AdminNav } from "./AdminNav";
 
 const formatDate = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
+// Montant de la cotisation : sert aux recettes des cotisations payées sans montant précisé
+const DuesAmount = ({ season, canEdit, onSaved }) => {
+  const [error, setError] = useState(null);
+  const save = async (e) => {
+    const value = e.target.value.trim().replace(",", ".");
+    const amount = value === "" ? null : Number(value);
+    if (amount === season.duesAmount) return;
+    setError(null);
+    try {
+      onSaved((await adminApi.setDuesAmount(season.id, amount)).seasons);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  if (!canEdit) return season.duesAmount ? <p className="small">Cotisation : {season.duesAmount} €</p> : null;
+  return (
+    <div className="inline-field dues-amount">
+      <label htmlFor={`dues-${season.id}`}>Cotisation (€)</label>
+      <input
+        id={`dues-${season.id}`}
+        defaultValue={season.duesAmount ?? ""}
+        inputMode="decimal"
+        placeholder="non fixée"
+        onBlur={save}
+      />
+      {error && (
+        <span className="form-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+};
+
 /**
  * Saisons : chiffres de chaque saison et ouverture de la suivante (fin septembre).
  */
@@ -66,6 +100,7 @@ export const SeasonsPage = () => {
               {s.stats.members} adhérent(s) · <strong>{s.stats.paid}</strong> cotisation(s) payée(s), {s.stats.partial} partielle(s) ·{" "}
               {s.stats.deposits} caution(s)
             </p>
+            <DuesAmount season={s} canEdit={can("seasons.manage") || can("dues.manage")} onSaved={setSeasons} />
           </li>
         ))}
       </ul>

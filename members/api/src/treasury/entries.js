@@ -39,6 +39,8 @@ const toEntry = (r, attachments = []) => ({
   paymentMethod: r.payment_method_id ? { id: r.payment_method_id, label: r.payment_method } : null,
   reference: r.reference,
   notes: r.notes,
+  // Recette tenue par l'application : elle suit la cotisation de ce membre
+  membership: r.membership_user_id ? { userId: r.membership_user_id, seasonId: r.membership_season_id } : null,
   attachments,
 });
 
@@ -104,6 +106,12 @@ const withCategory = async (db, data, kind) => {
   return "commissionId" in data ? data : { ...data, commissionId: category.commission_id };
 };
 
+// Une recette de cotisation se modifie depuis l'adhésion du membre, pas dans la trésorerie
+const assertManual = (entry) => {
+  if (entry.membership)
+    throw new HttpError(409, "Cette recette suit la cotisation du membre : modifiez la cotisation sur sa fiche");
+};
+
 const createEntry = (input, actor) =>
   withTransaction(async (db) => {
     const data = await withCategory(db, input, input.kind);
@@ -126,6 +134,7 @@ const createEntry = (input, actor) =>
 const updateEntry = (id, input, actor) =>
   withTransaction(async (db) => {
     const current = await getEntry(id, db);
+    assertManual(current);
     const changes = await withCategory(db, input, input.kind || current.kind);
     const keys = Object.keys(COLUMNS).filter((k) => k in changes);
     await db.query(
@@ -146,6 +155,7 @@ const updateEntry = (id, input, actor) =>
 const deleteEntry = (id, actor) =>
   withTransaction(async (db) => {
     const entry = await getEntry(id, db);
+    assertManual(entry);
     await db.query("DELETE FROM treasury_entries WHERE id = $1", [id]);
     await audit(db, {
       actorId: actor.id,
@@ -159,7 +169,8 @@ const deleteEntry = (id, actor) =>
 // Enregistre le règlement (date, mode, référence) : l'écriture passe à « réglée » ; sans règlement, elle redevient « prévue »
 const settleEntry = (id, payment, actor) =>
   withTransaction(async (db) => {
-    await getEntry(id, db);
+    const entry = await getEntry(id, db);
+    if (!payment) assertManual(entry);
     if (payment) {
       const { rows } = await db.query("SELECT archived FROM payment_methods WHERE id = $1", [payment.paymentMethodId]);
       if (!rows.length || rows[0].archived) throw new HttpError(400, "Mode de paiement inconnu ou archivé");

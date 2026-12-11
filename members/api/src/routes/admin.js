@@ -172,6 +172,20 @@ router.post(
   })
 );
 
+// Montant de la cotisation d'une saison (null : non fixé)
+router.patch(
+  "/seasons/:id",
+  requireAny("seasons.manage", "dues.manage"),
+  handle(async (req, res) => {
+    const { duesAmount } = validate(
+      Joi.object({ duesAmount: Joi.number().positive().max(10000).precision(2).allow(null).required() }),
+      req.body
+    );
+    await organisation.setSeasonDuesAmount(parseId(req.params.id, "Saison introuvable"), duesAmount, req.member);
+    res.json({ seasons: await organisation.listSeasons() });
+  })
+);
+
 // ------------------------------------------------------------------ Rôles et commissions
 router.get(
   "/organisation",

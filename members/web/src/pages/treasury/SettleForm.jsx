@@ -7,7 +7,11 @@ import { todayIso } from "./money";
  */
 export const SettleForm = ({ entry, methods, onCancel, onSaved }) => {
   const active = methods.filter((m) => !m.archived);
-  const [form, setForm] = useState({ paidOn: todayIso(), paymentMethodId: String(active[0]?.id || ""), reference: "" });
+  const [form, setForm] = useState({
+    paidOn: entry.paidOn || todayIso(),
+    paymentMethodId: String(entry.paymentMethod?.id || active[0]?.id || ""),
+    reference: entry.reference || "",
+  });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));

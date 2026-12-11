@@ -20,13 +20,22 @@ const today = () => new Date().toISOString().slice(0, 10);
 const getReferences = async () => {
   const [{ rows: commissions }, { rows: categories }, { rows: methods }] = await Promise.all([
     pool.query("SELECT id, key, label FROM commissions ORDER BY position"),
-    pool.query("SELECT id, commission_id, label, kind, archived FROM treasury_categories ORDER BY archived, lower(label)"),
+    pool.query(
+      "SELECT id, commission_id, label, kind, archived, system_key FROM treasury_categories ORDER BY archived, lower(label)",
+    ),
     pool.query("SELECT id, label, archived FROM payment_methods ORDER BY archived, id"),
   ]);
   return {
     kinds: KINDS,
     commissions,
-    categories: categories.map((c) => ({ id: c.id, commissionId: c.commission_id, label: c.label, kind: c.kind, archived: c.archived })),
+    categories: categories.map((c) => ({
+      id: c.id,
+      commissionId: c.commission_id,
+      label: c.label,
+      kind: c.kind,
+      archived: c.archived,
+      system: Boolean(c.system_key),
+    })),
     paymentMethods: methods,
     fiscalYear: { startMonth: config.fiscalYearStartMonth, current: fiscalYearOf(today()) },
   };
@@ -51,8 +60,19 @@ const TABLES = {
   },
 };
 
+// Une catégorie utilisée par l'application (cotisations) se renomme, mais reste active et du même type
+const assertEditable = async (type, id, data) => {
+  if (type !== "category" || !id || !("archived" in data || "kind" in data)) return;
+  const { rows } = await pool.query("SELECT system_key, kind FROM treasury_categories WHERE id = $1", [id]);
+  const system = rows[0]?.system_key;
+  if (system && (data.archived || ("kind" in data && data.kind !== rows[0].kind))) {
+    throw new HttpError(409, "Cette catégorie est utilisée par l'application : elle se renomme, mais ne s'archive pas");
+  }
+};
+
 // Ajoute (id null) ou modifie une catégorie ou un mode de paiement ; retourne le référentiel à jour
 const saveReference = async (type, id, data, actor) => {
+  await assertEditable(type, id, data);
   const { table, columns, duplicate } = TABLES[type];
   const keys = Object.keys(data);
   const values = keys.map((k) => data[k]);

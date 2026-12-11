@@ -26,7 +26,7 @@ const PERSONAS = [
   {
     key: "elu_tresorerie",
     label: "Élu Com' Trésorerie (Bureau)",
-    description: "Gère les cotisations et les cautions.",
+    description: "Tient la trésorerie : écritures, justificatifs, cotisations et cautions.",
   },
   {
     key: "elu_costume",

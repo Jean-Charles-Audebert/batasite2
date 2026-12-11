@@ -7,6 +7,7 @@ const { pool, withTransaction } = require("../db/pool");
 const { displayName, hasPermission } = require("../auth/permissions");
 const { avatarUrl } = require("../lib/avatars");
 const { audit } = require("../lib/audit");
+const { syncSeasonDues } = require("../treasury/dues");
 
 const person = (u) => ({
   id: u.id,
@@ -33,9 +34,19 @@ const listSeasons = async () => {
     startDate: s.start_date,
     endDate: s.end_date,
     isCurrent: s.is_current,
+    duesAmount: s.dues_amount === null ? null : Number(s.dues_amount),
     stats: { members: s.members, paid: s.paid, partial: s.partial, deposits: s.deposits },
   }));
 };
+
+// Montant de la cotisation d'une saison ; les recettes des cotisations payées sans montant précisé suivent
+const setSeasonDuesAmount = (seasonId, amount, actor) =>
+  withTransaction(async (db) => {
+    const { rows } = await db.query("UPDATE seasons SET dues_amount = $1 WHERE id = $2 RETURNING label", [amount, seasonId]);
+    if (!rows.length) throw new HttpError(404, "Saison introuvable");
+    await syncSeasonDues(db, seasonId);
+    await audit(db, { actorId: actor.id, action: "season.dues_amount", targetType: "season", targetId: seasonId, details: { amount } });
+  });
 
 // Dernier lundi de septembre d'une année
 const lastMondayOfSeptember = (year) => {
@@ -61,8 +72,8 @@ const openNextSeason = ({ carryCommissions }, actor) =>
     const end = new Date(lastMondayOfSeptember(startYear + 1).getTime() - 86400000);
     await db.query("UPDATE seasons SET is_current = false WHERE is_current");
     const { rows } = await db.query(
-      "INSERT INTO seasons (label, start_date, end_date, is_current) VALUES ($1, $2, $3, true) RETURNING id",
-      [label, iso(start), iso(end)]
+      "INSERT INTO seasons (label, start_date, end_date, is_current, dues_amount) VALUES ($1, $2, $3, true, $4) RETURNING id",
+      [label, iso(start), iso(end), current[0]?.dues_amount ?? null]
     );
     const seasonId = rows[0].id;
     const previousId = current[0]?.id;
@@ -245,6 +256,7 @@ const removeCommissionMember = (commissionKey, userId, actor) =>
 
 module.exports = {
   listSeasons,
+  setSeasonDuesAmount,
   openNextSeason,
   getOrganisation,
   grantRole,

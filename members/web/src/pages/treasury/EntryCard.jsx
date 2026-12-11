@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { treasuryApi } from "../../lib/api";
 import { EntryAttachments } from "./EntryAttachments";
 import { EntryForm } from "./EntryForm";
@@ -47,7 +48,8 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
       <p className="small">
         {entry.status === "reglee" ? (
           <>
-            <span className="chip chip-ok">Réglée</span> le {shortDay(entry.paidOn)} · {entry.paymentMethod.label}
+            <span className="chip chip-free">Réglée</span> le {shortDay(entry.paidOn)} ·{" "}
+            {entry.paymentMethod?.label || "mode non précisé"}
             {entry.reference && ` n° ${entry.reference}`}
           </>
         ) : (
@@ -66,7 +68,20 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
       {mode === "settle" && (
         <SettleForm entry={entry} methods={references.paymentMethods} onCancel={() => setMode(null)} onSaved={saved} />
       )}
-      {canManage && !mode && (
+      {entry.membership && (
+        <p className="muted small">
+          Recette automatique : elle suit la cotisation sur la{" "}
+          <Link to={`/gestion/membres/${entry.membership.userId}`}>fiche du membre</Link>.
+        </p>
+      )}
+      {canManage && !mode && entry.membership && (
+        <div className="form-actions start">
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setMode("settle")}>
+            Préciser le règlement
+          </button>
+        </div>
+      )}
+      {canManage && !mode && !entry.membership && (
         <div className="form-actions start">
           {entry.status === "prevue" ? (
             <button type="button" className="btn btn-secondary btn-small" onClick={() => setMode("settle")}>

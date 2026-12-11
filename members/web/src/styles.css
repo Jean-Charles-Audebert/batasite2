@@ -2233,3 +2233,11 @@ input[type="color"] {
   cursor: pointer;
   color: var(--muted);
 }
+
+.dues-amount {
+  align-items: center;
+}
+
+.dues-amount input {
+  max-width: 7rem;
+}

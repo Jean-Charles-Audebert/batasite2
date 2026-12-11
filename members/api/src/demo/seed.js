@@ -470,7 +470,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     costumes = await seedCostumes(db, rand);
     await seedEventCostumes(db);
     const treasury = await seedTreasury(db);
-    log(`✓ Démo : trésorerie avec ${treasury.categories} catégories, ${treasury.entries} écritures et ${treasury.receipts} justificatifs`);
+    log(`✓ Démo : trésorerie avec ${treasury.categories} catégories, ${treasury.entries} écritures, ${treasury.receipts} justificatifs et ${treasury.dues} cotisations encaissées`);
     log(`✓ Démo : ${costumes.length} collections de costumes, ${await seedAssignments(db, rand)} pièces attribuées, ${await seedLoans(db)} prêts`);
 
     log(`✓ Démo : ${members.length} membres fictifs, 2 saisons (2026-2027 en cours), ${PERSONA_MEMBERS.length} profils de démonstration`);
