@@ -63,6 +63,9 @@ export const RolesPage = () => {
       <p className="muted small">Pour attribuer un rôle ou une commission, ouvrez la fiche du membre dans « Membres ».</p>
 
       <h2 className="spaced-title">Commissions {org.season}</h2>
+      <p className="muted small">
+        Les commissions forment le bureau : élus et suppléants ont les droits du bureau, plus ceux de leur domaine.
+      </p>
       <div className="org-grid">
         {org.commissions.map((c) => (
           <div key={c.key} className="card org-card" style={{ "--badge-color": c.badge.color }}>

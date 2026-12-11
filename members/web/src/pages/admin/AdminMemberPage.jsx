@@ -313,6 +313,7 @@ export const AdminMemberPage = () => {
                 ))}
               </div>
               <h2 className="spaced-title">Commissions {org.season}</h2>
+              <p className="muted small">Élu ou suppléant, un membre de commission fait partie du bureau.</p>
               <div className="grid-2">
                 {org.commissions.map((c) => (
                   <div key={c.key}>
@@ -331,7 +332,7 @@ export const AdminMemberPage = () => {
                     >
                       <option value="">—</option>
                       <option value="suppleant">Suppléant</option>
-                      <option value="elu">Élu (membre du bureau)</option>
+                      <option value="elu">Élu</option>
                     </select>
                   </div>
                 ))}
