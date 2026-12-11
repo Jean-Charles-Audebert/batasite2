@@ -3,6 +3,16 @@ import { adminApi } from "../../lib/api";
 
 const ACTIONS = { create: "À créer", ignore: "Ignorée", error: "Erreur" };
 
+// Texte du fichier : UTF-8, sinon Windows-1252 (CSV enregistré par Excel en français)
+const readText = async (file) => {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+};
+
 /**
  * Import CSV des adhérents (bureau et admin du site) : on choisit le fichier, on vérifie l'aperçu ligne par
  * ligne, puis on importe. Les nouveaux rejoignent la saison en cours, sans invitation (à envoyer ensuite).
@@ -25,7 +35,7 @@ export const MembersImport = ({ onClose, onImported }) => {
   };
   const choose = (file) =>
     run(async () => {
-      const content = await file.text();
+      const content = await readText(file);
       setText(content);
       setRows((await adminApi.importCsv(content, false)).rows);
     });
