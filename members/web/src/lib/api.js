@@ -170,6 +170,12 @@ export const eventsApi = {
   updateSeries: (id, changes) => api("PATCH", `/events/series/${id}`, changes),
 };
 
+export const treasuryApi = {
+  references: () => api("GET", "/tresorerie/referentiel"),
+  saveCategory: (id, data) => (id ? api("PATCH", `/tresorerie/categories/${id}`, data) : api("POST", "/tresorerie/categories", data)),
+  saveMethod: (id, data) => (id ? api("PATCH", `/tresorerie/modes/${id}`, data) : api("POST", "/tresorerie/modes", data)),
+};
+
 export const adminApi = {
   members: (status = "actif") => api("GET", `/admin/members?status=${status}`),
   member: (id) => api("GET", `/admin/members/${id}`),

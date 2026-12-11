@@ -63,19 +63,26 @@ const EXPECTED = {
   meneur: ["events.manage", "instruments.read", "members.read_private"],
   suppleant_instru: [
     "events.manage", "instruments.manage", "instruments.read", "members.manage", "members.read_private",
-    "repairs.notify", "roles.manage", "seasons.manage",
+    "repairs.notify", "roles.manage", "seasons.manage", "treasury.read",
   ],
   elu_instru: [
     "events.manage", "instruments.manage", "instruments.read", "members.manage", "members.read_private",
-    "repairs.notify", "roles.manage", "seasons.manage",
+    "repairs.notify", "roles.manage", "seasons.manage", "treasury.read",
   ],
   elu_tresorerie: [
     "dues.manage", "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage",
+    "treasury.manage", "treasury.read",
   ],
-  bureau: ["events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage"],
+  elu_costume: [
+    "costumes.manage", "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage",
+    "seasons.manage", "treasury.read",
+  ],
+  bureau: [
+    "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage", "treasury.read",
+  ],
   admin_site: [
-    "dues.manage", "events.manage", "instruments.manage", "instruments.read", "members.delete", "members.manage",
-    "members.read_private", "roles.manage", "seasons.manage",
+    "costumes.manage", "dues.manage", "events.manage", "instruments.manage", "instruments.read", "members.delete", "members.manage",
+    "members.read_private", "roles.manage", "seasons.manage", "treasury.manage", "treasury.read",
   ],
 };
 

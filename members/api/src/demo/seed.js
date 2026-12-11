@@ -13,6 +13,7 @@ const path = require("path");
 const { AVATAR_DIR, saveAvatar } = require("../lib/avatars");
 const { svgAvatar } = require("./avatarArt");
 const { seedEvents } = require("./seedEvents");
+const { seedTreasury } = require("./seedTreasury");
 const { seedCostumes, seedAssignments, seedLoans, seedEventCostumes, svgCostume } = require("./seedCostumes");
 
 // Générateur pseudo-aléatoire déterministe : la démo est identique à chaque réinitialisation
@@ -185,7 +186,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, costume_collections, outbox_emails, notifications, repair_requests, light_loans, light_equipment, event_reminders, event_guests, event_responses, events, event_series, venues,
+      TRUNCATE audit_log, costume_collections, treasury_categories, outbox_emails, notifications, repair_requests, light_loans, light_equipment, event_reminders, event_guests, event_responses, events, event_series, venues,
                instrument_assignments, instruments,
                user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
     `);
@@ -468,6 +469,8 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
 
     costumes = await seedCostumes(db, rand);
     await seedEventCostumes(db);
+    const treasury = await seedTreasury(db);
+    log(`✓ Démo : trésorerie avec ${treasury.categories} catégories`);
     log(`✓ Démo : ${costumes.length} collections de costumes, ${await seedAssignments(db, rand)} pièces attribuées, ${await seedLoans(db)} prêts`);
 
     log(`✓ Démo : ${members.length} membres fictifs, 2 saisons (2026-2027 en cours), ${PERSONA_MEMBERS.length} profils de démonstration`);

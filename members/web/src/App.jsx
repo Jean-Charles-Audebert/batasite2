@@ -30,6 +30,7 @@ import { CostumesPage } from "./pages/costumes/CostumesPage";
 import { CollectionPage } from "./pages/costumes/CollectionPage";
 import { LoansPage } from "./pages/costumes/LoansPage";
 import { CostumesOverviewPage } from "./pages/costumes/CostumesOverviewPage";
+import { TreasurySettingsPage } from "./pages/treasury/TreasurySettingsPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -80,6 +81,14 @@ export const App = () => (
           <Route path="gestion/membres/:id" element={adminRoute(<AdminMemberPage />)} />
           <Route path="gestion/saisons" element={adminRoute(<SeasonsPage />)} />
           <Route path="gestion/roles" element={adminRoute(<RolesPage />)} />
+          <Route
+            path="gestion/tresorerie/reglages"
+            element={
+              <RequirePermission permission="treasury.read">
+                <TreasurySettingsPage />
+              </RequirePermission>
+            }
+          />
           <Route path="agenda" element={<AgendaPage />} />
           <Route path="agenda/nouveau" element={<NewEventPage />} />
           <Route

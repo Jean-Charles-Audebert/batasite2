@@ -19,6 +19,7 @@ const { router: calendarRouter } = require("./routes/calendar");
 const { router: pushRouter } = require("./routes/push");
 const { router: costumesRouter } = require("./routes/costumes");
 const { router: costumeLoansRouter } = require("./routes/costumeLoans");
+const { router: treasuryRouter } = require("./routes/treasury");
 const { router: eventResponsesRouter } = require("./routes/eventResponses");
 
 const createApp = () => {
@@ -49,6 +50,7 @@ const createApp = () => {
   app.use("/api/push", pushRouter);
   app.use("/api/costumes/prets", costumeLoansRouter);
   app.use("/api/costumes", costumesRouter);
+  app.use("/api/tresorerie", treasuryRouter);
   app.use("/api/events/series", eventSeriesRouter);
   app.use("/api/events/:id", eventResponsesRouter);
   app.use("/api/events", eventsRouter);
