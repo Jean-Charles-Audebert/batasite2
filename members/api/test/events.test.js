@@ -100,6 +100,19 @@ test("validation : champs obligatoires, fin après le début, un seul lieu", asy
   assert.equal(early.status, 400, "fin avant le début existant");
 });
 
+test("le formulaire envoie toujours les deux champs de lieu, l'un vide", async () => {
+  const agent = await loginAs("meneur");
+  const base = { kind: "prestation", title: "Prestation du formulaire", startsAt: inDays(5, 15), description: "" };
+  const venueId = (await agent.get("/api/events/venues")).body.venues[0].id;
+  for (const where of [{ venueId: null, place: "Parc des Expos" }, { venueId, place: null }, { venueId: null, place: null }]) {
+    const res = await agent.post("/api/events").send({ ...base, ...where, feeAmount: null, meal: null, bureauNotes: null });
+    assert.equal(res.status, 201, JSON.stringify(where));
+    const patched = await agent.patch(`/api/events/${res.body.event.id}`).send({ ...where, title: "Modifiée" });
+    assert.equal(patched.status, 200, JSON.stringify(where));
+    await agent.delete(`/api/events/${res.body.event.id}`);
+  }
+});
+
 test("lieux : création, nom unique, archivage", async () => {
   const agent = await loginAs("meneur");
   const created = await agent.post("/api/events/venues").send({ name: "Salle Test", address: "1 rue du Test" });

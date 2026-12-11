@@ -40,20 +40,23 @@ const fields = {
 };
 // Textes qu'on peut vider en modification
 const CLEARABLE = { place: 200, theme: 120, description: 2000, feeNote: 120, costumeTop: 120, costumeBottom: 120, meal: 200, drinks: 200, practicalInfo: 2000, bureauNotes: 2000 };
+// Un lieu habituel ou un autre lieu, pas les deux (un champ vide ou null ne compte pas)
+const onePlace = (value, helpers) =>
+  value.venueId && value.place ? helpers.message("Choisissez un lieu habituel ou un autre lieu, pas les deux") : value;
 const createSchema = Joi.object({
   ...fields,
   kind: fields.kind.required(),
   title: fields.title.required(),
   startsAt: fields.startsAt.required(),
   endsAt: fields.endsAt.greater(Joi.ref("startsAt")).messages({ "date.greater": "La fin doit suivre le début" }),
-}).oxor("venueId", "place");
+}).custom(onePlace);
 // En modification, seuls les champs envoyés changent ; un texte vidé est effacé
 const updateSchema = Joi.object({
   ...fields,
   ...Object.fromEntries(Object.entries(CLEARABLE).map(([k, max]) => [k, clearable(max)])),
 })
   .min(1)
-  .oxor("venueId", "place");
+  .custom(onePlace);
 
 const venueFields = { name: Joi.string().trim().min(1).max(80), address: text(200), archived: Joi.boolean() };
 
