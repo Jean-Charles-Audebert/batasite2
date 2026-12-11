@@ -40,10 +40,12 @@ test("tout membre consulte les collections ; seule la commission Costume les mod
   const membre = await loginAs("membre");
   const list = (await membre.get("/api/costumes")).body;
   assert.ok(list.collections.length >= 3);
-  const rougeNoir = list.collections.find((c) => c.name === "Rouge et noir");
-  assert.deepEqual(rougeNoir.variants, ["Filles", "Garçons"]);
-  assert.ok(rougeNoir.photoUrl && rougeNoir.total > 0);
-  assert.equal((await membre.get(`/api/costumes/${rougeNoir.id}`)).body.collection.pieces.length, 5);
+  const costume = list.collections.find((c) => c.name === "Costume 2026");
+  assert.equal(costume.variants.length, 8, "4 groupes de pupitres, femmes et hommes");
+  assert.ok(costume.variants.includes("Basses · Femmes"));
+  assert.ok(costume.photoUrl && costume.total === 40, "20 costumes complets (haut et bas)");
+  assert.equal((await membre.get(`/api/costumes/${costume.id}`)).body.collection.pieces.length, 16);
+  assert.ok(list.collections.some((c) => c.name === "Costume 2020") && list.collections.some((c) => c.name === "Tenues communes"));
   assert.equal((await membre.post("/api/costumes").send({ name: "Pirate" })).status, 403);
   assert.equal((await membre.put(`/api/costumes/pieces/1/stock`).send({ sizes: [] })).status, 403);
 });
@@ -170,7 +172,7 @@ test("la fiche d'un membre montre ses costumes et ses prêts ; la commission a u
   const president = people.find((m) => m.displayName === "Président");
 
   const mine = (await membre.get(`/api/costumes/membres/${camille.id}`)).body;
-  assert.ok(mine.assignments.some((a) => a.collection.name === "Rouge et noir"), "tenue de la saison");
+  assert.ok(mine.assignments.some((a) => a.collection.name.startsWith("Costume ")), "tenue de la saison");
   const his = (await membre.get(`/api/costumes/membres/${president.id}`)).body;
   assert.equal(his.loans.length, 1);
   assert.equal(his.loans[0].overdue, true);
@@ -186,7 +188,7 @@ test("la fiche d'un membre montre ses costumes et ses prêts ; la commission a u
 test("le costume d'une prestation se choisit dans les collections, ou en clair", async () => {
   const meneur = await loginAs("meneur");
   const { collections } = (await meneur.get("/api/costumes")).body;
-  const rougeNoir = collections.find((c) => c.name === "Rouge et noir");
+  const rougeNoir = collections.find((c) => c.name === "Costume 2026");
   const startsAt = new Date(Date.now() + 60 * 86400000).toISOString();
   const base = { kind: "prestation", title: "Fête de la musique", startsAt, place: "Vieux port" };
 
@@ -196,7 +198,7 @@ test("le costume d'une prestation se choisit dans les collections, ou en clair",
     .send({ ...base, costumeTopCollectionId: rougeNoir.id, costumeBottom: "Jean bleu" });
   assert.equal(created.status, 201);
   const event = created.body.event;
-  assert.deepEqual(event.costumeTopCollection, { id: rougeNoir.id, name: "Rouge et noir" });
+  assert.deepEqual(event.costumeTopCollection, { id: rougeNoir.id, name: "Costume 2026" });
   assert.equal(event.costumeBottomCollection, null);
   assert.equal(event.costumeBottom, "Jean bleu");
 

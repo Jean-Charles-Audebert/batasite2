@@ -44,7 +44,7 @@ test("tout membre voit les détails d'une prestation, cachet compris, mais pas l
   assert.equal(event.meetingTime, "13:15");
   assert.equal(event.departureTime, "12:30");
   assert.equal(event.feeAmount, 350);
-  assert.equal(event.costumeTopCollection.name, "Carnaval");
+  assert.equal(event.costumeTopCollection.name, "Costume 2026");
   assert.ok(event.practicalInfo);
   assert.equal(event.bureauNotes, undefined);
   assert.ok(!("bureauNotes" in (await prestation(membre, "Carnaval de Ville-Exemple"))));
