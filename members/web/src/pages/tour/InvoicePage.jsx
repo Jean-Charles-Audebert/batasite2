@@ -5,6 +5,7 @@ import { useSession } from "../../lib/session";
 import { AdminNav } from "../admin/AdminNav";
 import { shortDay } from "../treasury/money";
 import { DocumentLines } from "./DocumentLines";
+import { InvoicePayments } from "./InvoicePayments";
 import { TourNav } from "./TourNav";
 import { invoiceChip } from "./quoteFormat";
 
@@ -81,7 +82,7 @@ export const InvoicePage = () => {
           <a className="btn btn-secondary btn-small" href={tourApi.invoicePdfUrl(invoice.id)} target="_blank" rel="noreferrer">
             📄 PDF de la facture
           </a>
-          {can("tour.manage") && invoice.status === "emise" && !cancelling && (
+          {can("tour.manage") && invoice.status === "emise" && !invoice.payments.length && !cancelling && (
             <button type="button" className="btn btn-ghost btn-small" onClick={() => setCancelling(true)}>
               Annuler la facture
             </button>
@@ -117,6 +118,7 @@ export const InvoicePage = () => {
         )}
       </div>
       <DocumentLines doc={invoice} />
+      <InvoicePayments invoice={invoice} onChange={setInvoice} />
     </section>
   );
 };

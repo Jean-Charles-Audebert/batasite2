@@ -6,6 +6,7 @@
 const { HttpError } = require("../../../../shared/http");
 const { pool, withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
+const { paymentsOf } = require("./invoicePayments");
 
 const STATUSES = Object.freeze([
   { key: "emise", label: "Émise" },
@@ -18,11 +19,14 @@ const day = (column) => `to_char(${column}, 'YYYY-MM-DD')`;
 
 const SELECT = `
   SELECT i.*, ${day("i.issued_on")} AS issued_date, ${day("i.due_on")} AS due_date, ${day("i.event_day")} AS event_date,
-         i.status = 'emise' AND i.due_on < CURRENT_DATE AS overdue,
+         t.total, t.paid, i.status = 'emise' AND i.due_on < CURRENT_DATE AND t.paid < t.total AS overdue,
          c.name AS client_name, ct.name AS contact_name, ct.role AS contact_role, q.number AS quote_number,
-         e.title AS event_title,
-         (SELECT coalesce(sum(l.quantity * l.unit_price), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS total
+         e.title AS event_title
     FROM invoices i
+    CROSS JOIN LATERAL (
+      SELECT (SELECT coalesce(sum(l.quantity * l.unit_price), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS total,
+             (SELECT coalesce(sum(p.amount), 0) FROM treasury_entries p WHERE p.invoice_id = i.id AND p.status = 'reglee') AS paid
+    ) t
     JOIN clients c ON c.id = i.client_id
     LEFT JOIN client_contacts ct ON ct.id = i.contact_id
     LEFT JOIN quotes q ON q.id = i.quote_id
@@ -45,6 +49,8 @@ const toInvoice = (r) => ({
   overdue: r.overdue,
   cancelReason: r.cancel_reason,
   total: round(r.total),
+  paid: round(r.paid),
+  remaining: round(r.total - r.paid),
 });
 
 /** Factures (les plus récentes d'abord), filtrées au besoin par statut ou par client. */
@@ -60,7 +66,10 @@ const listInvoices = async ({ status, clientId } = {}) => {
 const getInvoice = async (id, db = pool) => {
   const { rows } = await db.query(`${SELECT} WHERE i.id = $1`, [id]);
   if (!rows.length) throw new HttpError(404, "Facture introuvable");
-  const { rows: lines } = await db.query("SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY position, id", [id]);
+  const [{ rows: lines }, payments] = await Promise.all([
+    db.query("SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY position, id", [id]),
+    paymentsOf(db, id),
+  ]);
   return {
     ...toInvoice(rows[0]),
     lines: lines.map((l) => ({
@@ -70,6 +79,7 @@ const getInvoice = async (id, db = pool) => {
       unitPrice: round(l.unit_price),
       amount: round(l.quantity * l.unit_price),
     })),
+    payments,
   };
 };
 
@@ -135,6 +145,8 @@ const cancelInvoice = (id, reason, actor) =>
     const { rows } = await db.query("SELECT number, status FROM invoices WHERE id = $1 FOR UPDATE", [id]);
     if (!rows.length) throw new HttpError(404, "Facture introuvable");
     if (rows[0].status !== "emise") throw new HttpError(409, "Cette facture est déjà annulée");
+    const { rows: paid } = await db.query("SELECT 1 FROM treasury_entries WHERE invoice_id = $1 LIMIT 1", [id]);
+    if (paid.length) throw new HttpError(409, "Cette facture a reçu des paiements : supprimez-les avant de l'annuler");
     await db.query("UPDATE invoices SET status = 'annulee', cancel_reason = $1, cancelled_at = now() WHERE id = $2", [
       reason,
       id,

@@ -6,6 +6,7 @@ const invoices = require("../tour/invoices");
 const { getClient } = require("../tour/clients");
 const { getOrganization } = require("../tour/organization");
 const { invoicePdf } = require("../tour/documentPdf");
+const payments = require("../tour/invoicePayments");
 
 /**
  * Tour : factures établies à partir des devis acceptés. Le bureau consulte, la commission Tour émet et annule.
@@ -21,6 +22,13 @@ const day = Joi.string()
 const createSchema = Joi.object({ quoteId: id.required(), dueOn: day, notes: Joi.string().trim().max(2000).allow("", null) });
 const cancelSchema = Joi.object({
   reason: Joi.string().trim().min(3).max(300).required().messages({ "any.required": "Indiquez le motif de l'annulation" }),
+});
+const paymentSchema = Joi.object({
+  amount: Joi.number().positive().precision(2).max(999999).required(),
+  paidOn: day.required(),
+  paymentMethodId: id.required(),
+  accountId: id,
+  reference: Joi.string().trim().max(80).allow("", null),
 });
 const listSchema = Joi.object({ statut: Joi.string().valid(...invoices.STATUS_KEYS), client: id });
 const invoiceId = (req) => parseId(req.params.id, "Facture introuvable");
@@ -65,6 +73,27 @@ router.post(
   handle(async (req, res) =>
     res.json(await invoices.cancelInvoice(invoiceId(req), validate(cancelSchema, req.body).reason, req.member)),
   ),
+);
+
+// Paiements : recettes de la trésorerie, enregistrées par la commission Trésorerie
+const canCash = requirePermission("treasury.manage");
+
+router.post(
+  "/:id/paiements",
+  canCash,
+  handle(async (req, res) => {
+    await payments.recordPayment(invoiceId(req), validate(paymentSchema, req.body), req.member);
+    res.status(201).json(await invoices.getInvoice(invoiceId(req)));
+  }),
+);
+
+router.delete(
+  "/:id/paiements/:entryId",
+  canCash,
+  handle(async (req, res) => {
+    await payments.removePayment(invoiceId(req), parseId(req.params.entryId, "Paiement introuvable"), req.member);
+    res.json(await invoices.getInvoice(invoiceId(req)));
+  }),
 );
 
 module.exports = { router };

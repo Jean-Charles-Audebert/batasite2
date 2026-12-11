@@ -17,7 +17,7 @@ const { seedTreasury } = require("./seedTreasury");
 const { seedClaims } = require("./seedClaims");
 const { seedClients } = require("./seedClients");
 const { seedQuotes } = require("./seedQuotes");
-const { seedInvoices } = require("./seedInvoices");
+const { seedInvoices, payDemoInvoices } = require("./seedInvoices");
 const { seedCostumes, seedAssignments, seedLoans, seedEventCostumes, svgCostume } = require("./seedCostumes");
 
 // Générateur pseudo-aléatoire déterministe : la démo est identique à chaque réinitialisation
@@ -479,6 +479,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     const treasury = await seedTreasury(db);
     log(`✓ Démo : trésorerie avec ${treasury.categories} catégories, ${treasury.entries} écritures, ${treasury.receipts} justificatifs, ${treasury.dues} cotisations encaissées et ${treasury.transfers} virements internes`);
     log(`✓ Démo : ${await seedClaims(db)} demandes de défraiement`);
+    log(`✓ Démo : ${await payDemoInvoices(db)} paiement(s) de facture`);
     log(`✓ Démo : ${costumes.length} collections de costumes, ${await seedAssignments(db, rand)} pièces attribuées, ${await seedLoans(db)} prêts`);
 
     log(`✓ Démo : ${members.length} membres fictifs, 2 saisons (2026-2027 en cours), ${PERSONA_MEMBERS.length} profils de démonstration`);

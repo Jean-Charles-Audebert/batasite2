@@ -96,7 +96,13 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
           </button>
         </div>
       )}
-      {canManage && !mode && !entry.membership && (
+      {entry.invoice && (
+        <p className="muted small">
+          Paiement de la facture <Link to={`/gestion/tour/factures/${entry.invoice.id}`}>{entry.invoice.number}</Link> : il se
+          gère depuis la facture.
+        </p>
+      )}
+      {canManage && !mode && !entry.membership && !entry.invoice && (
         <div className="form-actions start">
           {entry.status === "prevue" ? (
             <button type="button" className="btn btn-secondary btn-small" onClick={() => setMode("settle")}>

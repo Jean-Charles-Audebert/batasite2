@@ -4,8 +4,16 @@ import { todayIso } from "./money";
 
 /**
  * Règlement d'une écriture prévue : date, compte, mode de paiement et référence (n° de chèque, de virement…).
+ * Avec `amount` et `save`, il sert aussi à encaisser un paiement (montant modifiable) ailleurs, comme sur une facture.
  */
-export const SettleForm = ({ entry, references, onCancel, onSaved }) => {
+export const SettleForm = ({
+  entry,
+  references,
+  onCancel,
+  onSaved,
+  amount,
+  save = (data) => treasuryApi.settle(entry.id, data),
+}) => {
   const active = references.paymentMethods.filter((m) => !m.archived);
   const accounts = references.accounts.filter((a) => !a.archived || a.id === entry.account?.id);
   const [form, setForm] = useState({
@@ -13,6 +21,7 @@ export const SettleForm = ({ entry, references, onCancel, onSaved }) => {
     accountId: String(entry.account?.id || accounts.find((a) => a.isDefault)?.id || ""),
     paymentMethodId: String(entry.paymentMethod?.id || active[0]?.id || ""),
     reference: entry.reference || "",
+    ...(amount !== undefined && { amount: String(amount) }),
   });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -24,10 +33,11 @@ export const SettleForm = ({ entry, references, onCancel, onSaved }) => {
     setError(null);
     try {
       await onSaved(
-        await treasuryApi.settle(entry.id, {
+        await save({
           ...form,
           accountId: Number(form.accountId),
           paymentMethodId: Number(form.paymentMethodId),
+          ...(amount !== undefined && { amount: Number(form.amount.replace(",", ".")) }),
         }),
       );
     } catch (err) {
@@ -38,6 +48,12 @@ export const SettleForm = ({ entry, references, onCancel, onSaved }) => {
 
   return (
     <form onSubmit={submit} className="settle-form">
+      {amount !== undefined && (
+        <>
+          <label htmlFor={`sf-amount-${entry.id}`}>Montant (€)</label>
+          <input id={`sf-amount-${entry.id}`} value={form.amount} onChange={set("amount")} inputMode="decimal" required />
+        </>
+      )}
       <div className="entry-form-row">
         <div>
           <label htmlFor={`sf-day-${entry.id}`}>Réglée le</label>

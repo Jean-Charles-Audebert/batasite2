@@ -25,8 +25,9 @@ const SELECT = `
   SELECT e.*, to_char(e.due_on, 'YYYY-MM-DD') AS due_day, to_char(e.paid_on, 'YYYY-MM-DD') AS paid_day,
          c.label AS commission, k.label AS category, m.label AS payment_method, a.label AS account,
          ev.title AS event_title, to_char(ev.starts_at AT TIME ZONE '${config.timeZone}', 'YYYY-MM-DD') AS event_day,
-         ec.id AS claim_id
+         ec.id AS claim_id, inv.number AS invoice_number
     FROM treasury_entries e
+    LEFT JOIN invoices inv ON inv.id = e.invoice_id
     LEFT JOIN events ev ON ev.id = e.event_id
     LEFT JOIN expense_claims ec ON ec.entry_id = e.id
     LEFT JOIN treasury_accounts a ON a.id = e.account_id
@@ -53,6 +54,8 @@ const toEntry = (r, attachments = []) => ({
   // Prestation concernée, et demande de défraiement dont la dépense est issue
   event: r.event_id ? { id: r.event_id, title: r.event_title, day: r.event_day } : null,
   claimId: r.claim_id,
+  // Paiement d'une facture du Tour
+  invoice: r.invoice_id ? { id: r.invoice_id, number: r.invoice_number } : null,
   attachments,
 });
 
@@ -129,12 +132,14 @@ const withCategory = async (db, data, kind) => {
   return "commissionId" in data ? data : { ...data, commissionId: category.commission_id };
 };
 
-// Une recette de cotisation se modifie depuis l'adhésion du membre, une dépense de défraiement depuis sa demande
+// Une recette de cotisation se modifie depuis l'adhésion du membre, une dépense de défraiement depuis sa demande,
+// le paiement d'une facture depuis la facture
 const assertManual = (entry) => {
   if (entry.membership)
     throw new HttpError(409, "Cette recette suit la cotisation du membre : modifiez la cotisation sur sa fiche");
   if (entry.claimId)
     throw new HttpError(409, "Cette dépense suit une demande de défraiement : rouvrez la demande pour la changer");
+  if (entry.invoice) throw new HttpError(409, `Ce paiement suit la facture ${entry.invoice.number} : gérez-le depuis la facture`);
 };
 
 // Seule une prestation se rattache à une écriture
@@ -205,7 +210,7 @@ const settleEntry = (id, payment, actor) =>
   withTransaction(async (db) => {
     const entry = await getEntry(id, db);
     // Le règlement d'une cotisation ne s'annule pas ici ; celui d'un défraiement, si (pour rouvrir la demande)
-    if (!payment && entry.membership) assertManual(entry);
+    if (entry.invoice || (!payment && entry.membership)) assertManual(entry);
     const accountId = payment ? await accountForPayment(db, payment.accountId) : null;
     if (payment) {
       const { rows } = await db.query("SELECT archived FROM payment_methods WHERE id = $1", [payment.paymentMethodId]);

@@ -91,3 +91,47 @@ test("facture d'un devis accepté : lignes copiées, échéance, une seule en co
   assert.equal(res.body.dueOn, "2099-01-31");
   assert.equal((await tour.get("/api/tour/factures?statut=annulee")).body.invoices.length, 1);
 });
+
+test("paiements : recettes de la trésorerie, partiels admis, plafonnés au reste dû ; réservés à la trésorerie", async () => {
+  const tour = await loginAs("elu_tour");
+  const treasurer = await loginAs("elu_tresorerie");
+  // Démo : le cachet du Marché de Noël encaissé paie sa facture
+  const [demo] = (await tour.get("/api/tour/factures?statut=emise")).body.invoices.filter((i) => i.title.includes("Noël"));
+  assert.deepEqual([demo.paid, demo.remaining, demo.overdue], [200, 0, false]);
+
+  const carnaval = (await tour.get("/api/tour/devis?statut=accepte")).body.quotes.find((q) => q.title.startsWith("Carnaval"));
+  const current = (await tour.get(`/api/tour/devis/${carnaval.id}`)).body.invoice;
+  const invoice = current
+    ? (await tour.get(`/api/tour/factures/${current.id}`)).body
+    : (await tour.post("/api/tour/factures").send({ quoteId: carnaval.id })).body;
+  const refs = (await treasurer.get("/api/tresorerie/referentiel")).body;
+  const payment = { amount: 100, paidOn: "2026-12-01", paymentMethodId: refs.paymentMethods[0].id, reference: "Chèque 12" };
+
+  assert.equal((await tour.post(`/api/tour/factures/${invoice.id}/paiements`).send(payment)).status, 403, "Com' Tour");
+  let res = await treasurer.post(`/api/tour/factures/${invoice.id}/paiements`).send(payment);
+  assert.equal(res.status, 201);
+  assert.deepEqual([res.body.paid, res.body.remaining, res.body.payments.length], [100, invoice.total - 100, 1]);
+  const entryId = res.body.payments[0].id;
+  assert.equal(
+    (await treasurer.post(`/api/tour/factures/${invoice.id}/paiements`).send({ ...payment, amount: invoice.total })).status,
+    400,
+    "dépasse le reste dû",
+  );
+
+  // Dans la trésorerie : recette réglée, catégorie Cachets, liée à la prestation et à la facture, non modifiable
+  const entries = (await treasurer.get(`/api/tresorerie/ecritures?exercice=2026-2027`)).body.entries;
+  const entry = entries.find((e) => e.id === entryId);
+  assert.deepEqual(
+    [entry.kind, entry.status, entry.amount, entry.category.label, entry.event.id, entry.invoice.number],
+    ["recette", "reglee", 100, "Cachets de prestations", invoice.event.id, invoice.number],
+  );
+  assert.equal((await treasurer.delete(`/api/tresorerie/ecritures/${entryId}`)).status, 409);
+  assert.equal((await treasurer.delete(`/api/tresorerie/ecritures/${entryId}/reglement`)).status, 409);
+  assert.equal((await tour.post(`/api/tour/factures/${invoice.id}/annulation`).send({ reason: "Erreur" })).status, 409, "payée");
+
+  res = await treasurer.post(`/api/tour/factures/${invoice.id}/paiements`).send({ ...payment, amount: invoice.total - 100 });
+  assert.deepEqual([res.body.remaining, res.body.payments.length], [0, 2]);
+  res = await treasurer.delete(`/api/tour/factures/${invoice.id}/paiements/${entryId}`);
+  assert.deepEqual([res.body.paid, res.body.payments.length], [invoice.total - 100, 1]);
+  assert.ok(!(await treasurer.get(`/api/tresorerie/ecritures?exercice=2026-2027`)).body.entries.some((e) => e.id === entryId));
+});

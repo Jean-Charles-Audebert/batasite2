@@ -1,5 +1,6 @@
 /**
- * Démo des factures : le Marché de Noël, passé, est facturé deux jours après la prestation.
+ * Démo des factures : le Marché de Noël, passé, est facturé deux jours après la prestation ; le cachet déjà encaissé
+ * dans la trésorerie (après seedClaims) devient le paiement de la facture.
  */
 const seedInvoices = async (db) => {
   const { rows } = await db.query(
@@ -31,4 +32,17 @@ const seedInvoices = async (db) => {
   return rows.length;
 };
 
-module.exports = { seedInvoices };
+// Une fois la trésorerie remplie : les cachets encaissés des prestations facturées paient leur facture
+const payDemoInvoices = async (db) => {
+  await db.query(
+    "UPDATE treasury_categories SET system_key = 'cachets' WHERE label = 'Cachets de prestations' AND kind = 'recette'",
+  );
+  const { rowCount } = await db.query(
+    `UPDATE treasury_entries t SET invoice_id = i.id
+       FROM invoices i, treasury_categories k
+      WHERE t.event_id = i.event_id AND t.kind = 'recette' AND t.category_id = k.id AND k.system_key = 'cachets'`,
+  );
+  return rowCount;
+};
+
+module.exports = { seedInvoices, payDemoInvoices };

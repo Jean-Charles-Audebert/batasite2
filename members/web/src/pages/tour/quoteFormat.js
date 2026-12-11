@@ -14,12 +14,12 @@ export const PRESTATION_STATUS = {
   sans_suite: "Sans suite",
 };
 
-// Facture : annulée, échue (échéance passée) ou émise
-export const invoiceChip = (invoice) =>
-  invoice.status === "annulee"
-    ? { className: "chip-off", label: "Annulée" }
-    : invoice.overdue
-      ? { className: "chip-late", label: "Échue" }
-      : { className: "chip-todo", label: "Émise" };
+// Facture : annulée, payée, échue (échéance passée sans paiement complet), en partie payée ou émise
+export const invoiceChip = (invoice) => {
+  if (invoice.status === "annulee") return { className: "chip-off", label: "Annulée" };
+  if (invoice.remaining <= 0) return { className: "chip-free", label: "Payée" };
+  if (invoice.overdue) return { className: "chip-late", label: "Échue" };
+  return { className: "chip-todo", label: invoice.paid > 0 ? "En partie payée" : "Émise" };
+};
 
 export const emptyLine = () => ({ label: "", quantity: "1", unitPrice: "" });
