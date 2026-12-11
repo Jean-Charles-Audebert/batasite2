@@ -1670,3 +1670,46 @@ input[type="color"] {
   display: grid;
   gap: 0.75rem;
 }
+
+.leader-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+}
+
+.leader {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.leader-chosen {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.leader-chosen li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.leader-chosen li button {
+  margin-left: auto;
+}
+
+.leader-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.inline-field {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}

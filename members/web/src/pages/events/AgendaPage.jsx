@@ -92,6 +92,7 @@ export const AgendaPage = () => {
                       <span className="muted small">
                         {hoursLabel(e)}
                         {placeLabel(e) ? ` · ${placeLabel(e)}` : ""}
+                        {e.leaders.length > 0 && ` · avec ${e.leaders.map((l) => l.displayName || l.name).join(", ")}`}
                       </span>
                     </span>
                     {e.status === "annule" && <span className="chip chip-taken">Annulé</span>}

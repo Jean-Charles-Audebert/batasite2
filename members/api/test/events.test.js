@@ -109,3 +109,30 @@ test("lieux : création, nom unique, archivage", async () => {
   assert.equal(archived.body.venue.archived, true);
   assert.equal(archived.body.venue.address, "1 rue du Test", "adresse conservée");
 });
+
+test("les meneurs de démo sont affichés dans l'agenda", async () => {
+  const events = (await (await loginAs("membre")).get("/api/events")).body.events;
+  assert.ok(events.filter((e) => e.status === "confirme").every((e) => e.leaders.length >= 1));
+  assert.ok(events.some((e) => e.leaders.some((l) => l.name === "Mestre Lucas (invité)")));
+});
+
+test("meneurs d'un événement : membres et noms libres, dans l'ordre ; réservé aux responsables", async () => {
+  const meneur = await loginAs("meneur");
+  const id = (await meneur.get("/api/events")).body.events[0].id;
+  const me = (await meneur.get("/api/auth/me")).body.member.id;
+  const res = await meneur.put(`/api/events/${id}/leaders`).send({ leaders: [{ name: "Mestre Invité" }, { userId: me }] });
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    res.body.event.leaders.map((l) => l.name || l.userId),
+    ["Mestre Invité", me]
+  );
+  assert.ok(res.body.event.leaders[1].displayName);
+
+  assert.equal((await meneur.put(`/api/events/${id}/leaders`).send({ leaders: [{ userId: me }, { userId: me }] })).status, 400);
+  assert.equal((await meneur.put(`/api/events/${id}/leaders`).send({ leaders: [{ userId: 999999 }] })).status, 400);
+  assert.equal((await meneur.put(`/api/events/${id}/leaders`).send({ leaders: [{ userId: me, name: "X" }] })).status, 400);
+  assert.equal((await (await loginAs("membre")).put(`/api/events/${id}/leaders`).send({ leaders: [] })).status, 403);
+
+  const cleared = await meneur.put(`/api/events/${id}/leaders`).send({ leaders: [] });
+  assert.deepEqual(cleared.body.event.leaders, []);
+});

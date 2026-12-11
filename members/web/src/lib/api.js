@@ -117,6 +117,7 @@ export const eventsApi = {
   create: (data) => api("POST", "/events", data),
   update: (id, changes) => api("PATCH", `/events/${id}`, changes),
   remove: (id) => api("DELETE", `/events/${id}`),
+  setLeaders: (id, leaders) => api("PUT", `/events/${id}/leaders`, { leaders }),
   venues: () => api("GET", "/events/venues"),
   createVenue: (data) => api("POST", "/events/venues", data),
   updateVenue: (id, changes) => api("PATCH", `/events/venues/${id}`, changes),

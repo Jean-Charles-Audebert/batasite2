@@ -56,6 +56,30 @@ const seedSeries = async (db, venueIds, creatorId) => {
   }
 };
 
+// Meneurs : à tour de rôle parmi les meneurs de l'association ; un invité extérieur une fois
+const seedLeaders = async (db) => {
+  const { rows: meneurs } = await db.query(
+    `SELECT ur.user_id AS id FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+      JOIN users u ON u.id = ur.user_id AND u.status = 'actif'
+     WHERE r.key = 'meneur' ORDER BY u.demo_persona IS NULL, ur.user_id`
+  );
+  const { rows: events } = await db.query("SELECT id, kind FROM events WHERE status = 'confirme' ORDER BY starts_at");
+  for (const [i, e] of events.entries()) {
+    const count = e.kind === "prestation" ? 2 : 1;
+    for (let k = 0; k < count; k += 1) {
+      await db.query("INSERT INTO event_leaders (event_id, user_id, position) VALUES ($1, $2, $3)", [
+        e.id,
+        meneurs[(i + k * 3) % meneurs.length].id,
+        k,
+      ]);
+    }
+  }
+  const { rows: guest } = await db.query(
+    "SELECT id FROM events WHERE kind = 'repetition' AND status = 'confirme' AND starts_at > now() ORDER BY starts_at OFFSET 3 LIMIT 1"
+  );
+  if (guest.length) await db.query("INSERT INTO event_leaders (event_id, name, position) VALUES ($1, 'Mestre Lucas (invité)', 1)", [guest[0].id]);
+};
+
 const seedEvents = async (db, creatorId) => {
   const venueIds = [];
   for (const [name, address] of VENUES) {
@@ -81,6 +105,7 @@ const seedEvents = async (db, creatorId) => {
     );
   }
   await seedSeries(db, venueIds, creatorId);
+  await seedLeaders(db);
   const { rows } = await db.query("SELECT count(*)::int AS n FROM events");
   return { venues: venueIds.length, events: rows[0].n };
 };

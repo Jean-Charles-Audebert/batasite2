@@ -5,6 +5,7 @@ const { HttpError } = require("../../../../shared/http");
 const { pool, withTransaction } = require("../db/pool");
 const { displayName } = require("../auth/permissions");
 const { audit } = require("../lib/audit");
+const { leadersOf, replaceLeaders } = require("./leaders");
 
 const KINDS = Object.freeze([
   { key: "repetition", label: "Répétition" },
@@ -36,6 +37,12 @@ const toEvent = (row) => ({
   createdBy: row.created_by ? { id: row.created_by, displayName: displayName(row) } : null,
 });
 
+// Événements complets : ligne de base et meneurs
+const withLeaders = async (db, rows) => {
+  const leaders = await leadersOf(db, rows.map((r) => r.id));
+  return rows.map((r) => ({ ...toEvent(r), leaders: leaders.get(r.id) }));
+};
+
 // À venir : du début de la journée, dans l'ordre ; passés : les plus récents d'abord
 const listEvents = async ({ past = false } = {}) => {
   const { rows } = await pool.query(
@@ -43,14 +50,22 @@ const listEvents = async ({ past = false } = {}) => {
       ? `${SELECT} WHERE e.starts_at < date_trunc('day', now()) ORDER BY e.starts_at DESC LIMIT 100`
       : `${SELECT} WHERE e.starts_at >= date_trunc('day', now()) ORDER BY e.starts_at LIMIT 200`
   );
-  return rows.map(toEvent);
+  return withLeaders(pool, rows);
 };
 
 const getEvent = async (id, db = pool) => {
   const { rows } = await db.query(`${SELECT} WHERE e.id = $1`, [id]);
   if (!rows.length) throw new HttpError(404, "Événement introuvable");
-  return toEvent(rows[0]);
+  return (await withLeaders(db, rows))[0];
 };
+
+const setLeaders = (id, leaders, actor) =>
+  withTransaction(async (db) => {
+    await getEvent(id, db);
+    await replaceLeaders(db, id, leaders);
+    await audit(db, { actorId: actor.id, action: "event.leaders", targetType: "event", targetId: id, details: { count: leaders.length } });
+    return getEvent(id, db);
+  });
 
 const COLUMNS = {
   kind: "kind",
@@ -112,4 +127,4 @@ const deleteEvent = (id, actor) =>
     await audit(db, { actorId: actor.id, action: "event.delete", targetType: "event", targetId: id });
   });
 
-module.exports = { KINDS, KIND_KEYS, listEvents, getEvent, createEvent, updateEvent, deleteEvent };
+module.exports = { KINDS, KIND_KEYS, listEvents, getEvent, createEvent, updateEvent, deleteEvent, setLeaders };

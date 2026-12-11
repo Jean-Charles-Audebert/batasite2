@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { eventsApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { EventForm } from "./EventForm";
+import { LeadersEditor } from "./LeadersEditor";
+import { Avatar } from "../../components/Identity";
 import { KIND_ICONS, dayLabel, hoursLabel } from "./format";
 
 /**
@@ -14,7 +16,8 @@ export const EventPage = () => {
   const navigate = useNavigate();
   const { can } = useSession();
   const [data, setData] = useState(null);
-  const [editing, setEditing] = useState(false);
+  // Panneau ouvert : null, « infos » ou « meneurs »
+  const [editing, setEditing] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const canManage = can("events.manage");
@@ -36,6 +39,10 @@ export const EventPage = () => {
     }
   };
 
+  const saved = (event) => {
+    setData({ ...data, event });
+    setEditing(null);
+  };
   const setStatus = (status) => run(async () => setData({ ...data, event: (await eventsApi.update(id, { status })).event }));
   const remove = () => {
     if (!window.confirm("Supprimer définitivement cet événement ?")) return;
@@ -70,19 +77,13 @@ export const EventPage = () => {
         </p>
       )}
 
-      {editing ? (
+      {editing === "infos" && (
         <div className="card">
-          <EventForm
-            event={e}
-            kinds={data.kinds}
-            onCancel={() => setEditing(false)}
-            onSaved={(saved) => {
-              setData({ ...data, event: saved });
-              setEditing(false);
-            }}
-          />
+          <EventForm event={e} kinds={data.kinds} onCancel={() => setEditing(null)} onSaved={saved} />
         </div>
-      ) : (
+      )}
+      {editing === "meneurs" && <LeadersEditor event={e} onCancel={() => setEditing(null)} onSaved={saved} />}
+      {!editing && (
         <div className="card">
           <dl className="facts">
             {e.theme && (
@@ -110,6 +111,24 @@ export const EventPage = () => {
                 </dd>
               </>
             )}
+            {e.leaders.length > 0 && (
+              <>
+                <dt>{e.leaders.length > 1 ? "Meneurs" : "Meneur"}</dt>
+                <dd className="leader-names">
+                  {e.leaders.map((l) =>
+                    l.userId ? (
+                      <Link key={l.userId} to={`/membres/${l.userId}`} className="leader">
+                        <Avatar member={l} size={24} /> {l.displayName}
+                      </Link>
+                    ) : (
+                      <span key={l.name} className="leader">
+                        {l.name}
+                      </span>
+                    )
+                  )}
+                </dd>
+              </>
+            )}
             {e.series && (
               <>
                 <dt>Série</dt>
@@ -128,8 +147,11 @@ export const EventPage = () => {
           {e.description && <p className="event-description">{e.description}</p>}
           {canManage && (
             <div className="form-actions start">
-              <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing(true)} disabled={busy}>
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("infos")} disabled={busy}>
                 Modifier
+              </button>
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => setEditing("meneurs")} disabled={busy}>
+                Meneurs
               </button>
               {e.status === "annule" ? (
                 <button type="button" className="btn btn-secondary btn-small" onClick={() => setStatus("confirme")} disabled={busy}>

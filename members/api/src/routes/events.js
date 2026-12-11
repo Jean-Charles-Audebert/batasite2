@@ -97,6 +97,22 @@ router.patch(
   })
 );
 
+// PUT /api/events/:id/leaders : meneurs dans l'ordre, membres ({ userId }) ou noms libres ({ name })
+const leaderSchema = Joi.object({
+  leaders: Joi.array()
+    .items(Joi.object({ userId: Joi.number().integer().positive(), name: Joi.string().trim().min(1).max(80) }).xor("userId", "name"))
+    .max(10)
+    .required(),
+});
+router.put(
+  "/:id/leaders",
+  canManage,
+  handle(async (req, res) => {
+    const { leaders } = validate(leaderSchema, req.body);
+    res.json({ event: await events.setLeaders(parseId(req.params.id, "Événement introuvable"), leaders, req.member) });
+  })
+);
+
 router.delete(
   "/:id",
   canManage,
