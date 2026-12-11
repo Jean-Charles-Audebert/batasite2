@@ -9,6 +9,8 @@ const { audit } = require("../lib/audit");
 const { leadersOf, replaceLeaders } = require("./leaders");
 const { summariesOf } = require("./responses");
 const { setsOf, replaceSets } = require("./sets");
+const { notifyCreated } = require("./notifications");
+const { flushOutboxLater } = require("../notifications/service");
 
 const KINDS = Object.freeze([
   { key: "repetition", label: "Répétition" },
@@ -169,8 +171,9 @@ const checkTruck = async (db, data, current) => {
   if (!rows.length) throw new HttpError(400, "Chauffeur inconnu ou inactif");
 };
 
-const createEvent = (data, actor) =>
-  withTransaction(async (db) => {
+// Création : les e-mails immédiats des notifications partent une fois la transaction validée
+const createEvent = async (data, actor) => {
+  const event = await withTransaction(async (db) => {
     await checkVenue(db, data.venueId);
     await checkTruck(db, data);
     checkRespondBy(data.respondBy, data.startsAt);
@@ -181,8 +184,13 @@ const createEvent = (data, actor) =>
       [...keys.map((k) => data[k]), actor.id]
     );
     await audit(db, { actorId: actor.id, action: "event.create", targetType: "event", targetId: rows[0].id });
-    return getEvent(rows[0].id, db);
+    const created = await getEvent(rows[0].id, db);
+    await notifyCreated(db, created, actor);
+    return created;
   });
+  flushOutboxLater();
+  return event;
+};
 
 const updateEvent = (id, changes, actor) =>
   withTransaction(async (db) => {

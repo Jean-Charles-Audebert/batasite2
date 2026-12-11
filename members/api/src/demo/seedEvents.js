@@ -40,9 +40,10 @@ const DETAILS = {
   "Marché de Noël": { fee_amount: 200, costume_top: "Pull de Noël", costume_bottom: "Pantalon noir" },
 };
 
-// Date limite de réponse : [titre, jours à partir d'aujourd'hui]
+// Date limite de réponse : [titre, jours à partir d'aujourd'hui]. Celle du Carnaval est assez proche
+// pour que les relances partent dès le démarrage de la démo.
 const RESPOND_BY = [
-  ["Carnaval de Ville-Exemple", 5],
+  ["Carnaval de Ville-Exemple", 2],
   ["Fête de quartier", 30],
   ["Inauguration de la médiathèque", -10],
 ];
