@@ -124,4 +124,56 @@ const seedAssignments = async (db, rand) => {
   return count;
 };
 
-module.exports = { seedCostumes, seedAssignments, svgCostume };
+// Prêts en cours : à une troupe extérieure pour le Carnaval, et à un membre, en retard
+const LOANS = [
+  {
+    name: "Compagnie des Échasses de Ville-Exemple",
+    persona: null,
+    event: "Carnaval de Ville-Exemple",
+    reason: "Défilé commun au Carnaval",
+    lent: -3,
+    items: [
+      ["Tunique", "M", 3],
+      ["Tunique", "L", 2],
+      ["Coiffe", "UNIQUE", 5],
+    ],
+  },
+  {
+    name: null,
+    persona: "bureau",
+    event: null,
+    reason: "Séance photo pour l'affiche de la saison",
+    lent: -20,
+    due: -6,
+    items: [
+      ["Sarouel", "M", 1],
+      ["Tunique", "M", 1],
+    ],
+  },
+];
+
+const seedLoans = async (db) => {
+  for (const loan of LOANS) {
+    const { rows: event } = await db.query("SELECT id, starts_at::date - CURRENT_DATE AS days FROM events WHERE title = $1", [
+      loan.event,
+    ]);
+    const { rows: user } = await db.query("SELECT id FROM users WHERE demo_persona = $1", [loan.persona]);
+    const due = loan.due ?? (event[0] ? event[0].days + 3 : 14);
+    const { rows } = await db.query(
+      `INSERT INTO costume_loans (borrower_user_id, borrower_name, event_id, reason, lent_on, due_on)
+       VALUES ($1, $2, $3, $4, CURRENT_DATE + $5::int, CURRENT_DATE + $6::int) RETURNING id`,
+      [user[0]?.id || null, loan.name, event[0]?.id || null, loan.reason, loan.lent, due],
+    );
+    for (const [piece, size, quantity] of loan.items) {
+      await db.query(
+        `INSERT INTO costume_loan_items (loan_id, piece_id, size, quantity)
+         SELECT $1, p.id, $3, $4 FROM costume_pieces p JOIN costume_collections c ON c.id = p.collection_id
+          WHERE c.name = 'Carnaval' AND p.name = $2`,
+        [rows[0].id, piece, size, quantity],
+      );
+    }
+  }
+  return LOANS.length;
+};
+
+module.exports = { seedCostumes, seedAssignments, seedLoans, svgCostume };

@@ -2055,3 +2055,21 @@ input[type="color"] {
   color: var(--red);
   font-weight: 700;
 }
+
+.loan-items {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.loan-items li {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr 4rem auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.loan-card p {
+  margin: 0.3rem 0;
+}

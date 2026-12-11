@@ -45,11 +45,16 @@ export const CostumesPage = () => {
     <section>
       <div className="page-head">
         <h1>Costumes</h1>
-        {can("costumes.manage") && !creating && (
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-            + Collection
-          </button>
-        )}
+        <div className="head-actions">
+          <Link to="/costumes/prets" className="btn btn-secondary">
+            Prêts
+          </Link>
+          {can("costumes.manage") && !creating && (
+            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+              + Collection
+            </button>
+          )}
+        </div>
       </div>
       {creating && (
         <div className="card">

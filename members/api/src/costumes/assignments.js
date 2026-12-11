@@ -9,6 +9,7 @@ const { audit } = require("../lib/audit");
 const { normalizeSize } = require("../lib/sizes");
 const { notify, flushOutboxLater } = require("../notifications/service");
 const { getCollection } = require("./collections");
+const { availableOf } = require("./usage");
 
 // Taille du profil utilisée pour chaque partie du costume (les accessoires n'en ont pas)
 const PROFILE_SIZE = { haut: "topSize", bas: "bottomSize" };
@@ -72,12 +73,9 @@ const assign = (collectionId, userId, items, actor) =>
       if (!piece || piece.collection_id !== collectionId) throw new HttpError(404, "Pièce introuvable dans cette collection");
       if (piece.retired) throw new HttpError(409, `La collection « ${piece.collection} » est retirée`);
       const size = normalizeSize(item.size);
-      const { rows } = await db.query(
-        `SELECT COALESCE((SELECT quantity FROM costume_stock WHERE piece_id = $1 AND size = $2), 0)
-              - (SELECT COUNT(*) FROM costume_assignments WHERE piece_id = $1 AND size = $2 AND returned_on IS NULL) AS available`,
-        [piece.id, size],
-      );
-      if (Number(rows[0].available) <= 0) throw new HttpError(409, `Plus de « ${piece.name} » disponible en taille ${size}`);
+      if ((await availableOf(db, piece.id, size)) <= 0) {
+        throw new HttpError(409, `Plus de « ${piece.name} » disponible en taille ${size}`);
+      }
       const { rows: inserted } = await db
         .query("INSERT INTO costume_assignments (piece_id, size, user_id, season_id) VALUES ($1, $2, $3, $4) RETURNING id", [
           piece.id,

@@ -129,3 +129,36 @@ test("la commission habille un membre d'après son profil, dans la limite du sto
   assert.equal(collection.pieces.find((p) => p.id === veste.id).available, 3, "la veste rendue revient au stock");
   assert.equal((await costume.delete(`/api/costumes/${id}`)).status, 409, "collection déjà portée : on la retire");
 });
+
+test("un prêt ponctuel, même à l'extérieur, sort les pièces du stock jusqu'à leur retour", async () => {
+  const costume = await loginAs("elu_costume");
+  const membre = await loginAs("membre");
+  const { id } = (await costume.post("/api/costumes").send({ name: "Pirates" })).body.collection;
+  const { collection } = (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Bandeau", part: "accessoire" })).body;
+  const bandeau = collection.pieces[0];
+  await costume.put(`/api/costumes/pieces/${bandeau.id}/stock`).send({ sizes: [{ size: "Unique", quantity: 5 }] });
+  const event = (await membre.get("/api/events")).body.events[0];
+  const dueOn = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  const loan = { borrowerName: "École de cirque", eventId: event.id, reason: "Spectacle de fin d'année", dueOn };
+
+  assert.equal((await membre.post("/api/costumes/prets").send({ ...loan, items: [{ pieceId: bandeau.id, size: "UNIQUE", quantity: 1 }] })).status, 403);
+  assert.equal((await costume.post("/api/costumes/prets").send({ ...loan, borrowerName: "", items: [{ pieceId: bandeau.id, size: "UNIQUE", quantity: 1 }] })).status, 400);
+  const tooMany = await costume.post("/api/costumes/prets").send({ ...loan, items: [{ pieceId: bandeau.id, size: "unique", quantity: 6 }] });
+  assert.equal(tooMany.status, 409);
+  assert.match(tooMany.body.error, /5 disponible/);
+
+  const created = await costume.post("/api/costumes/prets").send({ ...loan, items: [{ pieceId: bandeau.id, size: "unique", quantity: 4 }] });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.loan.borrower.displayName, "École de cirque");
+  assert.equal(created.body.loan.event.id, event.id);
+  assert.equal((await costume.get(`/api/costumes/${id}`)).body.collection.pieces[0].available, 1);
+
+  const open = (await membre.get("/api/costumes/prets")).body.loans;
+  assert.ok(open.some((l) => l.id === created.body.loan.id && !l.overdue));
+  const back = await costume.post(`/api/costumes/prets/${created.body.loan.id}/retour`);
+  assert.ok(back.body.loan.returnedOn);
+  assert.equal((await costume.post(`/api/costumes/prets/${created.body.loan.id}/retour`)).status, 409);
+  assert.equal((await costume.get(`/api/costumes/${id}`)).body.collection.pieces[0].available, 5);
+  assert.ok(!(await membre.get("/api/costumes/prets")).body.loans.some((l) => l.id === created.body.loan.id));
+  assert.ok((await membre.get("/api/costumes/prets?tous=1")).body.loans.some((l) => l.id === created.body.loan.id));
+});
