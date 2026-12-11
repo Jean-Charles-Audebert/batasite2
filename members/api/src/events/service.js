@@ -14,16 +14,19 @@ const KINDS = Object.freeze([
 const KIND_KEYS = KINDS.map((k) => k.key);
 
 const SELECT = `
-  SELECT e.*, v.name AS venue_name, v.address AS venue_address,
+  SELECT e.*, v.name AS venue_name, v.address AS venue_address, s.title AS series_title,
          u.first_name, u.last_name, u.nickname
     FROM events e
     LEFT JOIN venues v ON v.id = e.venue_id
+    LEFT JOIN event_series s ON s.id = e.series_id
     LEFT JOIN users u ON u.id = e.created_by`;
 
 const toEvent = (row) => ({
   id: row.id,
   kind: row.kind,
   title: row.title,
+  theme: row.theme,
+  series: row.series_id ? { id: row.series_id, title: row.series_title } : null,
   startsAt: row.starts_at,
   endsAt: row.ends_at,
   venue: row.venue_id ? { id: row.venue_id, name: row.venue_name, address: row.venue_address } : null,
@@ -52,6 +55,7 @@ const getEvent = async (id, db = pool) => {
 const COLUMNS = {
   kind: "kind",
   title: "title",
+  theme: "theme",
   startsAt: "starts_at",
   endsAt: "ends_at",
   venueId: "venue_id",

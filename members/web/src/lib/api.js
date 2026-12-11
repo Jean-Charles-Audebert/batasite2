@@ -120,6 +120,9 @@ export const eventsApi = {
   venues: () => api("GET", "/events/venues"),
   createVenue: (data) => api("POST", "/events/venues", data),
   updateVenue: (id, changes) => api("PATCH", `/events/venues/${id}`, changes),
+  series: () => api("GET", "/events/series"),
+  createSeries: (data) => api("POST", "/events/series", data),
+  updateSeries: (id, changes) => api("PATCH", `/events/series/${id}`, changes),
 };
 
 export const adminApi = {

@@ -182,7 +182,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, outbox_emails, notifications, repair_requests, light_loans, light_equipment, events, venues,
+      TRUNCATE audit_log, outbox_emails, notifications, repair_requests, light_loans, light_equipment, events, event_series, venues,
                instrument_assignments, instruments,
                user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
     `);

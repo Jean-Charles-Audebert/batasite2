@@ -1,7 +1,8 @@
 /**
- * Jeu de démo de l'agenda : lieux habituels et quelques événements, datés par rapport à aujourd'hui
- * pour que la démo montre toujours des événements à venir.
+ * Jeu de démo de l'agenda : lieux habituels, répétitions du lundi et du mercredi sur la saison,
+ * et quelques événements datés par rapport à aujourd'hui pour que la démo en montre toujours à venir.
  */
+const { generate } = require("../events/series");
 const VENUES = [
   ["Salle municipale de Laleu", "Rue du Jura, La Rochelle"],
   ["Salle municipale de Villeneuve", "Avenue Billaud-Varenne, La Rochelle"],
@@ -20,6 +21,40 @@ const EVENTS = [
 
 // Jour J (heure de Paris) + n jours, à l'heure donnée
 const at = (time) => `((now() AT TIME ZONE 'Europe/Paris')::date + $1::int + ${time}::time) AT TIME ZONE 'Europe/Paris'`;
+
+// [titre, jour (1 = lundi), début, fin, lieu habituel (index)] sur la saison en cours, jusqu'à fin juin
+const SERIES = [
+  ["Répétition du lundi", 1, "19:00", "21:00", 0],
+  ["Répétition du mercredi", 3, "19:00", "22:00", 1],
+];
+const SEASON = ["2026-09-28", "2027-06-30"];
+
+// Particularités de quelques séances à venir : n-ième séance de la série (0 = la prochaine)
+const SERIES_TWEAKS = [
+  [1, 0, "UPDATE events SET theme = 'Atelier chorée' WHERE id = $1"],
+  [0, 1, "UPDATE events SET status = 'annule', description = 'Salle indisponible (élections).' WHERE id = $1"],
+  [1, 2, "UPDATE events SET theme = 'Filage du carnaval' WHERE id = $1"],
+];
+
+const seedSeries = async (db, venueIds, creatorId) => {
+  const ids = [];
+  for (const [title, weekday, start, end, venue] of SERIES) {
+    const { rows } = await db.query(
+      `INSERT INTO event_series (title, weekday, start_time, end_time, venue_id, starts_on, ends_on)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [title, weekday, start, end, venueIds[venue], ...SEASON]
+    );
+    ids.push(rows[0].id);
+    await generate(db, rows[0].id, SEASON[0], creatorId);
+  }
+  for (const [series, rank, sql] of SERIES_TWEAKS) {
+    const { rows } = await db.query(
+      "SELECT id FROM events WHERE series_id = $1 AND starts_at > now() ORDER BY starts_at OFFSET $2 LIMIT 1",
+      [ids[series], rank]
+    );
+    if (rows.length) await db.query(sql, [rows[0].id]);
+  }
+};
 
 const seedEvents = async (db, creatorId) => {
   const venueIds = [];
@@ -45,7 +80,9 @@ const seedEvents = async (db, creatorId) => {
       ]
     );
   }
-  return { venues: venueIds.length, events: EVENTS.length };
+  await seedSeries(db, venueIds, creatorId);
+  const { rows } = await db.query("SELECT count(*)::int AS n FROM events");
+  return { venues: venueIds.length, events: rows[0].n };
 };
 
 module.exports = { seedEvents };

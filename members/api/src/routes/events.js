@@ -15,6 +15,7 @@ const clearable = (max) => Joi.string().trim().max(max).allow("", null);
 const fields = {
   kind: Joi.string().valid(...events.KIND_KEYS),
   title: Joi.string().trim().min(1).max(120),
+  theme: text(120),
   startsAt: Joi.date().iso(),
   endsAt: Joi.date().iso().allow(null),
   venueId: Joi.number().integer().positive().allow(null),
@@ -30,7 +31,7 @@ const createSchema = Joi.object({
   endsAt: fields.endsAt.greater(Joi.ref("startsAt")).messages({ "date.greater": "La fin doit suivre le début" }),
 }).oxor("venueId", "place");
 // En modification, seuls les champs envoyés changent ; un texte vidé est effacé
-const updateSchema = Joi.object({ ...fields, place: clearable(200), description: clearable(2000) })
+const updateSchema = Joi.object({ ...fields, place: clearable(200), theme: clearable(120), description: clearable(2000) })
   .min(1)
   .oxor("venueId", "place");
 
@@ -91,7 +92,7 @@ router.patch(
   canManage,
   handle(async (req, res) => {
     const changes = validate(updateSchema, req.body);
-    for (const k of ["place", "description"]) if (changes[k] === "") changes[k] = null;
+    for (const k of ["place", "theme", "description"]) if (changes[k] === "") changes[k] = null;
     res.json({ event: await events.updateEvent(parseId(req.params.id, "Événement introuvable"), changes, req.member) });
   })
 );

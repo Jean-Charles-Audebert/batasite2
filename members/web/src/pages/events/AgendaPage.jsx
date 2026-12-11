@@ -88,6 +88,7 @@ export const AgendaPage = () => {
                         <span aria-hidden="true">{KIND_ICONS[e.kind]} </span>
                         {e.title}
                       </strong>
+                      {e.theme && <span className="small event-theme">{e.theme}</span>}
                       <span className="muted small">
                         {hoursLabel(e)}
                         {placeLabel(e) ? ` · ${placeLabel(e)}` : ""}
@@ -103,7 +104,7 @@ export const AgendaPage = () => {
 
       {can("events.manage") && (
         <p className="agenda-foot">
-          <Link to="/agenda/lieux">Gérer les lieux habituels</Link>
+          <Link to="/agenda/repetitions">Répétitions régulières</Link> · <Link to="/agenda/lieux">Lieux habituels</Link>
         </p>
       )}
     </section>

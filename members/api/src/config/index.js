@@ -61,6 +61,8 @@ const config = {
   },
 
   frontendUrl: (process.env.FRONTEND_URL || "http://localhost:5174").replace(/\/+$/, ""),
+  // Fuseau horaire de l'association : heures des répétitions, jours des événements
+  timeZone: process.env.ORG_TIMEZONE || "Europe/Paris",
   trustProxy: process.env.TRUST_PROXY !== undefined ? Number(process.env.TRUST_PROXY) : IS_PRODUCTION ? 2 : 0,
   behindCloudflare: process.env.BEHIND_CLOUDFLARE === "true",
 };

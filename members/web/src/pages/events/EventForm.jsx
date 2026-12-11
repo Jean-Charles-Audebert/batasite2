@@ -10,6 +10,7 @@ const initialForm = (event) => {
   return {
     kind: event?.kind || "repetition",
     title: event?.title || "",
+    theme: event?.theme || "",
     date: start.date,
     start: start.time,
     end: event?.endsAt ? toInputs(event.endsAt).time : "",
@@ -43,6 +44,7 @@ export const EventForm = ({ event, kinds, onCancel, onSaved }) => {
       const payload = {
         kind: form.kind,
         title: form.title,
+        theme: form.kind === "repetition" ? form.theme : null,
         startsAt: fromInputs(form.date, form.start),
         endsAt: form.end ? fromInputs(form.date, form.end) : null,
         venueId: form.venue && !otherPlace ? Number(form.venue) : null,
@@ -78,6 +80,12 @@ export const EventForm = ({ event, kinds, onCancel, onSaved }) => {
           <label htmlFor="ef-title">Titre</label>
           <input id="ef-title" value={form.title} onChange={set("title")} maxLength={120} required />
         </div>
+        {form.kind === "repetition" && (
+          <div>
+            <label htmlFor="ef-theme">Thème (facultatif)</label>
+            <input id="ef-theme" value={form.theme} onChange={set("theme")} maxLength={120} placeholder="Atelier chorée, filage…" />
+          </div>
+        )}
         <div>
           <label htmlFor="ef-date">Date</label>
           <input id="ef-date" type="date" value={form.date} onChange={set("date")} required />

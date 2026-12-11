@@ -3,6 +3,8 @@
  */
 const TZ = "Europe/Paris";
 
+export const WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+
 export const KIND_ICONS = { repetition: "🥁", prestation: "🎉", autre: "📌" };
 
 const fmt = (iso, options) => new Date(iso).toLocaleString("fr-FR", { timeZone: TZ, ...options });

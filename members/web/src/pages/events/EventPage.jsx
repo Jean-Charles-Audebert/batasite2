@@ -85,6 +85,12 @@ export const EventPage = () => {
       ) : (
         <div className="card">
           <dl className="facts">
+            {e.theme && (
+              <>
+                <dt>Thème</dt>
+                <dd>{e.theme}</dd>
+              </>
+            )}
             <dt>Quand</dt>
             <dd>
               {dayLabel(e.startsAt)}, {hoursLabel(e)}
@@ -100,6 +106,20 @@ export const EventPage = () => {
                     </>
                   ) : (
                     e.place
+                  )}
+                </dd>
+              </>
+            )}
+            {e.series && (
+              <>
+                <dt>Série</dt>
+                <dd>
+                  {e.series.title}
+                  {canManage && (
+                    <>
+                      {" · "}
+                      <Link to="/agenda/repetitions">modifier la série</Link>
+                    </>
                   )}
                 </dd>
               </>

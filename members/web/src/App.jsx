@@ -23,6 +23,7 @@ import { AgendaPage } from "./pages/events/AgendaPage";
 import { EventPage } from "./pages/events/EventPage";
 import { NewEventPage } from "./pages/events/NewEventPage";
 import { VenuesPage } from "./pages/events/VenuesPage";
+import { SeriesPage } from "./pages/events/SeriesPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -87,6 +88,14 @@ export const App = () => (
             element={
               <RequirePermission permission="events.manage">
                 <VenuesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="agenda/repetitions"
+            element={
+              <RequirePermission permission="events.manage">
+                <SeriesPage />
               </RequirePermission>
             }
           />
