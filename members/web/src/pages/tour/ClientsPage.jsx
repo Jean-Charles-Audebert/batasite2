@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { AdminNav } from "../admin/AdminNav";
+import { TourNav } from "./TourNav";
 import { ClientForm } from "./ClientForm";
 
 /**
@@ -40,6 +41,7 @@ export const ClientsPage = () => {
     <section className="admin">
       <h1>Gestion</h1>
       <AdminNav />
+      <TourNav />
       <div className="filters">
         <input
           type="search"

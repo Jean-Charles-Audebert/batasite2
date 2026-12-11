@@ -1,0 +1,113 @@
+/**
+ * Démo des devis : un par statut, sur les clients fictifs. Le devis envoyé a une relance en retard,
+ * pour montrer la liste « à relancer ».
+ */
+
+// [client, prestation de l'agenda ou null, objet, jours depuis la création, statut, jours avant/après l'envoi, lignes]
+const QUOTES = [
+  ["Mairie de Ville-Exemple", null, "Fête de la musique", -200, "refuse", 2, [["Déambulation (1 h 30)", 1, 300]]],
+  [
+    "Mairie de Ville-Exemple",
+    "Carnaval de Ville-Exemple",
+    "Carnaval de Ville-Exemple",
+    -45,
+    "accepte",
+    3,
+    [
+      ["Déambulation dans le centre (2 h)", 1, 250],
+      ["Prestation statique sur la place (45 min)", 1, 100],
+    ],
+  ],
+  [
+    "Union des commerçants Exemple",
+    "Marché de Noël",
+    "Animation du Marché de Noël",
+    -60,
+    "accepte",
+    1,
+    [["Déambulation (2 h)", 1, 200]],
+  ],
+  [
+    "Comité des fêtes du Moulin",
+    "Fête de quartier",
+    "Fête de quartier du Moulin",
+    -22,
+    "envoye",
+    2,
+    [
+      ["Déambulation dans le parc (1 h 30)", 1, 280],
+      ["Atelier découverte des percussions (30 min)", 1, 80],
+    ],
+  ],
+  [
+    "Agence Événements Exemple",
+    null,
+    "Soirée d'entreprise",
+    -3,
+    "brouillon",
+    null,
+    [
+      ["Show percussions (45 min)", 1, 450],
+      ["Frais de déplacement (km aller-retour)", 120, 0.4],
+    ],
+  ],
+];
+
+const seedQuotes = async (db) => {
+  const counters = {};
+  for (const [clientName, eventTitle, title, created, status, sentAfter, lines] of QUOTES) {
+    const { rows: client } = await db.query(
+      `SELECT c.id, (SELECT id FROM client_contacts WHERE client_id = c.id AND is_primary) AS contact
+         FROM clients c WHERE c.name = $1`,
+      [clientName],
+    );
+    const { rows: event } = await db.query(
+      "SELECT id, starts_at::date AS day, coalesce(place, '') AS place FROM events WHERE title = $1 AND kind = 'prestation'",
+      [eventTitle],
+    );
+    const createdOn = new Date(Date.now() + created * 86400000);
+    const year = createdOn.getFullYear();
+    counters[year] = (counters[year] || 0) + 1;
+    const sent = status !== "brouillon";
+    const { rows } = await db.query(
+      `INSERT INTO quotes (number, client_id, contact_id, event_id, title, event_day, place, status, issued_on, valid_until,
+                           decided_on, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+               CASE WHEN $9 THEN $10::date + $11::int END, CASE WHEN $9 THEN $10::date + $11::int + 30 END,
+               CASE WHEN $8 IN ('accepte', 'refuse') THEN $10::date + $11::int + 10 END, $10::date)
+       RETURNING id, issued_on`,
+      [
+        `D-${year}-${String(counters[year]).padStart(4, "0")}`,
+        client[0].id,
+        client[0].contact,
+        event[0]?.id ?? null,
+        title,
+        event[0]?.day ?? null,
+        event[0]?.place || null,
+        status,
+        sent,
+        createdOn.toISOString().slice(0, 10),
+        sentAfter ?? 0,
+      ],
+    );
+    for (const [position, [label, quantity, unitPrice]] of lines.entries()) {
+      await db.query("INSERT INTO quote_lines (quote_id, position, label, quantity, unit_price) VALUES ($1, $2, $3, $4, $5)", [
+        rows[0].id,
+        position,
+        label,
+        quantity,
+        unitPrice,
+      ]);
+    }
+    if (sent) {
+      await db.query(
+        `INSERT INTO quote_reminders (quote_id, due_on, note, done_at)
+         VALUES ($1, $2::date + 15, 'Relancer le client si le devis n''est pas revenu', CASE WHEN $3 <> 'envoye' THEN now() END)`,
+        [rows[0].id, rows[0].issued_on, status],
+      );
+    }
+  }
+  return QUOTES.length;
+};
+
+module.exports = { seedQuotes };

@@ -250,4 +250,13 @@ export const tourApi = {
   saveContact: (clientId, id, data) =>
     id ? api("PATCH", `/tour/clients/${clientId}/contacts/${id}`, data) : api("POST", `/tour/clients/${clientId}/contacts`, data),
   removeContact: (clientId, id) => api("DELETE", `/tour/clients/${clientId}/contacts/${id}`),
+  quotes: (filters = {}) => api("GET", `/tour/devis?${toQuery(filters)}`),
+  quote: (id) => api("GET", `/tour/devis/${id}`),
+  createQuote: (data) => api("POST", "/tour/devis", data),
+  updateQuote: (id, data) => api("PATCH", `/tour/devis/${id}`, data),
+  deleteQuote: (id) => api("DELETE", `/tour/devis/${id}`),
+  setQuoteStatus: (id, status) => api("PUT", `/tour/devis/${id}/statut`, { status }),
+  addReminder: (id, data) => api("POST", `/tour/devis/${id}/relances`, data),
+  markReminder: (id, reminderId, done) => api("PUT", `/tour/devis/${id}/relances/${reminderId}`, { done }),
+  removeReminder: (id, reminderId) => api("DELETE", `/tour/devis/${id}/relances/${reminderId}`),
 };

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { AdminNav } from "../admin/AdminNav";
+import { TourNav } from "./TourNav";
 import { shortDay } from "../treasury/money";
 import { ClientForm } from "./ClientForm";
 import { Contacts } from "./Contacts";
@@ -46,6 +47,7 @@ export const ClientPage = () => {
     <section className="admin">
       <h1>Gestion</h1>
       <AdminNav />
+      <TourNav />
       <p className="small">
         <Link to="/gestion/tour">← Clients</Link>
       </p>

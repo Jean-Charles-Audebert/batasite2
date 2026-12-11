@@ -2392,3 +2392,62 @@ input[type="color"] {
 .contact-primary {
   margin-left: 0.4rem;
 }
+
+.chip-late {
+  background: #fde2e2;
+  color: var(--red-dark);
+}
+
+.reminders-due {
+  border-left: 4px solid var(--red);
+}
+
+.quote-lines {
+  border: 0;
+  padding: 0;
+  margin: 0.8rem 0;
+}
+
+.quote-line {
+  display: grid;
+  grid-template-columns: 1fr 3.2rem 4.8rem 2rem;
+  gap: 0.3rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.quote-line input {
+  min-width: 0;
+}
+
+.quote-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.quote-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.quote-table th,
+.quote-table td {
+  padding: 0.35rem 0.25rem;
+  border-bottom: 1px solid #eee;
+  text-align: right;
+}
+
+.quote-table th:first-child,
+.quote-table td:first-child {
+  text-align: left;
+}
+
+.quote-table tfoot th {
+  border-bottom: 0;
+}
+
+.reminder-list .reference-row {
+  flex-wrap: nowrap;
+}
