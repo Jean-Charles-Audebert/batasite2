@@ -17,16 +17,19 @@ export const Avatar = ({ member, size = 48 }) => (
   </span>
 );
 
-// Badge d'un rôle ou d'une commission. `compact` : pastille seule (trombinoscope)
+// Badge d'un rôle ou d'une commission : plein, ou en contour pour un suppléant.
+// `compact` : pastille seule (trombinoscope)
 export const Badge = ({ label, color, level, compact = false }) => {
-  const text = level === "suppleant" ? `${label} (suppl.)` : label;
+  const suppleant = level === "suppleant";
+  const text = suppleant ? `${label} (suppléant)` : label;
   return (
     <span
-      className={`badge ${compact ? "badge-compact" : ""}`}
+      className={`badge ${compact ? "badge-compact" : ""} ${suppleant ? "badge-suppleant" : ""}`}
       style={{ "--badge-color": color || "#444" }}
       title={text}
     >
-      {compact ? label.replace(/^Com' /, "").charAt(0) : text}
+      <span aria-hidden="true">{compact ? label.replace(/^Com' /, "").charAt(0) : label}</span>
+      <span className="sr-only">{text}</span>
     </span>
   );
 };
