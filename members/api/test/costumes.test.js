@@ -162,3 +162,23 @@ test("un prêt ponctuel, même à l'extérieur, sort les pièces du stock jusqu'
   assert.ok(!(await membre.get("/api/costumes/prets")).body.loans.some((l) => l.id === created.body.loan.id));
   assert.ok((await membre.get("/api/costumes/prets?tous=1")).body.loans.some((l) => l.id === created.body.loan.id));
 });
+
+test("la fiche d'un membre montre ses costumes et ses prêts ; la commission a une vue d'ensemble", async () => {
+  const membre = await loginAs("membre");
+  const people = (await membre.get("/api/members")).body.members;
+  const camille = people.find((m) => m.displayName === "Camille D.");
+  const president = people.find((m) => m.displayName === "Président");
+
+  const mine = (await membre.get(`/api/costumes/membres/${camille.id}`)).body;
+  assert.ok(mine.assignments.some((a) => a.collection.name === "Rouge et noir"), "tenue de la saison");
+  const his = (await membre.get(`/api/costumes/membres/${president.id}`)).body;
+  assert.equal(his.loans.length, 1);
+  assert.equal(his.loans[0].overdue, true);
+
+  assert.equal((await membre.get("/api/costumes/suivi")).status, 403);
+  const overview = (await (await loginAs("elu_costume")).get("/api/costumes/suivi")).body;
+  assert.ok(overview.collections.every((c) => !c.retired && Array.isArray(c.pieces)));
+  assert.ok(overview.assignments.length > 50);
+  assert.ok(overview.without.length > 0, "des membres sans costume cette saison");
+  assert.ok(!overview.without.some((m) => m.id === camille.id));
+});

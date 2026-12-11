@@ -101,6 +101,8 @@ export const costumesApi = {
     api("GET", `/costumes/${id}/suggestion?${new URLSearchParams({ userId, variant: variant || "" })}`),
   assign: (id, userId, items) => api("POST", `/costumes/${id}/attributions`, { userId, items }),
   giveBack: (assignmentId) => api("POST", `/costumes/attributions/${assignmentId}/retour`),
+  ofMember: (userId) => api("GET", `/costumes/membres/${userId}`),
+  overview: () => api("GET", "/costumes/suivi"),
   loans: (all = false) => api("GET", `/costumes/prets${all ? "?tous=1" : ""}`),
   lend: (data) => api("POST", "/costumes/prets", data),
   returnLoan: (id) => api("POST", `/costumes/prets/${id}/retour`),

@@ -124,18 +124,20 @@ const giveBack = (assignmentId, actor) =>
     });
   });
 
-// Attributions en cours des pièces d'une collection (saisons passées comprises, si rien n'a été rendu)
-const listForCollection = async (collectionId) => {
+// Attributions en cours (pas encore rendues, saisons passées comprises), filtrées par collection ou par membre
+const listActive = async ({ collectionId = null, userId = null } = {}) => {
   const { rows } = await pool.query(
-    `SELECT a.id, a.size, a.assigned_on, s.label AS season, s.is_current, p.id AS piece_id, p.name AS piece, p.variant,
+    `SELECT a.id, a.size, a.assigned_on, s.label AS season, s.is_current,
+            p.id AS piece_id, p.name AS piece, p.part, p.variant, c.id AS collection_id, c.name AS collection,
             u.id AS user_id, u.first_name, u.last_name, u.nickname
        FROM costume_assignments a
        JOIN costume_pieces p ON p.id = a.piece_id
+       JOIN costume_collections c ON c.id = p.collection_id
        JOIN seasons s ON s.id = a.season_id
        JOIN users u ON u.id = a.user_id
-      WHERE p.collection_id = $1 AND a.returned_on IS NULL
-      ORDER BY lower(coalesce(u.nickname, u.first_name)), p.name`,
-    [collectionId],
+      WHERE a.returned_on IS NULL AND ($1::int IS NULL OR c.id = $1) AND ($2::int IS NULL OR u.id = $2)
+      ORDER BY lower(coalesce(u.nickname, u.first_name)), c.name, p.name`,
+    [collectionId, userId],
   );
   return rows.map((r) => ({
     id: r.id,
@@ -143,9 +145,22 @@ const listForCollection = async (collectionId) => {
     assignedOn: r.assigned_on,
     season: r.season,
     pastSeason: !r.is_current,
-    piece: { id: r.piece_id, name: r.piece, variant: r.variant },
+    piece: { id: r.piece_id, name: r.piece, part: r.part, variant: r.variant },
+    collection: { id: r.collection_id, name: r.collection },
     member: { id: r.user_id, displayName: displayName(r) },
   }));
 };
 
-module.exports = { suggest, assign, giveBack, listForCollection };
+// Membres actifs sans aucune pièce attribuée pour la saison en cours
+const membersWithout = async () => {
+  const { rows } = await pool.query(
+    `SELECT u.id, u.first_name, u.last_name, u.nickname FROM users u
+      WHERE u.status = 'actif' AND NOT EXISTS (
+        SELECT 1 FROM costume_assignments a JOIN seasons s ON s.id = a.season_id AND s.is_current
+         WHERE a.user_id = u.id AND a.returned_on IS NULL)
+      ORDER BY lower(coalesce(u.nickname, u.first_name))`,
+  );
+  return rows.map((r) => ({ id: r.id, displayName: displayName(r) }));
+};
+
+module.exports = { suggest, assign, giveBack, listActive, membersWithout };

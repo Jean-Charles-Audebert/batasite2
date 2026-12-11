@@ -5,6 +5,7 @@ import { useSession } from "../lib/session";
 import { Avatar, MemberBadges } from "../components/Identity";
 import { AvatarEditor } from "../components/AvatarEditor";
 import { PushSettings } from "../components/PushSettings";
+import { MemberCostumes } from "./costumes/MemberCostumes";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
@@ -216,6 +217,7 @@ export const MyProfilePage = () => {
           </div>
         ))}
       </div>
+      <MemberCostumes memberId={member.id} isMe />
 
       <div className="card">
         <h2>Costume</h2>

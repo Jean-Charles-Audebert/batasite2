@@ -2073,3 +2073,15 @@ input[type="color"] {
 .loan-card p {
   margin: 0.3rem 0;
 }
+
+.overview-collection + .overview-collection {
+  margin-top: 1.25rem;
+}
+
+.overview-collection h3 {
+  margin: 0 0 0.5rem;
+}
+
+.overview-collection .piece-list {
+  gap: 0.5rem;
+}

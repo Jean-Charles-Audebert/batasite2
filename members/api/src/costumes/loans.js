@@ -28,17 +28,17 @@ const toLoan = (row, items) => ({
     .map((i) => ({ pieceId: i.piece_id, piece: i.piece, collection: i.collection, size: i.size, quantity: i.quantity })),
 });
 
-// Prêts en cours (les plus urgents d'abord), ou tous avec `all`
-const listLoans = async ({ all = false, ids = null } = {}, db = pool) => {
+// Prêts en cours (les plus urgents d'abord), ou tous avec `all` ; ceux d'un membre avec `userId`
+const listLoans = async ({ all = false, ids = null, userId = null } = {}, db = pool) => {
   const { rows } = await db.query(
     `SELECT l.*, l.due_on < CURRENT_DATE AS overdue, u.first_name, u.last_name, u.nickname,
             e.title AS event_title, e.starts_at AS event_starts_at
        FROM costume_loans l
        LEFT JOIN users u ON u.id = l.borrower_user_id
        LEFT JOIN events e ON e.id = l.event_id
-      WHERE ($1 OR l.returned_on IS NULL) AND ($2::int[] IS NULL OR l.id = ANY($2))
+      WHERE ($1 OR l.returned_on IS NULL) AND ($2::int[] IS NULL OR l.id = ANY($2)) AND ($3::int IS NULL OR l.borrower_user_id = $3)
       ORDER BY l.returned_on IS NOT NULL, l.due_on, l.id`,
-    [all, ids],
+    [all, ids, userId],
   );
   const { rows: items } = await db.query(
     `SELECT i.loan_id, i.piece_id, i.size, i.quantity, p.name AS piece, c.name AS collection

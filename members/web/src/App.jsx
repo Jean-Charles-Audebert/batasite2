@@ -29,6 +29,7 @@ import { CalendarSubscribePage } from "./pages/events/CalendarSubscribePage";
 import { CostumesPage } from "./pages/costumes/CostumesPage";
 import { CollectionPage } from "./pages/costumes/CollectionPage";
 import { LoansPage } from "./pages/costumes/LoansPage";
+import { CostumesOverviewPage } from "./pages/costumes/CostumesOverviewPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -102,6 +103,14 @@ export const App = () => (
           <Route path="agenda/:id" element={<EventPage />} />
           <Route path="costumes" element={<CostumesPage />} />
           <Route path="costumes/prets" element={<LoansPage />} />
+          <Route
+            path="costumes/suivi"
+            element={
+              <RequirePermission permission="costumes.manage">
+                <CostumesOverviewPage />
+              </RequirePermission>
+            }
+          />
           <Route path="costumes/:id" element={<CollectionPage />} />
           <Route path="signaler" element={<ReportWizard />} />
           <Route path="signaler/:instrumentId" element={<ReportWizard />} />

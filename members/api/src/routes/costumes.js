@@ -6,6 +6,7 @@ const { handle, validate, parseId } = require("../lib/route");
 const { imageUpload } = require("../lib/imageUpload");
 const collections = require("../costumes/collections");
 const assignments = require("../costumes/assignments");
+const loans = require("../costumes/loans");
 
 /**
  * Costumes : collections, pièces et stock. Consultables par tous les membres, gérés par la commission Costume.
@@ -47,6 +48,29 @@ const stockSchema = Joi.object({
 router.get(
   "/",
   handle(async (req, res) => res.json({ parts: collections.PARTS, collections: await collections.listCollections() })),
+);
+
+// Suivi de la commission : stock restant de chaque collection en service, qui a quoi, qui n'a rien cette saison
+router.get(
+  "/suivi",
+  canManage,
+  handle(async (req, res) => {
+    const inService = (await collections.listCollections()).filter((c) => !c.retired);
+    res.json({
+      collections: await Promise.all(inService.map((c) => collections.getCollection(c.id))),
+      assignments: await assignments.listActive(),
+      without: await assignments.membersWithout(),
+    });
+  }),
+);
+
+// Costumes portés et prêts en cours d'un membre (sa fiche)
+router.get(
+  "/membres/:userId",
+  handle(async (req, res) => {
+    const userId = parseId(req.params.userId, "Membre introuvable");
+    res.json({ assignments: await assignments.listActive({ userId }), loans: await loans.listLoans({ userId }) });
+  }),
 );
 
 router.get(
@@ -150,7 +174,7 @@ const suggestionSchema = Joi.object({
 // Qui porte quoi dans cette collection (attributions pas encore rendues)
 router.get(
   "/:id/attributions",
-  handle(async (req, res) => res.json({ assignments: await assignments.listForCollection(collectionId(req)) })),
+  handle(async (req, res) => res.json({ assignments: await assignments.listActive({ collectionId: collectionId(req) }) })),
 );
 
 // Tailles proposées pour habiller un membre (d'après son profil et le stock disponible)

@@ -5,6 +5,7 @@ import { lightsApi, membersApi } from "../lib/api";
 import { formatBirthday } from "../lib/dates";
 import { Avatar, MemberBadges } from "../components/Identity";
 import { MemberAttendance } from "./events/MemberAttendance";
+import { MemberCostumes } from "./costumes/MemberCostumes";
 
 const FIELD_LABELS = {
   phone: "Téléphone",
@@ -162,6 +163,7 @@ export const MemberPage = () => {
         </div>
       )}
 
+      <MemberCostumes memberId={p.id} isMe={p.isMe} />
       {(p.isMe || can("events.manage")) && <MemberAttendance memberId={p.id} isMe={p.isMe} />}
 
       {p.membership && (
