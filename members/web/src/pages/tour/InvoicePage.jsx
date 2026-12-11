@@ -77,11 +77,26 @@ export const InvoicePage = () => {
             {invoice.eventDay && <span className="muted"> · {shortDay(invoice.eventDay)}</span>}
           </p>
         )}
-        {invoice.cancelReason && <p className="small form-error">Annulée : {invoice.cancelReason}</p>}
+        {invoice.cancelReason && (
+          <p className="small form-error">
+            Annulée{invoice.creditNote && ` par l'avoir ${invoice.creditNote.number} du ${shortDay(invoice.creditNote.issuedOn)}`} :{" "}
+            {invoice.cancelReason}
+          </p>
+        )}
         <div className="form-actions start">
           <a className="btn btn-secondary btn-small" href={tourApi.invoicePdfUrl(invoice.id)} target="_blank" rel="noreferrer">
             📄 PDF de la facture
           </a>
+          {invoice.creditNote && (
+            <a
+              className="btn btn-secondary btn-small"
+              href={tourApi.creditNotePdfUrl(invoice.id)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              📄 PDF de l'avoir
+            </a>
+          )}
           {can("tour.manage") && invoice.status === "emise" && !invoice.payments.length && !cancelling && (
             <button type="button" className="btn btn-ghost btn-small" onClick={() => setCancelling(true)}>
               Annuler la facture
@@ -100,7 +115,10 @@ export const InvoicePage = () => {
               maxLength={300}
               placeholder="Montant erroné, prestation annulée…"
             />
-            <p className="muted small">La facture garde son numéro ; le devis pourra être facturé de nouveau.</p>
+            <p className="muted small">
+              Un avoir numéroté est émis pour le montant total de la facture, qui garde son numéro ; le devis pourra
+              être facturé de nouveau. Ni la facture ni l'avoir ne se suppriment.
+            </p>
             <div className="form-actions">
               <button type="button" className="btn btn-ghost btn-small" onClick={() => setCancelling(false)}>
                 Retour

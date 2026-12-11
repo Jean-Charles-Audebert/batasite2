@@ -1,7 +1,8 @@
 /**
  * Factures du Tour, établies à partir d'un devis accepté : client, contact, prestation, objet et lignes sont copiés,
  * l'échéance suit le délai de paiement de l'association. Une facture émise ne se modifie ni ne se supprime ;
- * en cas d'erreur, on l'annule avec un motif (elle garde son numéro) et on en émet une nouvelle.
+ * en cas d'erreur, on l'annule avec un motif : elle garde son numéro, un avoir numéroté la reprend pour son
+ * montant total, et l'on en émet une nouvelle.
  */
 const { HttpError } = require("../../../../shared/http");
 const { pool, withTransaction } = require("../db/pool");
@@ -21,7 +22,7 @@ const SELECT = `
   SELECT i.*, ${day("i.issued_on")} AS issued_date, ${day("i.due_on")} AS due_date, ${day("i.event_day")} AS event_date,
          t.total, t.paid, i.status = 'emise' AND i.due_on < CURRENT_DATE AND t.paid < t.total AS overdue,
          c.name AS client_name, ct.name AS contact_name, ct.role AS contact_role, q.number AS quote_number,
-         e.title AS event_title
+         e.title AS event_title, cn.number AS credit_number, ${day("cn.issued_on")} AS credit_date
     FROM invoices i
     CROSS JOIN LATERAL (
       SELECT (SELECT coalesce(sum(l.quantity * l.unit_price), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS total,
@@ -30,7 +31,8 @@ const SELECT = `
     JOIN clients c ON c.id = i.client_id
     LEFT JOIN client_contacts ct ON ct.id = i.contact_id
     LEFT JOIN quotes q ON q.id = i.quote_id
-    LEFT JOIN events e ON e.id = i.event_id`;
+    LEFT JOIN events e ON e.id = i.event_id
+    LEFT JOIN credit_notes cn ON cn.invoice_id = i.id`;
 
 const toInvoice = (r) => ({
   id: r.id,
@@ -48,6 +50,7 @@ const toInvoice = (r) => ({
   status: r.status,
   overdue: r.overdue,
   cancelReason: r.cancel_reason,
+  creditNote: r.credit_number ? { number: r.credit_number, issuedOn: r.credit_date } : null,
   total: round(r.total),
   paid: round(r.paid),
   remaining: round(r.total - r.paid),
@@ -89,15 +92,15 @@ const invoiceOfQuote = async (db, quoteId) => {
   return rows[0] || null;
 };
 
-// Numéro suivant de l'année, sans trou : F-2027-0001, F-2027-0002…
-const nextNumber = async (db) => {
+// Numéro suivant de l'année, sans trou : F-2027-0001… pour les factures, A-2027-0001… pour les avoirs
+const nextNumber = async (db, table = "invoices", prefix = "F") => {
   const year = new Date().getFullYear();
-  await db.query("LOCK TABLE invoices IN SHARE ROW EXCLUSIVE MODE");
+  await db.query(`LOCK TABLE ${table} IN SHARE ROW EXCLUSIVE MODE`);
   const { rows } = await db.query(
-    "SELECT coalesce(max(split_part(number, '-', 3)::int), 0) AS n FROM invoices WHERE number LIKE $1",
-    [`F-${year}-%`],
+    `SELECT coalesce(max(split_part(number, '-', 3)::int), 0) AS n FROM ${table} WHERE number LIKE $1`,
+    [`${prefix}-${year}-%`],
   );
-  return `F-${year}-${String(rows[0].n + 1).padStart(4, "0")}`;
+  return `${prefix}-${year}-${String(rows[0].n + 1).padStart(4, "0")}`;
 };
 
 /** Émet la facture d'un devis accepté (une seule en cours par devis). */
@@ -139,7 +142,7 @@ const createFromQuote = (quoteId, { dueOn, notes }, actor) =>
     return getInvoice(id, db);
   });
 
-/** Annule une facture émise : elle garde son numéro, le devis peut être facturé de nouveau. */
+/** Annule une facture émise par un avoir : elle garde son numéro, le devis peut être facturé de nouveau. */
 const cancelInvoice = (id, reason, actor) =>
   withTransaction(async (db) => {
     const { rows } = await db.query("SELECT number, status FROM invoices WHERE id = $1 FOR UPDATE", [id]);
@@ -151,12 +154,19 @@ const cancelInvoice = (id, reason, actor) =>
       reason,
       id,
     ]);
+    const creditNumber = await nextNumber(db, "credit_notes", "A");
+    await db.query("INSERT INTO credit_notes (number, invoice_id, reason, created_by) VALUES ($1, $2, $3, $4)", [
+      creditNumber,
+      id,
+      reason,
+      actor.id,
+    ]);
     await audit(db, {
       actorId: actor.id,
       action: "invoice.cancel",
       targetType: "invoice",
       targetId: id,
-      details: { number: rows[0].number, reason },
+      details: { number: rows[0].number, creditNote: creditNumber, reason },
     });
     return getInvoice(id, db);
   });

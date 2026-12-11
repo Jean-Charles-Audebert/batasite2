@@ -5,7 +5,8 @@ const { handle, validate, parseId } = require("../lib/route");
 const invoices = require("../tour/invoices");
 const { getClient } = require("../tour/clients");
 const { getOrganization } = require("../tour/organization");
-const { invoicePdf } = require("../tour/documentPdf");
+const { invoicePdf, creditNotePdf } = require("../tour/documentPdf");
+const { HttpError } = require("../../../../shared/http");
 const payments = require("../tour/invoicePayments");
 
 /**
@@ -55,6 +56,19 @@ router.get(
     res.type("application/pdf");
     res.set("Content-Disposition", `inline; filename="${invoice.number}.pdf"`);
     invoicePdf(invoice, client, org).pipe(res);
+  }),
+);
+
+// L'avoir d'une facture annulée, en PDF
+router.get(
+  "/:id/avoir/pdf",
+  handle(async (req, res) => {
+    const invoice = await invoices.getInvoice(invoiceId(req));
+    if (!invoice.creditNote) throw new HttpError(404, "Cette facture n'a pas d'avoir");
+    const [client, org] = await Promise.all([getClient(invoice.client.id), getOrganization()]);
+    res.type("application/pdf");
+    res.set("Content-Disposition", `inline; filename="${invoice.creditNote.number}.pdf"`);
+    creditNotePdf(invoice, client, org).pipe(res);
   }),
 );
 

@@ -1,5 +1,5 @@
 /**
- * Devis et factures au format PDF (A4) : en-tête de l'association, client, objet, lignes et total, conditions,
+ * Devis, factures et avoirs au format PDF (A4) : en-tête de l'association, client, objet, lignes et total, conditions,
  * mentions légales en pied de page. Le devis ajoute un cadre « Bon pour accord » ; un brouillon de devis ou une
  * facture annulée porte un filigrane.
  */
@@ -251,4 +251,29 @@ const invoicePdf = (invoice, client, org) =>
     org,
   );
 
-module.exports = { quotePdf, invoicePdf };
+// Avoir d'une facture annulée : il en reprend les lignes en négatif, pour son montant total
+const negative = (n) => (n ? -n : 0);
+const creditNotePdf = (invoice, client, org) =>
+  documentPdf(
+    {
+      heading: "AVOIR",
+      meta: [
+        `N° ${invoice.creditNote.number}`,
+        `Date : ${longDay(invoice.creditNote.issuedOn)}`,
+        `Annule la facture n° ${invoice.number}`,
+        `du ${longDay(invoice.issuedOn)}`,
+      ],
+      data: {
+        ...invoice,
+        number: invoice.creditNote.number,
+        lines: invoice.lines.map((l) => ({ ...l, unitPrice: negative(l.unitPrice), amount: negative(l.amount) })),
+        total: negative(invoice.total),
+      },
+      whenLabel: "Prestation du",
+      paragraphs: [["Motif", invoice.cancelReason]],
+    },
+    client,
+    org,
+  );
+
+module.exports = { quotePdf, invoicePdf, creditNotePdf };

@@ -47,8 +47,11 @@ const pdfOf = (agent, url) =>
 test("facture d'un devis accepté : lignes copiées, échéance, une seule en cours ; annulée, elle garde son numéro", async () => {
   const tour = await loginAs("elu_tour");
   const demo = (await tour.get("/api/tour/factures")).body;
-  assert.equal(demo.invoices.length, 1, "facture de démo");
-  assert.match(demo.invoices[0].number, /^F-\d{4}-0001$/);
+  assert.equal(demo.invoices.length, 2, "factures de démo : une annulée par un avoir, puis la bonne");
+  const [current, cancelled] = demo.invoices;
+  assert.match(cancelled.number, /^F-\d{4}-0001$/);
+  assert.match(cancelled.creditNote.number, /^A-\d{4}-0001$/);
+  assert.deepEqual([current.status, current.creditNote], ["emise", null]);
 
   const accepted = (await tour.get("/api/tour/devis?statut=accepte")).body.quotes.find((q) => !q.title.includes("Noël"));
   const sent = (await tour.get("/api/tour/devis?statut=envoye")).body.quotes[0];
@@ -85,11 +88,17 @@ test("facture d'un devis accepté : lignes copiées, échéance, une seule en co
   assert.equal((await tour.post(`/api/tour/factures/${invoice.id}/annulation`).send({})).status, 400, "motif obligatoire");
   res = await tour.post(`/api/tour/factures/${invoice.id}/annulation`).send({ reason: "Montant erroné" });
   assert.deepEqual([res.body.status, res.body.cancelReason, res.body.number], ["annulee", "Montant erroné", invoice.number]);
+  assert.match(res.body.creditNote.number, /^A-\d{4}-0002$/, "avoir numéroté à la suite");
+  const credit = await pdfOf(tour, `/api/tour/factures/${invoice.id}/avoir/pdf`);
+  assert.equal(credit.body.subarray(0, 5).toString(), "%PDF-");
+  assert.equal((await pdfOf(tour, `/api/tour/factures/${res.body.id}/pdf`)).status, 200);
+  assert.equal((await tour.get(`/api/tour/factures/${current.id}/avoir/pdf`)).status, 404, "pas d'avoir sans annulation");
+  await assert.rejects(pool.query("DELETE FROM credit_notes"), /définitive/);
   res = await tour.post("/api/tour/factures").send({ quoteId: accepted.id, dueOn: "2099-01-31" });
   assert.equal(res.status, 201, "refacturable après annulation");
   assert.notEqual(res.body.number, invoice.number);
   assert.equal(res.body.dueOn, "2099-01-31");
-  assert.equal((await tour.get("/api/tour/factures?statut=annulee")).body.invoices.length, 1);
+  assert.equal((await tour.get("/api/tour/factures?statut=annulee")).body.invoices.length, 2);
 });
 
 test("paiements : recettes de la trésorerie, partiels admis, plafonnés au reste dû ; réservés à la trésorerie", async () => {

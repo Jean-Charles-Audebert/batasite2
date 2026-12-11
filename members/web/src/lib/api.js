@@ -319,6 +319,7 @@ export const tourApi = {
   createInvoice: (quoteId) => api("POST", "/tour/factures", { quoteId }),
   cancelInvoice: (id, reason) => api("POST", `/tour/factures/${id}/annulation`, { reason }),
   invoicePdfUrl: (id) => `/api/tour/factures/${id}/pdf`,
+  creditNotePdfUrl: (id) => `/api/tour/factures/${id}/avoir/pdf`,
   addPayment: (id, data) => api("POST", `/tour/factures/${id}/paiements`, data),
   removePayment: (id, entryId) => api("DELETE", `/tour/factures/${id}/paiements/${entryId}`),
   organization: () => api("GET", "/tour/association"),

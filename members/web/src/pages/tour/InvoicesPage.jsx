@@ -65,7 +65,8 @@ export const InvoicesPage = () => {
                 <span className={`chip ${chip.className}`}>{chip.label}</span>
                 <span className="muted">
                   {" "}
-                  {i.number} · {i.client.name} · échéance le {shortDay(i.dueOn)}
+                  {i.number} · {i.client.name} ·{" "}
+                  {i.creditNote ? `annulée par l'avoir ${i.creditNote.number}` : `échéance le ${shortDay(i.dueOn)}`}
                 </span>
               </p>
             </li>
