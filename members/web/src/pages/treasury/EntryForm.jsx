@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { treasuryApi } from "../../lib/api";
-import { todayIso } from "./money";
+import { shortDay, todayIso } from "./money";
 
 const toForm = (entry) => ({
   kind: entry?.kind || "depense",
@@ -9,6 +9,7 @@ const toForm = (entry) => ({
   categoryId: entry?.category ? String(entry.category.id) : "",
   commissionId: entry?.commission ? String(entry.commission.id) : "",
   dueOn: entry?.dueOn || todayIso(),
+  eventId: entry?.event ? String(entry.event.id) : "",
   notes: entry?.notes || "",
 });
 
@@ -19,6 +20,7 @@ const toPayload = (form) => ({
   categoryId: form.categoryId ? Number(form.categoryId) : null,
   commissionId: form.commissionId ? Number(form.commissionId) : null,
   dueOn: form.dueOn,
+  eventId: form.eventId ? Number(form.eventId) : null,
   notes: form.notes,
 });
 
@@ -117,6 +119,15 @@ export const EntryForm = ({ entry, references, onCancel, onSaved }) => {
         {references.commissions.map((c) => (
           <option key={c.id} value={c.id}>
             {c.label}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="ef-event">Prestation (facultatif)</label>
+      <select id="ef-event" value={form.eventId} onChange={set("eventId")}>
+        <option value="">Aucune</option>
+        {references.prestations.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.title} · {shortDay(p.day)}
           </option>
         ))}
       </select>

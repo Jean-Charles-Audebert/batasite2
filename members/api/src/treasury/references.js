@@ -20,7 +20,14 @@ const KIND_KEYS = KINDS.map((k) => k.key);
 const today = () => new Date().toISOString().slice(0, 10);
 
 const getReferences = async () => {
-  const [{ rows: commissions }, { rows: categories }, { rows: methods }, { rows: accounts }, vehicleTypes] = await Promise.all([
+  const [
+    { rows: commissions },
+    { rows: categories },
+    { rows: methods },
+    { rows: accounts },
+    vehicleTypes,
+    { rows: prestations },
+  ] = await Promise.all([
     pool.query("SELECT id, key, label FROM commissions ORDER BY position"),
     pool.query(
       "SELECT id, commission_id, label, kind, archived, system_key FROM treasury_categories ORDER BY archived, lower(label)",
@@ -29,6 +36,11 @@ const getReferences = async () => {
     pool.query(`SELECT id, label, is_default, archived, opening_balance, to_char(opening_on, 'YYYY-MM-DD') AS opening_day
          FROM treasury_accounts ORDER BY archived, is_default DESC, id`),
     listVehicleTypes(),
+    // Prestations auxquelles rattacher une écriture : les 18 derniers mois et celles à venir
+    pool.query(
+      `SELECT id, title, to_char(starts_at AT TIME ZONE '${config.timeZone}', 'YYYY-MM-DD') AS day FROM events
+        WHERE kind = 'prestation' AND starts_at > now() - interval '18 months' ORDER BY starts_at DESC`,
+    ),
   ]);
   return {
     kinds: KINDS,
@@ -51,6 +63,7 @@ const getReferences = async () => {
       archived: a.archived,
     })),
     vehicleTypes,
+    prestations,
     fiscalYear: { startMonth: config.fiscalYearStartMonth, current: fiscalYearOf(today()) },
   };
 };

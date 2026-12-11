@@ -34,6 +34,7 @@ import { TreasurySettingsPage } from "./pages/treasury/TreasurySettingsPage";
 import { EntriesPage } from "./pages/treasury/EntriesPage";
 import { SummaryPage } from "./pages/treasury/SummaryPage";
 import { AccountsPage } from "./pages/treasury/AccountsPage";
+import { PrestationsPage } from "./pages/treasury/PrestationsPage";
 
 // Pages réservées aux membres connectés
 const Protected = ({ children }) => {
@@ -105,6 +106,14 @@ export const App = () => (
             element={
               <RequirePermission permission="treasury.read">
                 <AccountsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="gestion/tresorerie/prestations"
+            element={
+              <RequirePermission permission="treasury.read">
+                <PrestationsPage />
               </RequirePermission>
             }
           />

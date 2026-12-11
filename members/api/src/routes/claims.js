@@ -1,11 +1,12 @@
 const express = require("express");
 const Joi = require("joi");
-const { requireAuth } = require("../auth/middleware");
+const { requireAuth, requirePermission } = require("../auth/middleware");
 const { hasPermission } = require("../auth/permissions");
 const { handle, validate, parseId } = require("../lib/route");
 const { receiveDocument, prepareDocument } = require("../lib/documentUpload");
 const claims = require("../treasury/claims");
 const attachments = require("../treasury/attachments");
+const decisions = require("../treasury/claimDecisions");
 
 /**
  * Défraiements des prestations : chaque membre présent demande les siens ; la trésorerie (et le bureau) les voit tous.
@@ -103,6 +104,31 @@ router.delete(
     await attachments.removeAttachment(id, parseId(req.params.fileId, "Justificatif introuvable"), req.member, "claim");
     res.json(await claims.getClaim(id));
   }),
+);
+
+// Décisions de la trésorerie : valider (crée la dépense), refuser (avec un motif), rouvrir
+const canDecide = requirePermission("treasury.manage");
+const validateSchema = Joi.object({ dueOn: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/) });
+const refuseSchema = Joi.object({ note: Joi.string().trim().min(1).max(500).required() });
+
+router.post(
+  "/:id/validation",
+  canDecide,
+  handle(async (req, res) =>
+    res.json(await decisions.validateClaim(claimId(req), validate(validateSchema, req.body), req.member)),
+  ),
+);
+
+router.post(
+  "/:id/refus",
+  canDecide,
+  handle(async (req, res) => res.json(await decisions.refuseClaim(claimId(req), validate(refuseSchema, req.body), req.member))),
+);
+
+router.delete(
+  "/:id/decision",
+  canDecide,
+  handle(async (req, res) => res.json(await decisions.reopenClaim(claimId(req), req.member))),
 );
 
 module.exports = { router };

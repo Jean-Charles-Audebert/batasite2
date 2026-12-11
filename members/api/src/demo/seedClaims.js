@@ -1,8 +1,10 @@
 /**
  * Démo des défraiements : barème des véhicules et demandes fictives sur la dernière prestation passée,
- * dont celles du profil « Membre » (présent à la prestation) avec un ticket de péage fictif.
+ * dont celles du profil « Membre » (présent à la prestation) avec un ticket de péage fictif. Le cachet de la
+ * prestation est encaissé et la demande du camion déjà validée, pour montrer le solde de la prestation.
  */
 const { receiptImage } = require("./receiptImage");
+const { displayName } = require("../auth/permissions");
 
 // [libellé, €/km, personnes à bord au minimum]
 const VEHICLES = [
@@ -71,7 +73,41 @@ const seedClaims = async (db) => {
     }
     count += 1;
   }
+  await settlePrestation(db, event);
   return count;
+};
+
+// Cachet encaissé une semaine après la prestation, et demande du camion validée (dépense prévue)
+const settlePrestation = async (db, event) => {
+  await db.query("UPDATE treasury_categories SET system_key = 'defraiements' WHERE label = 'Défraiements' AND kind = 'depense'");
+  await db.query(
+    `INSERT INTO treasury_entries (kind, label, amount, commission_id, category_id, due_on, status, paid_on, payment_method_id,
+                                   account_id, event_id)
+     SELECT 'recette', 'Cachet : ' || e.title, e.fee_amount, k.commission_id, k.id, d.day,
+            CASE WHEN d.day <= CURRENT_DATE THEN 'reglee' ELSE 'prevue' END,
+            CASE WHEN d.day <= CURRENT_DATE THEN d.day END,
+            CASE WHEN d.day <= CURRENT_DATE THEN (SELECT id FROM payment_methods WHERE label = 'Virement') END,
+            CASE WHEN d.day <= CURRENT_DATE THEN (SELECT id FROM treasury_accounts WHERE is_default) END, e.id
+       FROM events e, treasury_categories k, (SELECT $2::date + 7 AS day) d
+      WHERE e.id = $1 AND e.fee_amount IS NOT NULL AND k.label = 'Cachets de prestations'`,
+    [event.id, event.day],
+  );
+  const { rows: truck } = await db.query(
+    `SELECT c.id, c.amount, c.label, u.first_name, u.last_name, u.nickname FROM expense_claims c JOIN users u ON u.id = c.user_id
+      WHERE c.event_id = $1 AND c.vehicle_type_id = (SELECT id FROM vehicle_types WHERE label LIKE 'Camion%')`,
+    [event.id],
+  );
+  if (!truck.length) return;
+  const { rows: entry } = await db.query(
+    `INSERT INTO treasury_entries (kind, label, amount, commission_id, category_id, due_on, status, event_id)
+     SELECT 'depense', $1, $2, k.commission_id, k.id, CURRENT_DATE, 'prevue', $3 FROM treasury_categories k
+      WHERE k.system_key = 'defraiements' RETURNING id`,
+    [`Défraiement ${displayName(truck[0])} : ${truck[0].label}`, truck[0].amount, event.id],
+  );
+  await db.query("UPDATE expense_claims SET status = 'validee', decided_at = now(), entry_id = $1 WHERE id = $2", [
+    entry[0].id,
+    truck[0].id,
+  ]);
 };
 
 module.exports = { seedClaims };

@@ -58,6 +58,12 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
           </>
         )}
       </p>
+      {entry.event && (
+        <p className="small">
+          🥁 <Link to={`/agenda/${entry.event.id}`}>{entry.event.title}</Link>
+          <span className="muted"> · {shortDay(entry.event.day)}</span>
+        </p>
+      )}
       {entry.notes && <p className="small entry-notes">{entry.notes}</p>}
       <Attachments
         files={entry.attachments}
@@ -75,6 +81,12 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
         <p className="muted small">
           Recette automatique : elle suit la cotisation sur la{" "}
           <Link to={`/gestion/membres/${entry.membership.userId}`}>fiche du membre</Link>.
+        </p>
+      )}
+      {entry.claimId && (
+        <p className="muted small">
+          Dépense issue d'une demande de défraiement validée : pour la changer, rouvrez la demande dans l'onglet{" "}
+          <Link to="/gestion/tresorerie/prestations">Prestations</Link>.
         </p>
       )}
       {canManage && !mode && entry.membership && (
@@ -95,12 +107,16 @@ export const EntryCard = ({ entry, references, canManage, onChanged }) => {
               Annuler le règlement
             </button>
           )}
-          <button type="button" className="btn btn-ghost btn-small" onClick={() => setMode("edit")}>
-            Modifier
-          </button>
-          <button type="button" className="btn btn-ghost btn-small" onClick={remove}>
-            Supprimer
-          </button>
+          {!entry.claimId && (
+            <>
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setMode("edit")}>
+                Modifier
+              </button>
+              <button type="button" className="btn btn-ghost btn-small" onClick={remove}>
+                Supprimer
+              </button>
+            </>
+          )}
         </div>
       )}
     </li>

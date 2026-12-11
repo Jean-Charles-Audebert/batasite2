@@ -2360,3 +2360,17 @@ input[type="color"] {
 .claim-form {
   margin-top: 0.5rem;
 }
+
+.prestation-balance .card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.prestation-balance h3 {
+  margin: 0.8rem 0 0;
+}
+
+.claim-decision {
+  margin-top: 0.4rem;
+}

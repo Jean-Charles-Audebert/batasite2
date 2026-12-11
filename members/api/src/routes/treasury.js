@@ -5,6 +5,7 @@ const { handle, validate, parseId } = require("../lib/route");
 const references = require("../treasury/references");
 const accounts = require("../treasury/accounts");
 const transfers = require("../treasury/transfers");
+const { listPrestations } = require("../treasury/prestations");
 const { HttpError } = require("../../../../shared/http");
 const { fiscalYearOf, isFiscalYear } = require("../treasury/fiscalYear");
 
@@ -104,14 +105,23 @@ const accountUpdate = Joi.object({
   .min(1)
   .messages(noChange);
 
-// Soldes des comptes sur un exercice (l'exercice en cours par défaut)
+// Exercice demandé (?exercice=), l'exercice en cours par défaut
+const yearOf = (req) => {
+  const fiscalYear = req.query.exercice || fiscalYearOf(new Date());
+  if (!isFiscalYear(fiscalYear)) throw new HttpError(400, "Exercice invalide");
+  return fiscalYear;
+};
+
+// Soldes des comptes sur un exercice
 router.get(
   "/comptes",
-  handle(async (req, res) => {
-    const fiscalYear = req.query.exercice || fiscalYearOf(new Date());
-    if (!isFiscalYear(fiscalYear)) throw new HttpError(400, "Exercice invalide");
-    res.json(await accounts.listAccounts(fiscalYear));
-  }),
+  handle(async (req, res) => res.json(await accounts.listAccounts(yearOf(req)))),
+);
+
+// Solde de chaque prestation de l'exercice
+router.get(
+  "/prestations",
+  handle(async (req, res) => res.json(await listPrestations(yearOf(req)))),
 );
 
 router.post(

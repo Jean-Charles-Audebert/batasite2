@@ -26,6 +26,7 @@ const fields = {
   amount: Joi.number().positive().precision(2).max(99999999),
   commissionId: id.allow(null),
   categoryId: id.allow(null),
+  eventId: id.allow(null),
   dueOn: day,
   notes: Joi.string().trim().max(2000).allow("", null),
 };
@@ -50,6 +51,7 @@ const filterSchema = Joi.object({
   categorie: id,
   statut: Joi.string().valid("prevue", "reglee"),
   compte: id,
+  prestation: id,
 });
 
 const entryId = (req) => parseId(req.params.id, "Écriture introuvable");
@@ -62,7 +64,14 @@ const readFilters = (req) => {
   if (!isFiscalYear(fiscalYear)) throw new HttpError(400, "Exercice invalide");
   return [
     fiscalYear,
-    { kind: q.type, commissionId: q.commission, categoryId: q.categorie, status: q.statut, accountId: q.compte },
+    {
+      kind: q.type,
+      commissionId: q.commission,
+      categoryId: q.categorie,
+      status: q.statut,
+      accountId: q.compte,
+      eventId: q.prestation,
+    },
   ];
 };
 

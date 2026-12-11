@@ -15,6 +15,7 @@ const CATEGORIES = [
   ["tresorerie", "Assurance", "depense"],
   ["tour", "Cachets de prestations", "recette"],
   ["tour", "Déplacements", "depense"],
+  ["tour", "Défraiements", "depense"],
   ["instru", "Réparations", "depense"],
   ["instru", "Achat de matériel", "depense"],
   ["costume", "Tissus et confection", "depense"],

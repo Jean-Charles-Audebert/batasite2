@@ -40,6 +40,9 @@ const toClaim = (r, attachments = []) => ({
   amount: round(r.amount),
   notes: r.notes,
   status: r.status,
+  decisionNote: r.decision_note,
+  decidedAt: r.decided_at,
+  entryId: r.entry_id,
   createdAt: r.created_at,
   attachments,
 });

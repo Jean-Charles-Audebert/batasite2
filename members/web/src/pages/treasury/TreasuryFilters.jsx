@@ -2,7 +2,7 @@ import { recentYears } from "./useTreasury";
 
 /**
  * Filtres de la trésorerie : exercice, type, commission, catégorie (limitée à la commission et au type choisis),
- * et, pour les écritures (withStatus), compte et statut.
+ * et, pour les écritures (withStatus), compte, prestation et statut.
  */
 export const TreasuryFilters = ({ references, query, withStatus = false }) => {
   const { year, filters, setYear, setFilter, reset } = query;
@@ -50,6 +50,16 @@ export const TreasuryFilters = ({ references, query, withStatus = false }) => {
           {references.accounts.map((a) => (
             <option key={a.id} value={a.id}>
               {a.label}
+            </option>
+          ))}
+        </select>
+      )}
+      {withStatus && (
+        <select value={filters.prestation} onChange={set("prestation")} aria-label="Prestation">
+          <option value="">Prestations</option>
+          {references.prestations.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
             </option>
           ))}
         </select>

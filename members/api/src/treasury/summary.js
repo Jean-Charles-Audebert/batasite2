@@ -77,6 +77,7 @@ const COLUMNS = [
   ["Catégorie", (e) => e.category?.label || ""],
   ["Montant", (e) => (e.kind === "recette" ? e.amount : -e.amount).toFixed(2).replace(".", ",")],
   ["Compte", (e) => e.account?.label || ""],
+  ["Prestation", (e) => e.event?.title || ""],
   ["Mode de paiement", (e) => e.paymentMethod?.label || ""],
   ["Référence", (e) => e.reference || ""],
   ["Justificatifs", (e) => String(e.attachments.length)],

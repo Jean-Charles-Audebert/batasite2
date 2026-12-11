@@ -8,7 +8,7 @@ export const recentYears = (current) => {
   return [0, 1, 2].map((n) => (current.length === 4 ? String(first - n) : `${first - n}-${first - n + 1}`));
 };
 
-const FILTER_KEYS = ["type", "commission", "categorie", "statut", "compte"];
+const FILTER_KEYS = ["type", "commission", "categorie", "statut", "compte", "prestation"];
 
 // Référentiel de la trésorerie (catégories, commissions, modes, exercice en cours)
 export const useTreasuryReferences = () => {

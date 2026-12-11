@@ -65,7 +65,7 @@ export const SummaryPage = () => {
   const query = useTreasuryQuery(references);
   const [report, setReport] = useState(null);
   // Le bilan porte sur tous les comptes et statuts : seuls l'exercice, le type, la commission et la catégorie comptent
-  const overview = { ...query.query, statut: "", compte: "" };
+  const overview = { ...query.query, statut: "", compte: "", prestation: "" };
   const [error, setError] = useState(null);
 
   useEffect(() => {

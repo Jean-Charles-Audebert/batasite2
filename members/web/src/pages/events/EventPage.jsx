@@ -231,7 +231,7 @@ export const EventPage = () => {
           <PlaceMap event={e} />
           {e.kind === "prestation" && <SetsCard event={e} setKinds={data.setKinds} canManage={canManage} onSaved={(event) => setData({ ...data, event })} />}
           {played && (seesClaims || tookPart) && (
-            <ClaimsCard event={e} member={member} seesAll={seesClaims} canClaim={tookPart} />
+            <ClaimsCard event={e} member={member} seesAll={seesClaims} canClaim={tookPart} canDecide={can("treasury.manage")} />
           )}
           <ResponsesPanel event={e} responses={data.responses} pupitres={data.pupitres} onChange={(responses) => setData({ ...data, responses })} />
         </>

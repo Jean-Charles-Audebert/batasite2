@@ -10,6 +10,7 @@ export const TreasuryNav = () => {
       </NavLink>
       <NavLink to={`/gestion/tresorerie/bilan${search}`}>Bilan</NavLink>
       <NavLink to={`/gestion/tresorerie/comptes${search}`}>Comptes</NavLink>
+      <NavLink to={`/gestion/tresorerie/prestations${search}`}>Prestations</NavLink>
       <NavLink to="/gestion/tresorerie/reglages">Réglages</NavLink>
     </nav>
   );

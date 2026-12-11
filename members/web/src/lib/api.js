@@ -180,6 +180,7 @@ export const treasuryApi = {
   entries: (filters) => api("GET", `/tresorerie/ecritures?${toQuery(filters)}`),
   summary: (filters) => api("GET", `/tresorerie/ecritures/bilan?${toQuery(filters)}`),
   accounts: (exercice) => api("GET", `/tresorerie/comptes?${toQuery({ exercice })}`),
+  prestations: (exercice) => api("GET", `/tresorerie/prestations?${toQuery({ exercice })}`),
   saveAccount: (id, data) => (id ? api("PATCH", `/tresorerie/comptes/${id}`, data) : api("POST", "/tresorerie/comptes", data)),
   addTransfer: (data) => api("POST", "/tresorerie/virements", data),
   removeTransfer: (id) => api("DELETE", `/tresorerie/virements/${id}`),
@@ -211,6 +212,9 @@ export const claimsApi = {
   update: (id, data) => api("PUT", `/defraiements/${id}`, data),
   remove: (id) => api("DELETE", `/defraiements/${id}`),
   attachments: (id) => attachmentsApi(`/defraiements/${id}/justificatifs`),
+  validate: (id) => api("POST", `/defraiements/${id}/validation`, {}),
+  refuse: (id, note) => api("POST", `/defraiements/${id}/refus`, { note }),
+  reopen: (id) => api("DELETE", `/defraiements/${id}/decision`),
 };
 
 export const adminApi = {

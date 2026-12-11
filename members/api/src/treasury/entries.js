@@ -7,6 +7,7 @@ const { pool, withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
 const { boundsOf } = require("./fiscalYear");
 const { attachmentsOf } = require("./attachments");
+const { config } = require("../config");
 const { accountForPayment } = require("./accounts");
 
 const COLUMNS = {
@@ -16,13 +17,18 @@ const COLUMNS = {
   commissionId: "commission_id",
   categoryId: "category_id",
   dueOn: "due_on",
+  eventId: "event_id",
   notes: "notes",
 };
 
 const SELECT = `
   SELECT e.*, to_char(e.due_on, 'YYYY-MM-DD') AS due_day, to_char(e.paid_on, 'YYYY-MM-DD') AS paid_day,
-         c.label AS commission, k.label AS category, m.label AS payment_method, a.label AS account
+         c.label AS commission, k.label AS category, m.label AS payment_method, a.label AS account,
+         ev.title AS event_title, to_char(ev.starts_at AT TIME ZONE '${config.timeZone}', 'YYYY-MM-DD') AS event_day,
+         ec.id AS claim_id
     FROM treasury_entries e
+    LEFT JOIN events ev ON ev.id = e.event_id
+    LEFT JOIN expense_claims ec ON ec.entry_id = e.id
     LEFT JOIN treasury_accounts a ON a.id = e.account_id
     LEFT JOIN commissions c ON c.id = e.commission_id
     LEFT JOIN treasury_categories k ON k.id = e.category_id
@@ -44,6 +50,9 @@ const toEntry = (r, attachments = []) => ({
   notes: r.notes,
   // Recette tenue par l'application : elle suit la cotisation de ce membre
   membership: r.membership_user_id ? { userId: r.membership_user_id, seasonId: r.membership_season_id } : null,
+  // Prestation concernée, et demande de défraiement dont la dépense est issue
+  event: r.event_id ? { id: r.event_id, title: r.event_title, day: r.event_day } : null,
+  claimId: r.claim_id,
   attachments,
 });
 
@@ -72,7 +81,8 @@ const totalsOf = (entries) => {
 };
 
 /**
- * Écritures d'un exercice (les plus récentes d'abord), avec filtres facultatifs : type, commission, catégorie, statut, compte.
+ * Écritures d'un exercice (les plus récentes d'abord), avec filtres facultatifs : type, commission, catégorie, statut, compte,
+ * prestation.
  * Les totaux portent sur les écritures filtrées.
  */
 const listEntries = async (fiscalYear, filters = {}) => {
@@ -82,7 +92,7 @@ const listEntries = async (fiscalYear, filters = {}) => {
       WHERE coalesce(e.paid_on, e.due_on) BETWEEN $1 AND $2
         AND ($3::text IS NULL OR e.kind = $3) AND ($4::int IS NULL OR e.commission_id = $4)
         AND ($5::int IS NULL OR e.category_id = $5) AND ($6::text IS NULL OR e.status = $6)
-        AND ($7::int IS NULL OR e.account_id = $7)
+        AND ($7::int IS NULL OR e.account_id = $7) AND ($8::int IS NULL OR e.event_id = $8)
       ORDER BY coalesce(e.paid_on, e.due_on) DESC, e.id DESC`,
     [
       start,
@@ -92,6 +102,7 @@ const listEntries = async (fiscalYear, filters = {}) => {
       filters.categoryId || null,
       filters.status || null,
       filters.accountId || null,
+      filters.eventId || null,
     ],
   );
   const entries = await withAttachments(rows);
@@ -118,14 +129,24 @@ const withCategory = async (db, data, kind) => {
   return "commissionId" in data ? data : { ...data, commissionId: category.commission_id };
 };
 
-// Une recette de cotisation se modifie depuis l'adhésion du membre, pas dans la trésorerie
+// Une recette de cotisation se modifie depuis l'adhésion du membre, une dépense de défraiement depuis sa demande
 const assertManual = (entry) => {
   if (entry.membership)
     throw new HttpError(409, "Cette recette suit la cotisation du membre : modifiez la cotisation sur sa fiche");
+  if (entry.claimId)
+    throw new HttpError(409, "Cette dépense suit une demande de défraiement : rouvrez la demande pour la changer");
+};
+
+// Seule une prestation se rattache à une écriture
+const assertPrestation = async (db, eventId) => {
+  if (!eventId) return;
+  const { rows } = await db.query("SELECT kind FROM events WHERE id = $1", [eventId]);
+  if (rows[0]?.kind !== "prestation") throw new HttpError(400, "Prestation introuvable");
 };
 
 const createEntry = (input, actor) =>
   withTransaction(async (db) => {
+    await assertPrestation(db, input.eventId);
     const data = await withCategory(db, input, input.kind);
     const keys = Object.keys(COLUMNS).filter((k) => k in data);
     const { rows } = await db.query(
@@ -147,6 +168,7 @@ const updateEntry = (id, input, actor) =>
   withTransaction(async (db) => {
     const current = await getEntry(id, db);
     assertManual(current);
+    await assertPrestation(db, input.eventId);
     const changes = await withCategory(db, input, input.kind || current.kind);
     const keys = Object.keys(COLUMNS).filter((k) => k in changes);
     await db.query(
@@ -182,7 +204,8 @@ const deleteEntry = (id, actor) =>
 const settleEntry = (id, payment, actor) =>
   withTransaction(async (db) => {
     const entry = await getEntry(id, db);
-    if (!payment) assertManual(entry);
+    // Le règlement d'une cotisation ne s'annule pas ici ; celui d'un défraiement, si (pour rouvrir la demande)
+    if (!payment && entry.membership) assertManual(entry);
     const accountId = payment ? await accountForPayment(db, payment.accountId) : null;
     if (payment) {
       const { rows } = await db.query("SELECT archived FROM payment_methods WHERE id = $1", [payment.paymentMethodId]);

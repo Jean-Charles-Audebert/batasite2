@@ -118,3 +118,58 @@ test("seuls les présents demandent ; une demande traitée ne se modifie plus ; 
     .send({ eventId, kind: "trajet", vehicleTypeId: minibus.id, distanceKm: 10, passengers: 6 });
   assert.equal(res.status, 400, "véhicule archivé");
 });
+
+test("la trésorerie valide (dépense prévue avec les justificatifs), refuse avec un motif ou rouvre ; solde par prestation", async () => {
+  const membre = await loginAs("membre");
+  const toll = (await membre.get("/api/defraiements")).body.claims.find((c) => c.attachments.length);
+  const eventId = toll.event.id;
+  const tresorerie = await loginAs("elu_tresorerie");
+  const year = (await tresorerie.get("/api/tresorerie/referentiel")).body.fiscalYear.current;
+  const balance = async () =>
+    (await tresorerie.get(`/api/tresorerie/prestations?exercice=${year}`)).body.prestations.find((p) => p.id === eventId);
+  const before = await balance();
+
+  assert.equal((await (await loginAs("bureau")).post(`/api/defraiements/${toll.id}/validation`).send({})).status, 403);
+  let res = await tresorerie.post(`/api/defraiements/${toll.id}/validation`).send({});
+  assert.equal(res.status, 200);
+  assert.equal(res.body.status, "validee");
+  const entry = (await tresorerie.get(`/api/tresorerie/ecritures/${res.body.entryId}`)).body;
+  assert.deepEqual(
+    [entry.kind, entry.status, entry.amount, entry.event.id, entry.claimId, entry.attachments.length],
+    ["depense", "prevue", toll.amount, eventId, toll.id, 1],
+  );
+  const filtered = (await tresorerie.get(`/api/tresorerie/ecritures?exercice=${year}&prestation=${eventId}`)).body.entries;
+  assert.ok(filtered.some((e) => e.id === entry.id));
+  assert.equal((await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}`)).status, 409);
+  assert.equal((await membre.delete(`/api/defraiements/${toll.id}`)).status, 409);
+  const after = await balance();
+  assert.equal(after.depenses.prevue, Math.round((before.depenses.prevue + toll.amount) * 100) / 100);
+  assert.equal(after.pendingClaims.count, before.pendingClaims.count - 1);
+  const { rows } = await pool.query("SELECT count(*)::int AS n FROM notifications WHERE type = 'expense_claim.decision'");
+  assert.ok(rows[0].n >= 1);
+
+  // Une dépense réglée bloque la réouverture ; une fois le règlement annulé, la dépense disparaît
+  const ref = (await tresorerie.get("/api/tresorerie/referentiel")).body;
+  await tresorerie
+    .put(`/api/tresorerie/ecritures/${entry.id}/reglement`)
+    .send({ paidOn: entry.dueOn, paymentMethodId: ref.paymentMethods[0].id });
+  assert.equal((await tresorerie.delete(`/api/defraiements/${toll.id}/decision`)).status, 409);
+  assert.equal((await tresorerie.delete(`/api/tresorerie/ecritures/${entry.id}/reglement`)).status, 200);
+  res = await tresorerie.delete(`/api/defraiements/${toll.id}/decision`);
+  assert.deepEqual([res.body.status, res.body.entryId, res.body.attachments.length], ["demandee", null, 1]);
+  assert.equal((await tresorerie.get(`/api/tresorerie/ecritures/${entry.id}`)).status, 404);
+
+  assert.equal((await tresorerie.post(`/api/defraiements/${toll.id}/refus`).send({})).status, 400);
+  res = await tresorerie.post(`/api/defraiements/${toll.id}/refus`).send({ note: "Ticket illisible" });
+  assert.deepEqual([res.body.status, res.body.decisionNote], ["refusee", "Ticket illisible"]);
+  assert.equal((await tresorerie.post(`/api/defraiements/${toll.id}/validation`).send({})).status, 409);
+  await tresorerie.delete(`/api/defraiements/${toll.id}/decision`);
+
+  // Une écriture se rattache à une prestation, pas à un autre événement
+  const { rows: other } = await pool.query("SELECT id FROM events WHERE kind <> 'prestation' LIMIT 1");
+  const entryBody = { kind: "recette", label: "Buvette", amount: 50, dueOn: entry.dueOn };
+  assert.equal((await tresorerie.post("/api/tresorerie/ecritures").send({ ...entryBody, eventId: other[0].id })).status, 400);
+  res = await tresorerie.post("/api/tresorerie/ecritures").send({ ...entryBody, eventId });
+  assert.equal(res.body.event.id, eventId);
+  await tresorerie.delete(`/api/tresorerie/ecritures/${res.body.id}`);
+});
