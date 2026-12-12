@@ -9,8 +9,8 @@ export const AdminNav = () => {
       <NavLink to="/gestion" end>
         Membres
       </NavLink>
-      <NavLink to="/gestion/saisons">Saisons</NavLink>
-      <NavLink to="/gestion/roles">Rôles et commissions</NavLink>
+      {can("seasons.manage") && <NavLink to="/gestion/saisons">Saisons</NavLink>}
+      {can("roles.manage") && <NavLink to="/gestion/roles">Rôles et commissions</NavLink>}
       {can("treasury.read") && <NavLink to="/gestion/tresorerie">Trésorerie</NavLink>}
       {can("tour.read") && <NavLink to="/gestion/tour">Tour</NavLink>}
       {can("audit.read") && <NavLink to="/gestion/journal">Journal</NavLink>}

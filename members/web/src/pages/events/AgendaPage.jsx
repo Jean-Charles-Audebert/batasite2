@@ -52,9 +52,6 @@ export const AgendaPage = () => {
           <Link to="/agenda/abonnement" className="btn btn-secondary">
             S'abonner
           </Link>
-          <Link to="/agenda/statistiques" className="btn btn-secondary">
-            Statistiques
-          </Link>
           <Link to="/agenda/nouveau" className="btn btn-primary">
             {can("events.manage") ? "+ Nouvel événement" : "+ Proposer"}
           </Link>
@@ -121,11 +118,15 @@ export const AgendaPage = () => {
           </div>
         ))}
 
-      {can("events.manage") && (
-        <p className="agenda-foot">
-          <Link to="/agenda/repetitions">Répétitions régulières</Link> · <Link to="/agenda/lieux">Lieux habituels</Link>
-        </p>
-      )}
+      <p className="agenda-foot">
+        <Link to="/agenda/statistiques">Statistiques de la saison</Link>
+        {can("events.manage") && (
+          <>
+            {" · "}
+            <Link to="/agenda/repetitions">Répétitions régulières</Link> · <Link to="/agenda/lieux">Lieux habituels</Link>
+          </>
+        )}
+      </p>
     </section>
   );
 };
