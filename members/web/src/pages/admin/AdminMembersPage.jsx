@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { FileLink } from "../../components/FileLink";
 import { Link } from "react-router";
 import { adminApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -115,9 +116,9 @@ export const AdminMembersPage = () => {
             <button type="button" className="btn btn-secondary btn-small" onClick={() => setImporting(true)}>
               Importer (CSV)
             </button>
-            <a className="btn btn-ghost btn-small" href={adminApi.exportUrl(status === "ancien" ? "tous" : status)} download>
+            <FileLink className="btn btn-ghost btn-small" href={adminApi.exportUrl(status === "ancien" ? "tous" : status)} download>
               Exporter (CSV)
-            </a>
+            </FileLink>
           </div>
         ))}
       {can("members.manage") && status === "actif" && totals?.toInvite > 0 && (

@@ -1,4 +1,4 @@
-import { calendarApi } from "../../lib/api";
+import { calendarApi, ensureSession } from "../../lib/api";
 
 /**
  * « Ajouter à mon agenda » : ouvre le fichier .ics de l'événement, que le téléphone propose d'ajouter
@@ -6,7 +6,7 @@ import { calendarApi } from "../../lib/api";
  */
 export const AddToCalendar = ({ eventId }) => {
   const open = async () => {
-    await calendarApi.status().catch(() => {});
+    await ensureSession();
     window.location.assign(calendarApi.eventFileUrl(eventId));
   };
   return (

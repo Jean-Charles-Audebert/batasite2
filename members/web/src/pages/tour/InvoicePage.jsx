@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FileLink } from "../../components/FileLink";
 import { Link, useParams } from "react-router";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -84,18 +85,13 @@ export const InvoicePage = () => {
           </p>
         )}
         <div className="form-actions start">
-          <a className="btn btn-secondary btn-small" href={tourApi.invoicePdfUrl(invoice.id)} target="_blank" rel="noreferrer">
+          <FileLink className="btn btn-secondary btn-small" href={tourApi.invoicePdfUrl(invoice.id)}>
             📄 PDF de la facture
-          </a>
+          </FileLink>
           {invoice.creditNote && (
-            <a
-              className="btn btn-secondary btn-small"
-              href={tourApi.creditNotePdfUrl(invoice.id)}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <FileLink className="btn btn-secondary btn-small" href={tourApi.creditNotePdfUrl(invoice.id)}>
               📄 PDF de l'avoir
-            </a>
+            </FileLink>
           )}
           {can("tour.manage") && invoice.status === "emise" && !invoice.payments.length && !cancelling && (
             <button type="button" className="btn btn-ghost btn-small" onClick={() => setCancelling(true)}>

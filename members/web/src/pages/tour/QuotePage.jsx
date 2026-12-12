@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FileLink } from "../../components/FileLink";
 import { Link, useNavigate, useParams } from "react-router";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -105,9 +106,9 @@ export const QuotePage = () => {
           </p>
         )}
         <p>
-          <a className="btn btn-secondary btn-small" href={tourApi.quotePdfUrl(quote.id)} target="_blank" rel="noreferrer">
+          <FileLink className="btn btn-secondary btn-small" href={tourApi.quotePdfUrl(quote.id)}>
             📄 {draft ? "Aperçu PDF" : "PDF du devis"}
-          </a>
+          </FileLink>
         </p>
         {canManage && (
           <div className="form-actions start">

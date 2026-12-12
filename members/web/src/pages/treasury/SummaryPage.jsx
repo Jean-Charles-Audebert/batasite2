@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FileLink } from "../../components/FileLink";
 import { treasuryApi } from "../../lib/api";
 import { AdminNav } from "../admin/AdminNav";
 import { Totals } from "./Totals";
@@ -90,9 +91,9 @@ export const SummaryPage = () => {
     <section className="admin">
       <div className="page-head">
         <h1>Gestion</h1>
-        <a className="btn btn-secondary" href={treasuryApi.csvUrl(overview)} download>
+        <FileLink className="btn btn-secondary" href={treasuryApi.csvUrl(overview)} download>
           Exporter en CSV
-        </a>
+        </FileLink>
       </div>
       <AdminNav />
       <TreasuryNav />

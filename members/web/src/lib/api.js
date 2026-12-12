@@ -46,6 +46,9 @@ const request = async (method, path, body) => {
   return parse(res);
 };
 
+// Renouvelle la session si besoin, avant d'ouvrir un fichier de l'API par un simple lien
+export const ensureSession = () => request("GET", "/notifications/unread-count").catch(() => {});
+
 // Requête authentifiée ; une lecture réussie est gardée sur l'appareil et relue hors ligne
 export const api = async (method, path, body) => {
   try {

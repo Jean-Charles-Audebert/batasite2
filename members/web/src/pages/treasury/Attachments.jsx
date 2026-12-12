@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { FileLink } from "../../components/FileLink";
 
 const sizeLabel = (bytes) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} Ko` : `${(bytes / 1048576).toFixed(1)} Mo`;
@@ -39,9 +40,9 @@ export const Attachments = ({ files, api, canManage, onChanged }) => {
     <div className="entry-attachments">
       {files.map((file) => (
         <span key={file.id} className="attachment-chip">
-          <a href={api.url(file.id)} target="_blank" rel="noopener">
+          <FileLink href={api.url(file.id)}>
             {file.mime === "application/pdf" ? "📄" : "🧾"} {file.name}
-          </a>
+          </FileLink>
           <span className="muted small"> {sizeLabel(file.size)}</span>
           {canManage && (
             <button type="button" className="attachment-remove" onClick={() => remove(file)} aria-label={`Retirer ${file.name}`}>
