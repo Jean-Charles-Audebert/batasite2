@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { treasuryApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { EntryCard } from "./EntryCard";
 import { EntryForm } from "./EntryForm";
 import { Totals } from "./Totals";
@@ -43,15 +43,15 @@ export const EntriesPage = () => {
 
   return (
     <section className="admin">
+      <AdminBack />
       <div className="page-head">
-        <h1>Gestion</h1>
+        <h1>Trésorerie</h1>
         {canManage && !adding && (
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             + Nouvelle écriture
           </button>
         )}
       </div>
-      <AdminNav />
       <TreasuryNav />
 
       {adding && (

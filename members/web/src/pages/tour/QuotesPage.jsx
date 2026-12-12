@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { euros, shortDay } from "../treasury/money";
 import { TourNav } from "./TourNav";
 import { quoteChip } from "./quoteFormat";
@@ -94,8 +94,8 @@ export const QuotesPage = () => {
     );
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Tour</h1>
       <TourNav />
       {data.dueReminders.length > 0 && (
         <div className="card reminders-due">

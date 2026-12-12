@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { claimsApi, treasuryApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { ClaimItem } from "../events/ClaimItem";
 import { DocumentLinks } from "../tour/DocumentLinks";
 import { TreasuryNav } from "./TreasuryNav";
@@ -91,8 +91,8 @@ export const PrestationsPage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Trésorerie</h1>
       <TreasuryNav />
       <div className="filters treasury-filters">
         <select value={query.year} onChange={(e) => query.setYear(e.target.value)} aria-label="Exercice">

@@ -2625,3 +2625,40 @@ input[type="color"] {
   display: grid;
   gap: 0.25rem;
 }
+
+/* Tableau de bord de la gestion */
+.todo-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.figures,
+.space-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.figure,
+.space-tile {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  background: var(--paper);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.figure strong {
+  font-size: 1.4rem;
+}
+
+.space-tile strong {
+  color: var(--red-dark);
+}

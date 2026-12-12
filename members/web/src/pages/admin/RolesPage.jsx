@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { adminApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Avatar } from "../../components/Identity";
-import { AdminNav } from "./AdminNav";
+import { AdminBack } from "./AdminBack";
 
 const People = ({ people, level }) =>
   people.length ? (
@@ -53,8 +53,8 @@ export const RolesPage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Rôles et commissions</h1>
       {status && (
         <p className={`notice ${status.type}`} role="status">
           {status.text}

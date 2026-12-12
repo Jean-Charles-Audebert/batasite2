@@ -16,6 +16,7 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { LightsPage } from "./pages/lights/LightsPage";
 import { LightPage } from "./pages/lights/LightPage";
 import { AdminMembersPage } from "./pages/admin/AdminMembersPage";
+import { DashboardPage } from "./pages/admin/DashboardPage";
 import { AdminMemberPage } from "./pages/admin/AdminMemberPage";
 import { SeasonsPage } from "./pages/admin/SeasonsPage";
 import { AuditLogPage } from "./pages/admin/AuditLogPage";
@@ -92,7 +93,8 @@ export const App = () => (
           <Route path="moi" element={<MyProfilePage />} />
           <Route path="moi/defraiements" element={<MyClaimsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
-          <Route path="gestion" element={adminRoute(<AdminMembersPage />)} />
+          <Route path="gestion" element={adminRoute(<DashboardPage />)} />
+          <Route path="gestion/membres" element={adminRoute(<AdminMembersPage />)} />
           <Route path="gestion/membres/nouveau" element={adminRoute(<AdminMemberPage />)} />
           <Route path="gestion/membres/:id" element={adminRoute(<AdminMemberPage />)} />
           <Route path="gestion/saisons" element={adminRoute(<SeasonsPage />)} />

@@ -243,3 +243,22 @@ test("ouvrir la saison suivante : adhésions créées, cautions et commissions r
   assert.ok(current.stats.deposits > 0, "cautions reconduites");
   assert.equal((await (await loginAs("meneur")).post("/api/admin/seasons").send({})).status, 403);
 });
+
+test("tableau de bord : à chacun ce qui l'attend selon ses droits, et les chiffres de la saison", async () => {
+  const keys = async (persona) => {
+    const { body } = await (await loginAs(persona)).get("/api/admin/tableau-de-bord");
+    return { todo: body.todo.map((t) => t.key), figures: body.figures.map((f) => f.key), body };
+  };
+  const treasurer = await keys("elu_tresorerie");
+  assert.ok(treasurer.todo.includes("claims"), "défraiements à décider");
+  // (un test précédent ouvre une nouvelle saison, encore sans présences : pas de moyenne affichée)
+  assert.ok(treasurer.figures.includes("balance"));
+  assert.ok(treasurer.body.figures.every((f) => f.value !== null));
+  assert.ok(treasurer.body.todo.every((t) => t.count > 0 && t.to.startsWith("/")));
+
+  const meneur = await keys("meneur");
+  assert.ok(!meneur.todo.includes("claims") && !meneur.figures.includes("balance"), "rien de la trésorerie");
+  assert.ok(!meneur.todo.includes("costumes"));
+  assert.ok((await keys("elu_costume")).todo.includes("costumes"));
+  assert.equal((await (await loginAs("membre")).get("/api/admin/tableau-de-bord")).status, 403);
+});

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { TourNav } from "./TourNav";
 import { ClientForm } from "./ClientForm";
 
@@ -39,8 +39,8 @@ export const ClientsPage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Tour</h1>
       <TourNav />
       <div className="filters">
         <input

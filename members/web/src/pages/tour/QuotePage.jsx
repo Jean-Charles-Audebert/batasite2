@@ -3,7 +3,6 @@ import { FileLink } from "../../components/FileLink";
 import { Link, useNavigate, useParams } from "react-router";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "../admin/AdminNav";
 import { shortDay } from "../treasury/money";
 import { DocumentLines } from "./DocumentLines";
 import { QuoteEditor } from "./QuoteEditor";
@@ -65,8 +64,7 @@ export const QuotePage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <h1>Tour</h1>
       <TourNav />
       <p className="small">
         <Link to="/gestion/tour/devis">← Devis</Link>

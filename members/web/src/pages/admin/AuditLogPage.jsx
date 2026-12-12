@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Avatar } from "../../components/Identity";
 import { adminApi } from "../../lib/api";
-import { AdminNav } from "./AdminNav";
+import { AdminBack } from "./AdminBack";
 import { ACTIONS, DOMAINS, readableDetails, targetLink } from "./auditLabels";
 
 const when = (at) =>
@@ -73,7 +73,7 @@ export const AuditLogPage = () => {
 
   return (
     <section>
-      <AdminNav />
+      <AdminBack />
       <h1>Journal des modifications</h1>
       <div className="filters">
         <label htmlFor="audit-domain">Domaine</label>

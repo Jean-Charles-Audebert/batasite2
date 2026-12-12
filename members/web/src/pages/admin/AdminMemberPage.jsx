@@ -121,7 +121,7 @@ export const AdminMemberPage = () => {
 
   return (
     <section className="admin-member">
-      <Link to="/gestion" className="back-link">
+      <Link to="/gestion/membres" className="back-link">
         ← Gestion
       </Link>
 
@@ -390,7 +390,7 @@ export const AdminMemberPage = () => {
                       const typed = window.prompt(`Pour supprimer définitivement ${m.firstName} ${m.lastName}, tapez SUPPRIMER`);
                       if (typed !== "SUPPRIMER") return;
                       const ok = await run(() => adminApi.remove(m.id));
-                      if (ok) navigate("/gestion", { replace: true });
+                      if (ok) navigate("/gestion/membres", { replace: true });
                     }}
                   >
                     Supprimer définitivement

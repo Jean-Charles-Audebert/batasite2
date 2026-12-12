@@ -282,6 +282,7 @@ export const claimsApi = {
 };
 
 export const adminApi = {
+  dashboard: () => api("GET", "/admin/tableau-de-bord"),
   members: (status = "actif") => api("GET", `/admin/members?status=${status}`),
   member: (id) => api("GET", `/admin/members/${id}`),
   auditLog: (filters) => api("GET", `/admin/journal?${toQuery(filters)}`),

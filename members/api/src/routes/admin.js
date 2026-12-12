@@ -8,6 +8,7 @@ const membersCsv = require("../admin/membersCsv");
 const { PUPITRE_KEYS } = require("../lib/pupitres");
 const organisation = require("../admin/organisation");
 const auditLog = require("../admin/auditLog");
+const { dashboard } = require("../admin/dashboard");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -57,6 +58,13 @@ const memberFields = {
 const canRead = requireAny("members.read_private", "dues.manage");
 
 // ------------------------------------------------------------------ Membres
+// Tableau de bord : ce qui attend le membre selon ses droits, et les chiffres de la saison
+router.get(
+  "/tableau-de-bord",
+  requireAny("members.read_private", "dues.manage", "roles.manage", "seasons.manage"),
+  handle(async (req, res) => res.json(await dashboard(req.member))),
+);
+
 router.get(
   "/members",
   canRead,

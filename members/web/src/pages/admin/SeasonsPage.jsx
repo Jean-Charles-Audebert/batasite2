@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { adminApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "./AdminNav";
+import { AdminBack } from "./AdminBack";
 
 const formatDate = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
@@ -77,8 +77,8 @@ export const SeasonsPage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Saisons</h1>
       {status && (
         <p className={`notice ${status.type}`} role="status">
           {status.text}

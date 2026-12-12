@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { claimsApi, treasuryApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { ClaimForm } from "../events/ClaimForm";
 import { ClaimItem } from "../events/ClaimItem";
 import { TreasuryNav } from "./TreasuryNav";
@@ -47,8 +47,8 @@ export const ClaimsPage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Trésorerie</h1>
       <TreasuryNav />
       <div className="filters">
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Statut">

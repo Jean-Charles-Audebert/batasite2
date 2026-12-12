@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { treasuryApi } from "../../lib/api";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { Transfers } from "./Transfers";
 import { TreasuryNav } from "./TreasuryNav";
 import { useSession } from "../../lib/session";
@@ -48,8 +48,8 @@ export const AccountsPage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Trésorerie</h1>
       <TreasuryNav />
       <div className="filters treasury-filters">
         <select value={query.year} onChange={(e) => query.setYear(e.target.value)} aria-label="Exercice">

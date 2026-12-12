@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { tourApi } from "../../lib/api";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { euros, shortDay } from "../treasury/money";
 import { TourNav } from "./TourNav";
 import { invoiceChip } from "./quoteFormat";
@@ -30,8 +30,8 @@ export const InvoicesPage = () => {
     );
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Tour</h1>
       <TourNav />
       <div className="filters">
         <select

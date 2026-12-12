@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { treasuryApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { AccountSettings } from "./AccountSettings";
 import { VehicleSettings } from "./VehicleSettings";
 import { TreasuryNav } from "./TreasuryNav";
@@ -125,8 +125,8 @@ export const TreasurySettingsPage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Trésorerie</h1>
       <TreasuryNav />
       <p className="muted small">
         Exercice en cours : {ref.fiscalYear.current}, du 1er {monthName(start)} au {lastDay} {monthName(endMonth)}.

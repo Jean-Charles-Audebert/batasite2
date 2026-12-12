@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { tourApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { AdminNav } from "../admin/AdminNav";
+import { AdminBack } from "../admin/AdminBack";
 import { TourNav } from "./TourNav";
 
 const FIELDS = [
@@ -54,8 +54,8 @@ export const OrganizationPage = () => {
 
   return (
     <section className="admin">
-      <h1>Gestion</h1>
-      <AdminNav />
+      <AdminBack />
+      <h1>Tour</h1>
       <TourNav />
       {!form ? (
         <p className="muted" role="status">
