@@ -15,6 +15,7 @@ import { PlaceMap } from "./PlaceMap";
 import { WeatherCard } from "./WeatherCard";
 import { AddToCalendar } from "./AddToCalendar";
 import { ClaimsCard } from "./ClaimsCard";
+import { PrestationFinances } from "./PrestationFinances";
 
 /**
  * Fiche d'un événement : informations pour tous ; modification, annulation et suppression
@@ -231,6 +232,7 @@ export const EventPage = () => {
         <>
           <WeatherCard eventId={e.id} />
           <PlaceMap event={e} />
+          {e.kind === "prestation" && (can("tour.read") || can("treasury.read")) && <PrestationFinances eventId={e.id} />}
           {e.kind === "prestation" && <SetsCard event={e} setKinds={data.setKinds} canManage={canManage} onSaved={(event) => setData({ ...data, event })} />}
           {played && (seesClaims || tookPart) && (
             <ClaimsCard event={e} member={member} seesAll={seesClaims} canClaim={tookPart} canDecide={can("treasury.manage")} />

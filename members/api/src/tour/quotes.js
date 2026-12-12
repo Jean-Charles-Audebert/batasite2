@@ -12,12 +12,7 @@ const { applyDecision, undoDecision } = require("./quoteAgenda");
 const { invoiceOfQuote } = require("./invoices");
 const { flushOutboxLater } = require("../notifications/service");
 
-const STATUSES = Object.freeze([
-  { key: "brouillon", label: "Brouillon" },
-  { key: "envoye", label: "Envoyé" },
-  { key: "accepte", label: "Accepté" },
-  { key: "refuse", label: "Refusé" },
-]);
+const { STATUSES } = require("./quoteStatuses");
 const STATUS_KEYS = STATUSES.map((s) => s.key);
 
 // Passages d'un statut à l'autre ; revenir au brouillon permet de corriger un devis envoyé par erreur

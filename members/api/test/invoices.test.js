@@ -121,6 +121,7 @@ test("paiements : recettes de la trésorerie, partiels admis, plafonnés au rest
   assert.equal(res.status, 201);
   assert.deepEqual([res.body.paid, res.body.remaining, res.body.payments.length], [100, invoice.total - 100, 1]);
   const entryId = res.body.payments[0].id;
+  assert.equal(res.body.payments[0].fiscalYear, "2026-2027", "exercice du paiement, pour le lien vers la trésorerie");
   assert.equal(
     (await treasurer.post(`/api/tour/factures/${invoice.id}/paiements`).send({ ...payment, amount: invoice.total })).status,
     400,
@@ -150,4 +151,22 @@ test("une facture émise est définitive : ni suppression, ni modification de so
   await assert.rejects(pool.query("DELETE FROM invoices WHERE id = $1", [rows[0].id]), /définitive/);
   await assert.rejects(pool.query("UPDATE invoices SET number = 'X' WHERE id = $1", [rows[0].id]), /définitive/);
   await assert.rejects(pool.query("DELETE FROM invoice_lines WHERE invoice_id = $1", [rows[0].id]), /définitive/);
+});
+
+test("suivi financier d'une prestation : devis, facture en cours et solde, pour le Tour et la Trésorerie", async () => {
+  const tour = await loginAs("elu_tour");
+  const noel = (await pool.query("SELECT id FROM events WHERE title = 'Marché de Noël'")).rows[0];
+  const { finances } = (await tour.get(`/api/events/${noel.id}/finances`)).body;
+  assert.equal(finances.quote.statusLabel, "Accepté");
+  assert.deepEqual([finances.invoice.status, finances.invoice.remaining], ["emise", 0], "la facture en cours, pas l'annulée");
+  assert.equal(finances.recettes.reglee, 200);
+  assert.equal(finances.fiscalYear, "2026-2027");
+
+  const repetition = (await pool.query("SELECT id FROM events WHERE kind = 'repetition' LIMIT 1")).rows[0];
+  assert.equal((await tour.get(`/api/events/${repetition.id}/finances`)).status, 400);
+  assert.equal((await (await loginAs("membre")).get(`/api/events/${noel.id}/finances`)).status, 403);
+
+  // Côté trésorerie, chaque prestation a aussi son devis et sa facture
+  const { prestations } = (await (await loginAs("elu_tresorerie")).get("/api/tresorerie/prestations?exercice=2026-2027")).body;
+  assert.equal(prestations.find((p) => p.id === noel.id).invoice.number, finances.invoice.number);
 });

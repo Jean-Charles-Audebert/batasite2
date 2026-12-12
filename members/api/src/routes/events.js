@@ -13,6 +13,7 @@ const { PUPITRES } = require("../lib/pupitres");
 const { pool } = require("../db/pool");
 const venues = require("../events/venues");
 const geocode = require("../events/geocode");
+const { financesOf } = require("../events/finances");
 const { SET_KINDS, SET_KIND_KEYS } = require("../events/sets");
 
 const router = express.Router();
@@ -141,6 +142,16 @@ router.get(
       throw new HttpError(403, "Réservé au membre, aux meneurs et au bureau");
     }
     res.json(await stats.memberStats(userId));
+  })
+);
+
+// Suivi financier d'une prestation (devis, facture, trésorerie), pour le Tour et la Trésorerie
+router.get(
+  "/:id/finances",
+  (req, res, next) =>
+    ["tour.read", "treasury.read"].some((p) => hasPermission(req.member, p)) ? next() : next(new HttpError(403, "Accès non autorisé")),
+  handle(async (req, res) => {
+    res.json({ finances: await financesOf(parseId(req.params.id, "Événement introuvable")) });
   })
 );
 

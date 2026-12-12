@@ -2616,3 +2616,12 @@ input[type="color"] {
 .place-result:hover {
   border-color: var(--red);
 }
+
+/* Devis et facture d'une prestation */
+.document-links {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0 0.5rem;
+  display: grid;
+  gap: 0.25rem;
+}

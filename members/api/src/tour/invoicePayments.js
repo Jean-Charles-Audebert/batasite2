@@ -7,6 +7,7 @@ const { HttpError } = require("../../../../shared/http");
 const { withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
 const { accountForPayment } = require("../treasury/accounts");
+const { fiscalYearOf } = require("../treasury/fiscalYear");
 
 const round = (n) => Math.round(Number(n) * 100) / 100;
 
@@ -24,6 +25,7 @@ const paymentsOf = async (db, invoiceId) => {
     id: r.id,
     amount: round(r.amount),
     paidOn: r.paid_on,
+    fiscalYear: fiscalYearOf(r.paid_on),
     method: r.method,
     account: r.account,
     reference: r.reference,

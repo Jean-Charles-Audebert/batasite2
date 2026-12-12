@@ -4,12 +4,10 @@ import { claimsApi, treasuryApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { AdminNav } from "../admin/AdminNav";
 import { ClaimItem } from "../events/ClaimItem";
+import { DocumentLinks } from "../tour/DocumentLinks";
 import { TreasuryNav } from "./TreasuryNav";
-import { euros, shortDay } from "./money";
+import { euros, shortDay, withPlanned } from "./money";
 import { recentYears, useTreasuryQuery, useTreasuryReferences } from "./useTreasury";
-
-// « 200,00 € (+ 50,00 € prévus) »
-const withPlanned = (amounts) => `${euros(amounts.reglee)}${amounts.prevue ? ` (+ ${euros(amounts.prevue)} prévus)` : ""}`;
 
 const Prestation = ({ prestation: p, claims, year, statuses, vehicleTypes, canDecide, onChanged }) => (
   <section className="card prestation-balance">
@@ -23,6 +21,7 @@ const Prestation = ({ prestation: p, claims, year, statuses, vehicleTypes, canDe
       {shortDay(p.day)}
       {p.fee !== null && ` · cachet annoncé ${euros(p.fee)}`}
     </p>
+    {(p.quote || p.invoice) && <DocumentLinks quote={p.quote} invoice={p.invoice} />}
     <div className="account-line">
       <span>Recettes</span>
       <span>{withPlanned(p.recettes)}</span>

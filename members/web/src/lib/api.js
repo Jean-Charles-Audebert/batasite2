@@ -197,6 +197,7 @@ export const calendarApi = {
 export const eventsApi = {
   list: (past = false) => api("GET", `/events${past ? "?passes=1" : ""}`),
   get: (id) => api("GET", `/events/${id}`),
+  finances: (id) => api("GET", `/events/${id}/finances`),
   create: (data) => api("POST", "/events", data),
   update: (id, changes) => api("PATCH", `/events/${id}`, changes),
   remove: (id) => api("DELETE", `/events/${id}`),

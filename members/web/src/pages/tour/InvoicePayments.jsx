@@ -69,7 +69,13 @@ export const InvoicePayments = ({ invoice, onChange }) => {
       {!invoice.payments.length && <p className="muted small">Aucun paiement reçu.</p>}
       {canCash && invoice.payments.length > 0 && (
         <p className="muted small">
-          Enregistrés dans la <Link to="/gestion/tresorerie">trésorerie</Link> (catégorie Cachets de prestations).
+          Enregistrés dans la{" "}
+          <Link
+            to={`/gestion/tresorerie?exercice=${invoice.payments[0].fiscalYear}${invoice.event ? `&prestation=${invoice.event.id}` : ""}`}
+          >
+            trésorerie
+          </Link>{" "}
+          (catégorie Cachets de prestations).
         </p>
       )}
       {error && <p className="form-error">{error}</p>}

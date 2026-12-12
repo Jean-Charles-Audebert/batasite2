@@ -15,3 +15,6 @@ export const todayIso = () => {
 
 export const KIND_LABELS = { recette: "Recette", depense: "Dépense" };
 export const STATUS_LABELS = { prevue: "Prévue", reglee: "Réglée" };
+
+// Réglé, et prévu s'il y en a : « 200,00 € (+ 50,00 € prévus) »
+export const withPlanned = (amounts) => `${euros(amounts.reglee)}${amounts.prevue ? ` (+ ${euros(amounts.prevue)} prévus)` : ""}`;

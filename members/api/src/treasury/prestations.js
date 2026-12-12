@@ -1,15 +1,18 @@
 /**
  * Solde par prestation sur un exercice : recettes (cachet…) et dépenses (défraiements, location…) rattachées à la
- * prestation, réglées ou prévues, et défraiements encore à traiter. Le cachet annoncé sur la fiche est rappelé.
+ * prestation, réglées ou prévues, et défraiements encore à traiter. Le cachet annoncé sur la fiche est rappelé, avec
+ * le devis et la facture de la prestation.
  */
 const { pool } = require("../db/pool");
 const { config } = require("../config");
 const { boundsOf } = require("./fiscalYear");
+const { documentsOf } = require("../tour/eventDocuments");
 
 const round = (n) => Math.round(Number(n) * 100) / 100;
 const LOCAL_DAY = `(e.starts_at AT TIME ZONE '${config.timeZone}')::date`;
 
-const listPrestations = async (fiscalYear) => {
+// Toutes les prestations de l'exercice, ou une seule (eventId)
+const listPrestations = async (fiscalYear, eventId = null) => {
   const { start, end } = boundsOf(fiscalYear);
   const { rows } = await pool.query(
     `SELECT e.id, e.title, e.status, e.fee_amount, to_char(${LOCAL_DAY}, 'YYYY-MM-DD') AS day,
@@ -22,10 +25,10 @@ const listPrestations = async (fiscalYear) => {
             count(t.id) AS entries
        FROM events e
        LEFT JOIN treasury_entries t ON t.event_id = e.id
-      WHERE e.kind = 'prestation' AND ${LOCAL_DAY} BETWEEN $1 AND $2
+      WHERE e.kind = 'prestation' AND ${LOCAL_DAY} BETWEEN $1 AND $2 AND ($3::int IS NULL OR e.id = $3)
       GROUP BY e.id
       ORDER BY e.starts_at DESC`,
-    [start, end],
+    [start, end, eventId],
   );
   const prestations = rows
     // Une prestation annulée ou sans suite n'apparaît que si de l'argent y est rattaché
@@ -47,7 +50,8 @@ const listPrestations = async (fiscalYear) => {
         pendingClaims: { count: p.pending_count, amount: round(p.pending_amount) },
       };
     });
-  return { fiscalYear, start, end, prestations };
+  const documents = await documentsOf(prestations.map((p) => p.id));
+  return { fiscalYear, start, end, prestations: prestations.map((p) => ({ ...p, ...documents.get(p.id) })) };
 };
 
 module.exports = { listPrestations };
