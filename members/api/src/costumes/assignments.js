@@ -13,8 +13,8 @@ const { notify, flushOutboxLater } = require("../notifications/service");
 const { MEMBER_PUPITRE, SLOTS, getSeason, outfitOf } = require("./outfits");
 const { availableOf } = require("./usage");
 
-// Taille du profil utilisée pour chaque partie du costume (une pièce unique se porte à la taille du haut)
-const PROFILE_SIZE = { haut: "topSize", bas: "bottomSize", unique: "topSize" };
+// Taille du profil utilisée pour chaque partie du costume (la tunique se porte à la taille du haut)
+const PROFILE_SIZE = { haut: "topSize", bas: "bottomSize", tunique: "topSize" };
 
 const activeMember = async (userId, db) => {
   const { rows } = await db.query(

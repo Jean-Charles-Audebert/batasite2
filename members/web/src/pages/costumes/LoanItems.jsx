@@ -1,4 +1,3 @@
-import { pieceLabel } from "./costumeLabels";
 // Lignes d'un prêt : une pièce (parmi les collections en service), une taille disponible et une quantité
 export const LoanItems = ({ collections, items, onChange }) => {
   const pieces = collections.flatMap((c) => c.pieces.map((p) => ({ ...p, collection: c.name })));
@@ -16,7 +15,7 @@ export const LoanItems = ({ collections, items, onChange }) => {
                 <optgroup key={c.id} label={c.name}>
                   {c.pieces.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {pieceLabel(p)}
+                      {p.name}
                     </option>
                   ))}
                 </optgroup>

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { costumesApi } from "../../lib/api";
-import { PieceForm } from "./PieceForm";
 import { StockEditor } from "./StockEditor";
 
 // Stock d'une pièce, par taille : disponibles / total
@@ -8,8 +7,15 @@ export const StockChips = ({ stock }) =>
   stock.length ? (
     <span className="stock-chips">
       {stock.map((s) => (
-        <span key={s.size} className={`chip ${s.available ? "" : "chip-off"}`} title={`${s.available} disponible(s) sur ${s.quantity}`}>
-          {s.size} <span className="muted">{s.available}/{s.quantity}</span>
+        <span
+          key={s.size}
+          className={`chip ${s.available ? "" : "chip-off"}`}
+          title={`${s.available} disponible(s) sur ${s.quantity}`}
+        >
+          {s.size}{" "}
+          <span className="muted">
+            {s.available}/{s.quantity}
+          </span>
         </span>
       ))}
     </span>
@@ -18,12 +24,11 @@ export const StockChips = ({ stock }) =>
   );
 
 /**
- * Une pièce de la collection, avec son stock ; la commission Costume peut la modifier.
+ * Un emplacement de la collection (haut, bas, tunique) et son stock ; la commission Costume règle le stock.
  */
-export const PieceRow = ({ collection, piece, parts, cuts, canManage, onChange }) => {
-  const [mode, setMode] = useState(null); // "stock" | "edit"
+export const PieceRow = ({ piece, label, canManage, onChange }) => {
+  const [mode, setMode] = useState(null); // "stock"
   const [error, setError] = useState(null);
-  const part = parts.find((p) => p.key === piece.part)?.label;
   const saved = (c) => {
     setMode(null);
     onChange(c);
@@ -41,7 +46,7 @@ export const PieceRow = ({ collection, piece, parts, cuts, canManage, onChange }
     <li className="piece-row">
       <div className="piece-head">
         <span>
-          <strong>{piece.name}</strong> <span className="muted small">{part}</span>
+          <strong>{label}</strong>
         </span>
         <span className="small">
           {piece.available} dispo sur {piece.total}
@@ -49,16 +54,10 @@ export const PieceRow = ({ collection, piece, parts, cuts, canManage, onChange }
       </div>
       {mode === null && <StockChips stock={piece.stock} />}
       {mode === "stock" && <StockEditor piece={piece} onCancel={() => setMode(null)} onSaved={saved} />}
-      {mode === "edit" && (
-        <PieceForm collection={collection} piece={piece} parts={parts} cuts={cuts} onCancel={() => setMode(null)} onSaved={saved} />
-      )}
       {canManage && mode === null && (
         <div className="form-actions start">
           <button type="button" className="btn btn-secondary btn-small" onClick={() => setMode("stock")}>
             Stock
-          </button>
-          <button type="button" className="btn btn-ghost btn-small" onClick={() => setMode("edit")}>
-            Modifier
           </button>
           <button type="button" className="btn btn-ghost btn-small" onClick={remove}>
             Supprimer

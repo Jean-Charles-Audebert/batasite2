@@ -4,7 +4,7 @@ import { costumesApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { DressMember } from "./DressMember";
 import { OutfitEditor } from "./OutfitEditor";
-import { PART_LABELS, outfitPieces, pieceLabel } from "./costumeLabels";
+import { PART_LABELS, outfitPieces } from "./costumeLabels";
 
 // Compte rendu de l'habillage d'un pupitre
 const DressReport = ({ report }) => (
@@ -62,8 +62,7 @@ const Outfit = ({ outfit, season, canManage, collections, onChanged }) => {
             <ul className="outfit-pieces small">
               {pieces.map((p) => (
                 <li key={p.id}>
-                  {PART_LABELS[p.part]} : <Link to={`/costumes/${p.collection.id}`}>{pieceLabel(p)}</Link>{" "}
-                  <span className="muted">· {p.collection.name}</span>
+                  {PART_LABELS[p.part]} : <Link to={`/costumes/${p.collection.id}`}>{p.collection.name}</Link>
                 </li>
               ))}
             </ul>
@@ -95,8 +94,8 @@ const Outfit = ({ outfit, season, canManage, collections, onChanged }) => {
 };
 
 /**
- * Dotations de saison : pour chaque pupitre, la tenue des femmes et celle des hommes (haut et bas, ou pièce unique,
- * pris dans n'importe quelles collections). Tout le pupitre porte les mêmes pièces, chacun dans sa taille. La
+ * Dotations de saison : pour chaque pupitre, la tenue des femmes et celle des hommes (haut et bas, ou tunique pour les
+ * femmes, pris dans n'importe quelles collections). Tout le pupitre porte les mêmes pièces, chacun dans sa taille. La
  * commission Costume fixe les dotations et habille un pupitre d'un coup, ou un membre à la fois.
  */
 export const OutfitsPage = () => {

@@ -40,8 +40,8 @@ const fields = {
   feeNote: text(120),
   costumeTop: text(120),
   costumeBottom: text(120),
-  // Costume : la dotation d'une saison (chacun porte celle de son pupitre), ou du texte libre
-  costumeSeasonId: Joi.number().integer().positive().allow(null),
+  // Costume de pupitre (chacun porte la dotation de son pupitre), ou du texte libre
+  costumePupitre: Joi.boolean(),
   meal: text(200),
   drinks: text(200),
   practicalInfo: text(2000),

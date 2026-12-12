@@ -3,13 +3,13 @@ import { Link, useNavigate, useParams } from "react-router";
 import { costumesApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { CollectionForm } from "./CollectionForm";
-import { PieceForm } from "./PieceForm";
 import { PieceRow } from "./PieceRow";
 import { WearersCard } from "./WearersCard";
 
 /**
- * Fiche d'une collection : photo, description, pièces par coupe (femme, homme, mixte) et stock par taille. Les
- * membres sont habillés depuis les dotations de saison, qui mêlent les pièces de plusieurs collections.
+ * Fiche d'une collection : photo, description et emplacements fixes, femme (haut, bas, tunique) et homme (haut, bas),
+ * chacun avec son stock par taille. Les membres sont habillés depuis les dotations de saison, qui mêlent les pièces
+ * de plusieurs collections.
  */
 export const CollectionPage = () => {
   const { id } = useParams();
@@ -18,7 +18,7 @@ export const CollectionPage = () => {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [mode, setMode] = useState(null); // "edit" | "piece"
+  const [mode, setMode] = useState(null); // "edit"
   const [assignments, setAssignments] = useState([]);
 
   // Collection (stock disponible compris) et qui la porte, rechargés après chaque attribution ou retour
@@ -35,8 +35,13 @@ export const CollectionPage = () => {
   }, [id]);
 
   if (error && !data) return <p className="form-error">{error}</p>;
-  if (!data) return <p className="muted" role="status">Chargement…</p>;
-  const { collection: c, parts, cuts } = data;
+  if (!data)
+    return (
+      <p className="muted" role="status">
+        Chargement…
+      </p>
+    );
+  const { collection: c, slots, cuts } = data;
   const update = (collection) => {
     setData((d) => ({ ...d, collection }));
     setMode(null);
@@ -49,7 +54,18 @@ export const CollectionPage = () => {
       setError(err.message);
     }
   };
-  const groups = cuts.map((cut) => ({ ...cut, pieces: c.pieces.filter((p) => p.cut === cut.key) }));
+  // Emplacements de chaque coupe, avec leur pièce ; un emplacement vide ne se montre qu'à la commission
+  const groups = cuts
+    .map((cut) => ({
+      ...cut,
+      slots: slots
+        .filter((s) => s.cut === cut.key)
+        .map((s) => ({ ...s, piece: c.pieces.find((p) => p.cut === s.cut && p.part === s.part) }))
+        .filter((s) => s.piece || canManage),
+    }))
+    .filter((g) => g.slots.length);
+  const addPiece = (slot) =>
+    act(async () => update((await costumesApi.addPiece(c.id, { cut: slot.cut, part: slot.part })).collection));
 
   return (
     <section>
@@ -57,7 +73,11 @@ export const CollectionPage = () => {
         ← Costumes
       </Link>
       <div className="collection-head">
-        {c.photoUrl ? <img src={c.photoUrl} alt={`Costume ${c.name}`} width="160" height="160" /> : <span className="collection-photo-empty">👕</span>}
+        {c.photoUrl ? (
+          <img src={c.photoUrl} alt={`Costume ${c.name}`} width="160" height="160" />
+        ) : (
+          <span className="collection-photo-empty">👕</span>
+        )}
         <div>
           <h1>{c.name}</h1>
           {c.retired && <span className="chip chip-off">Retirée</span>}
@@ -84,10 +104,16 @@ export const CollectionPage = () => {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               hidden
-              onChange={(e) => e.target.files[0] && act(async () => update((await costumesApi.uploadPhoto(c.id, e.target.files[0])).collection))}
+              onChange={(e) =>
+                e.target.files[0] && act(async () => update((await costumesApi.uploadPhoto(c.id, e.target.files[0])).collection))
+              }
             />
           </label>
-          <button type="button" className="btn btn-ghost btn-small" onClick={() => act(async () => update((await costumesApi.update(c.id, { retired: !c.retired })).collection))}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-small"
+            onClick={() => act(async () => update((await costumesApi.update(c.id, { retired: !c.retired })).collection))}
+          >
             {c.retired ? "Remettre en service" : "Retirer"}
           </button>
           <button
@@ -111,32 +137,29 @@ export const CollectionPage = () => {
         </p>
       )}
 
-      {groups
-        .filter((g) => g.pieces.length)
-        .map((g) => (
-          <div key={g.key} className="card">
-            <h2>{g.label}</h2>
-            <ul className="piece-list">
-              {g.pieces.map((p) => (
-                <PieceRow key={p.id} collection={c} piece={p} parts={parts} cuts={cuts} canManage={canManage} onChange={update} />
-              ))}
-            </ul>
-          </div>
-        ))}
-      {!c.pieces.length && <p className="muted">Aucune pièce dans cette collection.</p>}
+      {groups.map((g) => (
+        <div key={g.key} className="card">
+          <h2>{g.label}</h2>
+          <ul className="piece-list">
+            {g.slots.map((s) =>
+              s.piece ? (
+                <PieceRow key={s.part} piece={s.piece} label={s.label} canManage={canManage} onChange={update} />
+              ) : (
+                <li key={s.part} className="piece-row">
+                  <div className="piece-head">
+                    <span className="muted">{s.label} : pas dans cette collection</span>
+                    <button type="button" className="btn btn-ghost btn-small" onClick={() => addPiece(s)}>
+                      + Ajouter
+                    </button>
+                  </div>
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+      ))}
+      {!c.pieces.length && !canManage && <p className="muted">Aucune pièce dans cette collection.</p>}
       {c.pieces.length > 0 && <WearersCard assignments={assignments} canManage={canManage} onChange={reload} />}
-
-      {canManage &&
-        (mode === "piece" ? (
-          <div className="card">
-            <h2>Nouvelle pièce</h2>
-            <PieceForm collection={c} parts={parts} cuts={cuts} onCancel={() => setMode(null)} onSaved={update} />
-          </div>
-        ) : (
-          <button type="button" className="btn btn-secondary" onClick={() => setMode("piece")}>
-            + Pièce
-          </button>
-        ))}
     </section>
   );
 };

@@ -40,26 +40,22 @@ test("tout membre consulte les collections ; seule la commission Costume les mod
   const membre = await loginAs("membre");
   const list = (await membre.get("/api/costumes")).body;
   assert.deepEqual(
-    list.cuts.map((c) => c.key),
-    ["femme", "homme", "mixte"],
-  );
-  assert.deepEqual(
-    list.parts.map((p) => p.key),
-    ["haut", "bas", "unique"],
+    list.slots.map((s) => `${s.part} ${s.cut}`),
+    ["haut femme", "bas femme", "tunique femme", "haut homme", "bas homme"],
   );
   const costume = list.collections.find((c) => c.name === "Costume 2026");
-  assert.ok(costume.photoUrl && costume.total === 52, "une vingtaine de costumes complets");
+  assert.ok(costume.photoUrl && costume.total === 35, "une vingtaine de costumes complets");
   const { pieces } = (await membre.get(`/api/costumes/${costume.id}`)).body.collection;
-  assert.equal(pieces.length, 8);
-  assert.ok(pieces.some((p) => p.name === "Tunique" && p.part === "unique" && p.cut === "femme"));
-  assert.ok(
-    list.collections.some((c) => c.name === "Costume 2020") && list.collections.some((c) => c.name === "Tenues communes"),
+  assert.deepEqual(
+    pieces.map((p) => p.name),
+    ["Haut femme", "Bas femme", "Tunique femme", "Haut homme", "Bas homme"],
   );
+  assert.ok(list.collections.some((c) => c.name === "Costume 2020") && list.collections.some((c) => c.name === "Tenue noire"));
   assert.equal((await membre.post("/api/costumes").send({ name: "Pirate" })).status, 403);
   assert.equal((await membre.put(`/api/costumes/pieces/1/stock`).send({ sizes: [] })).status, 403);
 });
 
-test("la commission Costume crée une collection, ses pièces (coupe) et leur stock", async () => {
+test("la commission Costume crée une collection, remplit ses emplacements et leur stock", async () => {
   const costume = await loginAs("elu_costume");
   const created = await costume.post("/api/costumes").send({ name: "Pirate", description: "" });
   assert.equal(created.status, 201);
@@ -67,21 +63,17 @@ test("la commission Costume crée une collection, ses pièces (coupe) et leur st
   assert.equal(created.body.collection.description, null);
   assert.equal((await costume.post("/api/costumes").send({ name: "Pirate" })).status, 409);
 
-  let res = await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "haut", cut: "femme" });
-  assert.equal(res.status, 201);
-  assert.equal(
-    (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "gilet", part: "haut", cut: "femme" })).status,
-    409,
+  const add = (body) => costume.post(`/api/costumes/${id}/pieces`).send(body);
+  assert.equal((await add({ cut: "femme", part: "haut" })).status, 201);
+  assert.equal((await add({ cut: "femme", part: "haut" })).status, 409, "un seul haut femme par collection");
+  assert.equal((await add({ cut: "homme", part: "tunique" })).status, 400, "pas de tunique homme");
+  assert.equal((await add({ cut: "mixte", part: "haut" })).status, 400);
+  let res = await add({ cut: "homme", part: "haut" });
+  assert.deepEqual(
+    res.body.collection.pieces.map((p) => p.name),
+    ["Haut femme", "Haut homme"],
   );
-  assert.equal((await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "accessoire" })).status, 400);
-  res = await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "haut", cut: "homme" });
-  const piece = res.body.collection.pieces.find((p) => p.cut === "femme");
-  assert.equal(
-    (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Bandana", part: "haut" })).body.collection.pieces.find(
-      (p) => p.name === "Bandana",
-    ).cut,
-    "mixte",
-  );
+  const piece = res.body.collection.pieces[0];
 
   res = await costume.put(`/api/costumes/pieces/${piece.id}/stock`).send({
     sizes: [
@@ -100,19 +92,19 @@ test("la commission Costume crée une collection, ses pièces (coupe) et leur st
   assert.equal(res.body.collection.retired, true);
   assert.equal(res.body.collection.description, "Pour le carnaval des enfants");
   res = await costume.delete(`/api/costumes/pieces/${piece.id}`);
-  assert.equal(res.body.collection.pieces.length, 2);
+  assert.equal(res.body.collection.pieces.length, 1);
   assert.equal((await costume.delete(`/api/costumes/${id}`)).status, 204);
   assert.equal((await costume.get(`/api/costumes/${id}`)).status, 404);
 });
 
-test("dotation de saison : un pupitre et une coupe, haut et bas de collections différentes, ou pièce unique", async () => {
+test("dotation de saison : un pupitre et une coupe, haut et bas de collections différentes, ou tunique", async () => {
   const membre = await loginAs("membre");
   const costume = await loginAs("elu_costume");
   const grid = (await membre.get("/api/costumes/dotations")).body;
   assert.equal(grid.season.current, true);
   assert.equal(grid.outfits.length, 10, "5 pupitres, femmes et hommes");
   const dobraF = grid.outfits.find((o) => o.pupitre === "dobra" && o.cut === "femme");
-  assert.deepEqual([dobraF.single.name, dobraF.top, dobraF.bottom], ["Tunique", null, null]);
+  assert.deepEqual([dobraF.single.name, dobraF.top, dobraF.bottom], ["Tunique femme", null, null]);
   const basseF = grid.outfits.find((o) => o.pupitre === "basse1" && o.cut === "femme");
   assert.notEqual(basseF.top.collection.name, basseF.bottom.collection.name, "pièces de plusieurs collections");
   assert.ok(grid.unknown > 0, "des membres sans coupe à compléter");
@@ -121,24 +113,31 @@ test("dotation de saison : un pupitre et une coupe, haut et bas de collections d
 
   const { collections } = (await costume.get("/api/costumes/suivi")).body;
   const all = collections.flatMap((c) => c.pieces);
-  const find = (name, cut) => all.find((p) => p.name === name && p.cut === cut);
+  const find = (collection, cut, part) =>
+    all.find((p) => p.collectionId === collections.find((c) => c.name === collection).id && p.cut === cut && p.part === part);
   const url = `/api/costumes/dotations/${grid.season.id}/repinique/homme`;
   assert.equal((await membre.put(url).send({ topPieceId: null })).status, 403);
-  assert.equal((await costume.put(url).send({ topPieceId: find("Jupe", "femme").id })).status, 400, "pas un haut");
-  assert.equal((await costume.put(url).send({ topPieceId: find("Haut brodé", "femme").id })).status, 400, "pas en coupe homme");
+  assert.equal((await costume.put(url).send({ topPieceId: find("Costume 2026", "homme", "bas").id })).status, 400, "pas un haut");
   assert.equal(
-    (await costume.put(url).send({ singlePieceId: find("Tunique", "femme").id, topPieceId: find("Chemise", "homme").id })).status,
+    (await costume.put(url).send({ topPieceId: find("Costume 2026", "femme", "haut").id })).status,
+    400,
+    "pas en coupe homme",
+  );
+  const tunique = find("Costume 2026", "femme", "tunique");
+  assert.equal(
+    (
+      await costume
+        .put(`/api/costumes/dotations/${grid.season.id}/repinique/femme`)
+        .send({ singlePieceId: tunique.id, topPieceId: find("Costume 2026", "femme", "haut").id })
+    ).status,
     400,
   );
-  const tshirt = find("T-shirt noir", "mixte");
-  const res = await costume.put(url).send({ topPieceId: tshirt.id, bottomPieceId: find("Sarouel", "homme").id });
+  const res = await costume
+    .put(url)
+    .send({ topPieceId: find("T-shirt des 25 ans", "homme", "haut").id, bottomPieceId: find("Tenue noire", "homme", "bas").id });
   assert.equal(res.status, 200);
   const updated = res.body.outfits.find((o) => o.pupitre === "repinique" && o.cut === "homme");
-  assert.deepEqual(
-    [updated.top.name, updated.bottom.name],
-    ["T-shirt noir", "Sarouel"],
-    "une pièce mixte va à toutes les coupes",
-  );
+  assert.deepEqual([updated.top.collection.name, updated.bottom.collection.name], ["T-shirt des 25 ans", "Tenue noire"]);
   assert.equal((await costume.put(`/api/costumes/dotations/${grid.season.id}/tambour/homme`).send({})).status, 404);
 });
 
@@ -194,7 +193,7 @@ test("un prêt ponctuel, même à l'extérieur, sort les pièces du stock jusqu'
   const costume = await loginAs("elu_costume");
   const membre = await loginAs("membre");
   const { id } = (await costume.post("/api/costumes").send({ name: "Pirates" })).body.collection;
-  const { collection } = (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Bandeau", part: "haut" })).body;
+  const { collection } = (await costume.post(`/api/costumes/${id}/pieces`).send({ cut: "homme", part: "haut" })).body;
   const bandeau = collection.pieces[0];
   await costume.put(`/api/costumes/pieces/${bandeau.id}/stock`).send({ sizes: [{ size: "Unique", quantity: 5 }] });
   const event = (await membre.get("/api/events")).body.events[0];
@@ -261,22 +260,20 @@ test("la fiche d'un membre montre ses costumes et ses prêts ; la commission a u
   assert.ok(!overview.without.some((m) => m.id === camille.id));
 });
 
-test("le costume d'une prestation : la dotation d'une saison, ou en clair", async () => {
+test("le costume d'une prestation : costume de pupitre, ou en clair", async () => {
   const meneur = await loginAs("meneur");
-  const { seasons } = (await meneur.get("/api/costumes/dotations")).body;
   const startsAt = new Date(Date.now() + 60 * 86400000).toISOString();
   const base = { kind: "prestation", title: "Fête de la musique", startsAt, place: "Vieux port" };
 
-  assert.equal((await meneur.post("/api/events").send({ ...base, costumeSeasonId: 999999 })).status, 400);
-  const created = await meneur.post("/api/events").send({ ...base, costumeSeasonId: seasons[1].id });
+  const created = await meneur.post("/api/events").send({ ...base, costumePupitre: true });
   assert.equal(created.status, 201);
   const event = created.body.event;
-  assert.deepEqual(event.costumeSeason, { id: seasons[1].id, label: seasons[1].label });
+  assert.equal(event.costumePupitre, true);
 
   const updated = await meneur
     .patch(`/api/events/${event.id}`)
-    .send({ costumeSeasonId: null, costumeTop: "T-shirt blanc", costumeBottom: "Jean bleu" });
-  assert.equal(updated.body.event.costumeSeason, null);
+    .send({ costumePupitre: false, costumeTop: "T-shirt blanc", costumeBottom: "Jean bleu" });
+  assert.equal(updated.body.event.costumePupitre, false);
   assert.equal(updated.body.event.costumeTop, "T-shirt blanc");
   await meneur.delete(`/api/events/${event.id}`);
 });

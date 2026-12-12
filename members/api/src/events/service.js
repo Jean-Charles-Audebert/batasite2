@@ -29,7 +29,6 @@ const SELECT = `
   SELECT e.*, to_char(e.respond_by, 'YYYY-MM-DD') AS respond_by_day, v.name AS venue_name, v.address AS venue_address, v.latitude AS venue_latitude, v.longitude AS venue_longitude, s.title AS series_title,
          u.first_name, u.last_name, u.nickname,
          td.first_name AS driver_first_name, td.last_name AS driver_last_name, td.nickname AS driver_nickname,
-         cs.label AS costume_season,
          cl.name AS client_name, cc.name AS contact_name, cc.role AS contact_role, cc.phone AS contact_phone, cc.email AS contact_email
     FROM events e
     LEFT JOIN clients cl ON cl.id = e.client_id
@@ -37,8 +36,7 @@ const SELECT = `
     LEFT JOIN venues v ON v.id = e.venue_id
     LEFT JOIN event_series s ON s.id = e.series_id
     LEFT JOIN users u ON u.id = e.created_by
-    LEFT JOIN users td ON td.id = e.truck_driver_id
-    LEFT JOIN seasons cs ON cs.id = e.costume_season_id`;
+    LEFT JOIN users td ON td.id = e.truck_driver_id`;
 
 // Statuts : « à confirmer » sert à recueillir les dispos d'une prestation ; « sans suite » la clôt sans qu'elle ait lieu
 const STATUSES = Object.freeze([
@@ -94,8 +92,8 @@ const toEvent = (row) => ({
   feeNote: row.fee_note,
   costumeTop: row.costume_top,
   costumeBottom: row.costume_bottom,
-  // Dotation d'une saison : chacun porte la tenue que son pupitre a reçue cette saison-là
-  costumeSeason: row.costume_season_id ? { id: row.costume_season_id, label: row.costume_season } : null,
+  // Costume de pupitre : chacun porte la dotation de son pupitre
+  costumePupitre: row.costume_pupitre,
   meal: row.meal,
   drinks: row.drinks,
   practicalInfo: row.practical_info,
@@ -184,7 +182,7 @@ const COLUMNS = {
   feeNote: "fee_note",
   costumeTop: "costume_top",
   costumeBottom: "costume_bottom",
-  costumeSeasonId: "costume_season_id",
+  costumePupitre: "costume_pupitre",
   meal: "meal",
   drinks: "drinks",
   practicalInfo: "practical_info",
@@ -204,12 +202,6 @@ const checkVenue = async (db, venueId) => {
   if (!venueId) return;
   const { rows } = await db.query("SELECT 1 FROM venues WHERE id = $1", [venueId]);
   if (!rows.length) throw new HttpError(400, "Lieu inconnu");
-};
-
-const checkCostumes = async (db, data) => {
-  if (!data.costumeSeasonId) return;
-  const { rows } = await db.query("SELECT 1 FROM seasons WHERE id = $1", [data.costumeSeasonId]);
-  if (!rows.length) throw new HttpError(400, "Saison inconnue pour le costume");
 };
 
 // La date limite de réponse précède le jour de l'événement (comparées en dates AAAA-MM-JJ, heure de l'association)
@@ -234,7 +226,6 @@ const createEvent = async (input, actor) => {
   if (data.venueId) Object.assign(data, { latitude: null, longitude: null });
   const event = await withTransaction(async (db) => {
     await checkVenue(db, data.venueId);
-    await checkCostumes(db, data);
     await checkTruck(db, data);
     await checkEventClient(db, data.clientId, data.clientContactId);
     checkRespondBy(data.respondBy, data.startsAt);
@@ -258,7 +249,6 @@ const updateEvent = (id, input, actor) =>
     const changes = expandPosition(input);
     const current = await getEvent(id, db);
     await checkVenue(db, changes.venueId);
-    await checkCostumes(db, changes);
     await checkTruck(db, changes, current);
     // Changer de client retire l'organisateur de l'ancien
     const clientId = "clientId" in changes ? changes.clientId : current.client?.id;

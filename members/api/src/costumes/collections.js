@@ -1,6 +1,7 @@
 /**
- * Costumes : collections (avec photo), leurs pièces (haut, bas ou unique, en coupe femme, homme ou mixte) et le stock
- * par taille. Le stock ignore les pupitres : c'est la dotation de chaque saison qui habille les pupitres.
+ * Costumes : collections (avec photo), leurs pièces et le stock par taille. Une collection a des emplacements fixes,
+ * au plus une pièce chacun : femme (haut, bas, tunique), homme (haut, bas). Le stock ignore les pupitres : c'est la
+ * dotation de chaque saison qui habille les pupitres.
  * Une collection déjà portée ne se supprime pas : on la retire (elle reste dans l'historique).
  */
 const { HttpError } = require("../../../../shared/http");
@@ -10,18 +11,20 @@ const { avatarUrl, saveAvatar, removeAvatar } = require("../lib/avatars");
 const { compareSizes, normalizeSize } = require("../lib/sizes");
 const { outCounts } = require("./usage");
 
-const PARTS = Object.freeze([
-  { key: "haut", label: "Haut" },
-  { key: "bas", label: "Bas" },
-  { key: "unique", label: "Pièce unique" },
-]);
-const PART_KEYS = PARTS.map((p) => p.key);
 const CUTS = Object.freeze([
   { key: "femme", label: "Femme" },
   { key: "homme", label: "Homme" },
-  { key: "mixte", label: "Mixte" },
 ]);
 const CUT_KEYS = CUTS.map((c) => c.key);
+// Emplacements d'une collection, dans l'ordre d'affichage
+const SLOTS = Object.freeze([
+  { cut: "femme", part: "haut", label: "Haut" },
+  { cut: "femme", part: "bas", label: "Bas" },
+  { cut: "femme", part: "tunique", label: "Tunique" },
+  { cut: "homme", part: "haut", label: "Haut" },
+  { cut: "homme", part: "bas", label: "Bas" },
+]);
+const PART_KEYS = ["haut", "bas", "tunique"];
 
 const toCollection = (row) => ({
   id: row.id,
@@ -39,7 +42,7 @@ const loadPieces = async (collectionIds, db = pool, pieceIds = null) => {
        FROM costume_pieces p LEFT JOIN costume_stock s ON s.piece_id = p.id
       WHERE p.collection_id = ANY($1::int[]) OR p.id = ANY($4::int[])
       GROUP BY p.id
-      ORDER BY array_position($2::text[], p.part), array_position($3::text[], p.cut), p.name`,
+      ORDER BY array_position($3::text[], p.cut), array_position($2::text[], p.part)`,
     [collectionIds || [], PART_KEYS, CUT_KEYS, pieceIds || []],
   );
   const out = await outCounts(
@@ -186,45 +189,19 @@ const pieceCollection = async (pieceId, db) => {
   return rows[0].collection_id;
 };
 
-const pieceExists = "Une pièce de ce nom et de cette coupe existe déjà dans cette collection";
-
-const addPiece = (collectionId, data, actor) =>
+const addPiece = (collectionId, { cut, part }, actor) =>
   withTransaction(async (db) => {
     await getCollection(collectionId, db);
+    if (!SLOTS.some((slot) => slot.cut === cut && slot.part === part)) throw new HttpError(400, "Pas de tunique en coupe homme");
     const { rows } = await db
-      .query("INSERT INTO costume_pieces (collection_id, name, part, cut) VALUES ($1, $2, $3, $4) RETURNING id", [
-        collectionId,
-        data.name,
-        data.part,
-        data.cut || "mixte",
-      ])
-      .catch(uniqueOr(pieceExists));
+      .query("INSERT INTO costume_pieces (collection_id, part, cut) VALUES ($1, $2, $3) RETURNING id", [collectionId, part, cut])
+      .catch(uniqueOr("Cette pièce existe déjà dans la collection"));
     await audit(db, {
       actorId: actor.id,
       action: "costume.piece.create",
       targetType: "costume_piece",
       targetId: rows[0].id,
-      details: data,
-    });
-    return getCollection(collectionId, db);
-  });
-
-const updatePiece = (pieceId, changes, actor) =>
-  withTransaction(async (db) => {
-    const collectionId = await pieceCollection(pieceId, db);
-    const keys = Object.keys(changes);
-    await db
-      .query(`UPDATE costume_pieces SET ${keys.map((k, i) => `${k} = $${i + 1}`).join(", ")} WHERE id = $${keys.length + 1}`, [
-        ...Object.values(changes),
-        pieceId,
-      ])
-      .catch(uniqueOr(pieceExists));
-    await audit(db, {
-      actorId: actor.id,
-      action: "costume.piece.update",
-      targetType: "costume_piece",
-      targetId: pieceId,
-      details: changes,
+      details: { cut, part },
     });
     return getCollection(collectionId, db);
   });
@@ -272,7 +249,7 @@ const setStock = (pieceId, sizes, actor) =>
   });
 
 module.exports = {
-  PARTS,
+  SLOTS,
   PART_KEYS,
   CUTS,
   CUT_KEYS,
@@ -284,7 +261,6 @@ module.exports = {
   deleteCollection,
   setPhoto,
   addPiece,
-  updatePiece,
   deletePiece,
   setStock,
 };

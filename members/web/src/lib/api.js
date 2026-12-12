@@ -140,7 +140,6 @@ export const costumesApi = {
   },
   removePhoto: (id) => api("DELETE", `/costumes/${id}/photo`),
   addPiece: (id, data) => api("POST", `/costumes/${id}/pieces`, data),
-  updatePiece: (pieceId, changes) => api("PATCH", `/costumes/pieces/${pieceId}`, changes),
   removePiece: (pieceId) => api("DELETE", `/costumes/pieces/${pieceId}`),
   setStock: (pieceId, sizes) => api("PUT", `/costumes/pieces/${pieceId}/stock`, { sizes }),
   assignments: (id) => api("GET", `/costumes/${id}/attributions`),

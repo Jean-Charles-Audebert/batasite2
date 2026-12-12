@@ -1,25 +1,22 @@
 /**
  * Jeu de démo des costumes, proche de la réalité. Le stock ne connaît pas les pupitres : chaque année depuis 2020,
- * une collection de pièces en coupe femme ou homme (hauts, bas, tuniques), soit une vingtaine de costumes complets ;
- * à côté, les tenues communes en coupe mixte (pantalon portefeuille, t-shirts). Chaque saison, la dotation habille
- * chaque pupitre, femmes et hommes, avec des pièces de plusieurs collections ; chacun reçoit celles de son pupitre
- * dans sa taille. Les photos sont des dessins simples générés (jamais de vraies photos).
+ * une collection avec ses emplacements fixes, femme (haut, bas, tunique) et homme (haut, bas), soit une vingtaine
+ * de costumes complets ; à côté, des tenues communes (tenue noire, t-shirt des 25 ans). Chaque saison, la dotation
+ * habille chaque pupitre, femmes et hommes, avec des pièces de plusieurs collections ; chacun reçoit celles de son
+ * pupitre dans sa taille. Les photos sont des dessins simples générés (jamais de vraies photos).
  */
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const SPREAD = [1, 3, 5, 5, 3, 1]; // répartition habituelle des tailles
 
 const FIRST_YEAR = 2020;
 const LAST_YEAR = 2026;
-// Pièces de chaque collection annuelle : [nom, partie, coupe, quantité]
+// Pièces de chaque collection annuelle : [coupe, partie, quantité]
 const YEAR_PIECES = [
-  ["Haut brodé", "haut", "femme", 8],
-  ["Haut à franges", "haut", "femme", 5],
-  ["Tunique", "unique", "femme", 5],
-  ["Jupe", "bas", "femme", 8],
-  ["Chemise", "haut", "homme", 8],
-  ["Gilet", "haut", "homme", 5],
-  ["Pantalon", "bas", "homme", 8],
-  ["Sarouel", "bas", "homme", 5],
+  ["femme", "haut", 8],
+  ["femme", "bas", 8],
+  ["femme", "tunique", 5],
+  ["homme", "haut", 7],
+  ["homme", "bas", 7],
 ];
 
 // Couleurs du dessin de chaque année [haut, bas, accent]
@@ -33,14 +30,28 @@ const YEAR_COLORS = [
   ["#1b1b1b", "#c8282d", "#f2b544"],
 ];
 
-const COMMON = "Tenues communes";
-// [pièce, partie, quantité totale] (coupe mixte)
-const COMMON_PIECES = [
-  ["Pantalon portefeuille", "bas", 40],
-  ["T-shirt noir", "haut", 60],
-  ["T-shirt rouge 25 ans", "haut", 45],
-  ["T-shirt rouge", "haut", 50],
-  ["T-shirt blanc", "haut", 35],
+// Tenues communes : [collection, description, couleurs, pièces [coupe, partie, quantité]]
+const COMMON = [
+  [
+    "Tenue noire",
+    "T-shirt noir et pantalon portefeuille, pour les répétitions et les sorties simples.",
+    ["#1b1b1b", "#1b1b1b", "#c8282d"],
+    [
+      ["femme", "haut", 30],
+      ["femme", "bas", 20],
+      ["homme", "haut", 25],
+      ["homme", "bas", 18],
+    ],
+  ],
+  [
+    "T-shirt des 25 ans",
+    "T-shirt rouge de l'anniversaire, à porter avec le bas de la tenue noire.",
+    ["#c8282d", "#1b1b1b", "#f2b544"],
+    [
+      ["femme", "haut", 25],
+      ["homme", "haut", 20],
+    ],
+  ],
 ];
 
 const svgCostume = ([
@@ -60,11 +71,12 @@ const pickSize = (rand) => {
   return SIZES.find((_, i) => (n -= SPREAD[i]) < 0) || "M";
 };
 
-const addPiece = async (db, collectionId, name, part, cut, stock) => {
-  const { rows } = await db.query(
-    "INSERT INTO costume_pieces (collection_id, name, part, cut) VALUES ($1, $2, $3, $4) RETURNING id",
-    [collectionId, name, part, cut],
-  );
+const addPiece = async (db, collectionId, cut, part, stock) => {
+  const { rows } = await db.query("INSERT INTO costume_pieces (collection_id, cut, part) VALUES ($1, $2, $3) RETURNING id", [
+    collectionId,
+    cut,
+    part,
+  ]);
   for (const [size, quantity] of stock) {
     await db.query("INSERT INTO costume_stock (piece_id, size, quantity) VALUES ($1, $2, $3)", [rows[0].id, size, quantity]);
   }
@@ -81,44 +93,41 @@ const seedCostumes = async (db, rand) => {
       `Costume ${year}`,
       `Pièces créées en ${year} : hauts, bas et tuniques, coupes femme et homme.`,
     ]);
-    for (const [name, part, cut, total] of YEAR_PIECES) {
-      await addPiece(db, rows[0].id, name, part, cut, randomStock(rand, total));
-    }
+    for (const [cut, part, total] of YEAR_PIECES) await addPiece(db, rows[0].id, cut, part, randomStock(rand, total));
     created.push({ id: rows[0].id, colors: YEAR_COLORS[year - FIRST_YEAR] });
   }
-  const { rows } = await db.query("INSERT INTO costume_collections (name, description) VALUES ($1, $2) RETURNING id", [
-    COMMON,
-    "Pantalon portefeuille et t-shirts (noir, rouge, rouge des 25 ans, blanc), pour toutes et tous.",
-  ]);
-  for (const [name, part, total] of COMMON_PIECES) {
-    await addPiece(db, rows[0].id, name, part, "mixte", randomStock(rand, total));
+  for (const [name, description, colors, pieces] of COMMON) {
+    const { rows } = await db.query("INSERT INTO costume_collections (name, description) VALUES ($1, $2) RETURNING id", [
+      name,
+      description,
+    ]);
+    for (const [cut, part, total] of pieces) await addPiece(db, rows[0].id, cut, part, randomStock(rand, total));
+    created.push({ id: rows[0].id, colors });
   }
-  created.push({ id: rows[0].id, colors: ["#c8282d", "#1b1b1b", "#f5f1ea"] });
   return created;
 };
 
 /**
  * Dotations des deux saisons de la démo : pour chaque pupitre, femmes et hommes, un haut et un bas (ou une tunique)
- * de collections différentes. Pièce : [collection (année ou tenues communes), nom].
+ * de collections différentes ; chaque pièce désignée par sa collection (année, ou tenue commune).
  */
 const outfitsOf = (year) => {
-  const y = (offset, name) => [`Costume ${year - offset}`, name];
-  const common = (name) => [COMMON, name];
+  const y = (offset) => `Costume ${year - offset}`;
   return [
-    ["basse1", "femme", { top: y(0, "Haut brodé"), bottom: y(1, "Jupe") }],
-    ["basse1", "homme", { top: y(0, "Chemise"), bottom: y(0, "Pantalon") }],
-    ["basse2", "femme", { top: y(0, "Haut brodé"), bottom: y(1, "Jupe") }],
-    ["basse2", "homme", { top: y(0, "Chemise"), bottom: y(0, "Pantalon") }],
-    ["dobra", "femme", { single: y(0, "Tunique") }],
-    ["dobra", "homme", { top: y(0, "Gilet"), bottom: y(2, "Sarouel") }],
-    ["caixa", "femme", { top: y(0, "Haut à franges"), bottom: common("Pantalon portefeuille") }],
-    ["caixa", "homme", { top: y(1, "Chemise"), bottom: common("Pantalon portefeuille") }],
-    ["repinique", "femme", { top: y(1, "Haut brodé"), bottom: y(0, "Jupe") }],
-    ["repinique", "homme", { top: y(1, "Gilet"), bottom: y(1, "Pantalon") }],
+    ["basse1", "femme", { top: y(0), bottom: y(1) }],
+    ["basse1", "homme", { top: y(0), bottom: y(0) }],
+    ["basse2", "femme", { top: y(0), bottom: y(1) }],
+    ["basse2", "homme", { top: y(0), bottom: y(0) }],
+    ["dobra", "femme", { single: y(0) }],
+    ["dobra", "homme", { top: y(0), bottom: y(2) }],
+    ["caixa", "femme", { top: y(0), bottom: "Tenue noire" }],
+    ["caixa", "homme", { top: y(1), bottom: "Tenue noire" }],
+    ["repinique", "femme", { top: y(1), bottom: y(0) }],
+    ["repinique", "homme", { top: y(1), bottom: y(1) }],
   ];
 };
 
-const COLUMN = { top: "top_piece_id", bottom: "bottom_piece_id", single: "single_piece_id" };
+const SLOT = { top: ["top_piece_id", "haut"], bottom: ["bottom_piece_id", "bas"], single: ["single_piece_id", "tunique"] };
 
 const seedOutfits = async (db) => {
   const { rows: seasons } = await db.query("SELECT id, label FROM seasons");
@@ -126,13 +135,14 @@ const seedOutfits = async (db) => {
     const year = Number(season.label.slice(0, 4));
     for (const [pupitre, cut, slots] of outfitsOf(year)) {
       const ids = {};
-      for (const [slot, [collection, name]] of Object.entries(slots)) {
+      for (const [slot, collection] of Object.entries(slots)) {
+        const [column, part] = SLOT[slot];
         const { rows } = await db.query(
           `SELECT p.id FROM costume_pieces p JOIN costume_collections c ON c.id = p.collection_id
-            WHERE c.name = $1 AND p.name = $2 AND p.cut IN ($3, 'mixte')`,
-          [collection, name, cut],
+            WHERE c.name = $1 AND p.part = $2 AND p.cut = $3`,
+          [collection, part, cut],
         );
-        ids[COLUMN[slot]] = rows[0].id;
+        ids[column] = rows[0].id;
       }
       await db.query(
         `INSERT INTO costume_outfits (season_id, pupitre, cut, top_piece_id, bottom_piece_id, single_piece_id)
@@ -195,7 +205,8 @@ const seedAssignments = async (db, rand) => {
   return count;
 };
 
-// Prêts en cours : à une troupe extérieure pour le Carnaval, et à un membre, en retard ; [pièce, taille, quantité]
+// Prêts en cours : à une troupe extérieure pour le Carnaval, et à un membre, en retard ;
+// pièces [collection, coupe, partie, taille, quantité]
 const LOANS = [
   {
     name: "Compagnie des Échasses de Ville-Exemple",
@@ -204,9 +215,9 @@ const LOANS = [
     reason: "Défilé commun au Carnaval",
     lent: -3,
     items: [
-      ["T-shirt rouge", "M", 3],
-      ["T-shirt rouge", "L", 2],
-      ["Pantalon portefeuille", "M", 2],
+      ["Tenue noire", "femme", "haut", "M", 3],
+      ["Tenue noire", "homme", "haut", "L", 2],
+      ["Tenue noire", "femme", "bas", "M", 2],
     ],
   },
   {
@@ -216,7 +227,7 @@ const LOANS = [
     reason: "Séance photo pour l'affiche de la saison",
     lent: -20,
     due: -6,
-    items: [["T-shirt rouge 25 ans", "M", 1]],
+    items: [["T-shirt des 25 ans", "homme", "haut", "M", 1]],
   },
 ];
 
@@ -232,33 +243,24 @@ const seedLoans = async (db) => {
        VALUES ($1, $2, $3, $4, CURRENT_DATE + $5::int, CURRENT_DATE + $6::int) RETURNING id`,
       [user[0]?.id || null, loan.name, event[0]?.id || null, loan.reason, loan.lent, due],
     );
-    for (const [piece, size, quantity] of loan.items) {
+    for (const [collection, cut, part, size, quantity] of loan.items) {
       await db.query(
         `INSERT INTO costume_loan_items (loan_id, piece_id, size, quantity)
-         SELECT $1, p.id, $3, $4 FROM costume_pieces p JOIN costume_collections c ON c.id = p.collection_id
-          WHERE c.name = $5 AND p.name = $2`,
-        [rows[0].id, piece, size, quantity, COMMON],
+         SELECT $1, p.id, $2, $3 FROM costume_pieces p JOIN costume_collections c ON c.id = p.collection_id
+          WHERE c.name = $4 AND p.cut = $5 AND p.part = $6`,
+        [rows[0].id, size, quantity, collection, cut, part],
       );
     }
   }
   return LOANS.length;
 };
 
-// Costume des prestations : la dotation d'une saison (les autres gardent un costume en clair)
-const EVENT_COSTUMES = [
-  ["Carnaval de Ville-Exemple", true],
-  ["Inauguration de la médiathèque", false],
-];
+// Costume des prestations : costume de pupitre pour ces deux-là (les autres gardent un costume en clair)
+const PUPITRE_COSTUME_EVENTS = ["Carnaval de Ville-Exemple", "Inauguration de la médiathèque"];
 
-const seedEventCostumes = async (db) => {
-  for (const [title, current] of EVENT_COSTUMES) {
-    await db.query(
-      `UPDATE events SET costume_season_id = (SELECT id FROM seasons WHERE is_current = $2 ORDER BY start_date DESC LIMIT 1),
-              costume_top = NULL, costume_bottom = NULL
-        WHERE title = $1`,
-      [title, current],
-    );
-  }
-};
+const seedEventCostumes = (db) =>
+  db.query("UPDATE events SET costume_pupitre = true, costume_top = NULL, costume_bottom = NULL WHERE title = ANY($1)", [
+    PUPITRE_COSTUME_EVENTS,
+  ]);
 
 module.exports = { seedCostumes, seedAssignments, seedLoans, seedEventCostumes, svgCostume };

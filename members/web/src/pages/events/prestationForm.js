@@ -12,7 +12,7 @@ export const FIELDS = [
   ["drinks", "Boissons", "text", 200],
 ];
 
-// Costume : la dotation d'une saison (chacun selon son pupitre), ou haut et bas décrits en clair
+// Costume : costume de pupitre (chacun porte la dotation de son pupitre), ou haut et bas décrits en clair
 export const COSTUME_PARTS = [
   ["Top", "haut", "T-shirt rouge Batala"],
   ["Bottom", "bas", "Pantalon noir"],
@@ -35,7 +35,7 @@ const LIGHTS_CHOICE = { true: "oui", false: "non", null: "auto" };
 // Valeurs du formulaire à partir d'un événement
 export const prestationForm = (event) => ({
   ...Object.fromEntries(TEXT_KEYS.map((k) => [k, event?.[k] ?? ""])),
-  costumeSeasonId: String(event?.costumeSeason?.id ?? ""),
+  costumePupitre: event?.costumePupitre ?? false,
   truck: event?.truck ?? false,
   instrumentLights: LIGHTS_CHOICE[String(event?.instrumentLights?.forced ?? null)],
   truckDriverId: event?.truckDriver ? String(event.truckDriver.id) : "",
@@ -47,9 +47,9 @@ export const prestationForm = (event) => ({
 const NUMBER_KEYS = ["feeAmount", "tripKm"];
 export const prestationPayload = (form) => ({
   ...Object.fromEntries(TEXT_KEYS.map((k) => [k, form[k] === "" ? null : NUMBER_KEYS.includes(k) ? Number(form[k]) : form[k]])),
-  costumeSeasonId: form.costumeSeasonId ? Number(form.costumeSeasonId) : null,
-  // Avec une dotation, pas de costume en clair
-  ...(form.costumeSeasonId ? { costumeTop: null, costumeBottom: null } : {}),
+  costumePupitre: form.costumePupitre,
+  // En costume de pupitre, pas de costume en clair
+  ...(form.costumePupitre ? { costumeTop: null, costumeBottom: null } : {}),
   truck: form.truck,
   instrumentLights: { oui: true, non: false }[form.instrumentLights] ?? null,
   truckDriverId: form.truck && form.truckDriverId ? Number(form.truckDriverId) : null,

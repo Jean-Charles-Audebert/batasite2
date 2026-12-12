@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MemberPicker } from "../../components/MemberPicker";
 import { costumesApi } from "../../lib/api";
-import { CUT_LABELS, PART_LABELS, pieceLabel } from "./costumeLabels";
+import { CUT_LABELS, PART_LABELS } from "./costumeLabels";
 
 // Choix initial pour une pièce : la taille proposée, sauf si le membre l'a déjà
 const initialChoice = (p) => ({ take: Boolean(p.suggestedSize) && !p.currentSize, size: p.suggestedSize || "" });
@@ -65,8 +65,8 @@ export const DressMember = ({ onDone, onCancel }) => {
         {profile && (
           <span className="muted small">
             {" "}
-            · {profile.pupitreLabel || "sans pupitre"}, {profile.cut ? CUT_LABELS[profile.cut].toLowerCase() : "coupe ?"} · tailles :
-            haut {profile.topSize || "?"}, bas {profile.bottomSize || "?"}
+            · {profile.pupitreLabel || "sans pupitre"}, {profile.cut ? CUT_LABELS[profile.cut].toLowerCase() : "coupe ?"} ·
+            tailles : haut {profile.topSize || "?"}, bas {profile.bottomSize || "?"}
           </span>
         )}
       </p>
@@ -82,7 +82,7 @@ export const DressMember = ({ onDone, onCancel }) => {
                   disabled={Boolean(p.currentSize)}
                   onChange={(e) => choose(p.id, { take: e.target.checked })}
                 />
-                {PART_LABELS[p.part]} : {pieceLabel(p)} <span className="muted small">({p.collection.name})</span>
+                {PART_LABELS[p.part]} : {p.collection.name}
               </label>
               {p.currentSize ? (
                 <span className="muted small">a déjà la taille {p.currentSize}</span>
@@ -113,7 +113,11 @@ export const DressMember = ({ onDone, onCancel }) => {
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Annuler
         </button>
-        <button type="submit" className="btn btn-primary" disabled={busy || !proposal || !proposal.pieces.some((p) => choices[p.id]?.take)}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={busy || !proposal || !proposal.pieces.some((p) => choices[p.id]?.take)}
+        >
           Attribuer
         </button>
       </div>

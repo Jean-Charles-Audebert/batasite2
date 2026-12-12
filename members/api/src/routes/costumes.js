@@ -27,13 +27,14 @@ const collectionFields = { name: Joi.string().trim().min(1).max(80), description
 const collectionCreate = Joi.object({ ...collectionFields, name: collectionFields.name.required() });
 const collectionUpdate = Joi.object(collectionFields).min(1).messages({ "object.min": "Aucune modification" });
 
-const pieceFields = {
-  name: Joi.string().trim().min(1).max(60),
-  part: Joi.string().valid(...collections.PART_KEYS),
-  cut: Joi.string().valid(...collections.CUT_KEYS),
-};
-const pieceCreate = Joi.object({ ...pieceFields, name: pieceFields.name.required(), part: pieceFields.part.required() });
-const pieceUpdate = Joi.object(pieceFields).min(1).messages({ "object.min": "Aucune modification" });
+const pieceCreate = Joi.object({
+  part: Joi.string()
+    .valid(...collections.PART_KEYS)
+    .required(),
+  cut: Joi.string()
+    .valid(...collections.CUT_KEYS)
+    .required(),
+});
 const stockSchema = Joi.object({
   sizes: Joi.array()
     .items(
@@ -49,7 +50,7 @@ const stockSchema = Joi.object({
 router.get(
   "/",
   handle(async (req, res) =>
-    res.json({ parts: collections.PARTS, cuts: collections.CUTS, collections: await collections.listCollections() }),
+    res.json({ slots: collections.SLOTS, cuts: collections.CUTS, collections: await collections.listCollections() }),
   ),
 );
 
@@ -153,7 +154,7 @@ router.get(
   "/:id",
   handle(async (req, res) =>
     res.json({
-      parts: collections.PARTS,
+      slots: collections.SLOTS,
       cuts: collections.CUTS,
       collection: await collections.getCollection(collectionId(req)),
     }),
@@ -207,14 +208,6 @@ router.post(
   canManage,
   handle(async (req, res) => {
     res.status(201).json({ collection: await collections.addPiece(collectionId(req), read(pieceCreate, req.body), req.member) });
-  }),
-);
-
-router.patch(
-  "/pieces/:pieceId",
-  canManage,
-  handle(async (req, res) => {
-    res.json({ collection: await collections.updatePiece(pieceId(req), read(pieceUpdate, req.body), req.member) });
   }),
 );
 

@@ -1,5 +1,5 @@
 /**
- * Dotations de saison : pour chaque pupitre et chaque coupe (femme, homme), le haut et le bas, ou la pièce unique,
+ * Dotations de saison : pour chaque pupitre et chaque coupe (femme, homme), le haut et le bas (ou la tunique, pour les femmes),
  * que porte tout le pupitre cette saison. Les pièces viennent de n'importe quelles collections ; seule la taille
  * change d'un membre à l'autre. Un membre suit la dotation de son pupitre (instrument principal) et de sa coupe.
  */
@@ -19,7 +19,7 @@ const OUTFIT_CUT_KEYS = OUTFIT_CUTS.map((c) => c.key);
 const SLOTS = Object.freeze([
   { key: "top", column: "top_piece_id", part: "haut" },
   { key: "bottom", column: "bottom_piece_id", part: "bas" },
-  { key: "single", column: "single_piece_id", part: "unique" },
+  { key: "single", column: "single_piece_id", part: "tunique" },
 ]);
 
 // Pupitre d'un membre : celui de son instrument principal, sinon celui de sa fiche
@@ -106,7 +106,7 @@ const outfitOf = async (userId, seasonId, db = pool) => {
 
 /**
  * Fixe la dotation d'un pupitre et d'une coupe : { topPieceId, bottomPieceId, singlePieceId } (null = aucune).
- * Chaque pièce doit être de la bonne partie et de la coupe voulue (ou mixte) ; tout à null efface la case.
+ * Chaque pièce doit être de la bonne partie et de la bonne coupe ; tout à null efface la case.
  */
 const setOutfit = (seasonId, pupitre, cut, data, actor) =>
   withTransaction(async (db) => {
@@ -114,7 +114,7 @@ const setOutfit = (seasonId, pupitre, cut, data, actor) =>
     if (!PUPITRES.some((p) => p.key === pupitre)) throw new HttpError(404, "Pupitre inconnu");
     if (!OUTFIT_CUT_KEYS.includes(cut)) throw new HttpError(404, "Coupe inconnue");
     const ids = SLOTS.map((s) => data[`${s.key}PieceId`] ?? null);
-    if (ids[2] && (ids[0] || ids[1])) throw new HttpError(400, "Une pièce unique remplace le haut et le bas");
+    if (ids[2] && (ids[0] || ids[1])) throw new HttpError(400, "La tunique remplace le haut et le bas");
     const { rows: pieces } = await db.query("SELECT id, name, part, cut FROM costume_pieces WHERE id = ANY($1)", [
       ids.filter(Boolean),
     ]);
@@ -122,9 +122,8 @@ const setOutfit = (seasonId, pupitre, cut, data, actor) =>
       if (!ids[i]) return;
       const piece = pieces.find((p) => p.id === ids[i]);
       if (!piece) throw new HttpError(404, "Pièce introuvable");
-      if (piece.part !== slot.part)
-        throw new HttpError(400, `« ${piece.name} » n'est pas un ${slot.part === "unique" ? "pièce unique" : slot.part}`);
-      if (piece.cut !== cut && piece.cut !== "mixte") throw new HttpError(400, `« ${piece.name} » n'est pas en coupe ${cut}`);
+      if (piece.part !== slot.part || piece.cut !== cut)
+        throw new HttpError(400, `« ${piece.name} » ne convient pas : ${slot.part} ${cut} attendu`);
     });
     if (ids.every((id) => !id)) {
       await db.query("DELETE FROM costume_outfits WHERE season_id = $1 AND pupitre = $2 AND cut = $3", [season.id, pupitre, cut]);

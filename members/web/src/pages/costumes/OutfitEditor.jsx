@@ -1,17 +1,16 @@
 import { useState } from "react";
 import { costumesApi } from "../../lib/api";
-import { pieceLabel } from "./costumeLabels";
 
 // Rôle de chaque pièce dans la dotation : clé envoyée à l'API, partie de costume attendue, libellé
 const SLOTS = [
   ["top", "haut", "Haut"],
   ["bottom", "bas", "Bas"],
-  ["single", "unique", "Ou pièce unique (remplace haut et bas)"],
+  ["single", "tunique", "Ou tunique (remplace haut et bas)"],
 ];
 
 /**
- * Choix de la dotation d'un pupitre pour une coupe : haut et bas, ou pièce unique, parmi les pièces de toutes les
- * collections en service, de la bonne coupe ou mixtes.
+ * Choix de la dotation d'un pupitre pour une coupe : le haut et le bas (ou la tunique, pour les femmes), chacun pris
+ * dans l'une des collections en service.
  */
 export const OutfitEditor = ({ season, outfit, collections, onCancel, onSaved }) => {
   const [form, setForm] = useState(Object.fromEntries(SLOTS.map(([key]) => [key, String(outfit[key]?.id ?? "")])));
@@ -43,27 +42,23 @@ export const OutfitEditor = ({ season, outfit, collections, onCancel, onSaved })
     <form className="outfit-form" onSubmit={submit}>
       {SLOTS.map(([key, part, label]) => {
         const id = `of-${outfit.pupitre}-${outfit.cut}-${key}`;
+        const choices = collections.flatMap((c) =>
+          c.pieces.filter((p) => p.part === part && p.cut === outfit.cut).map((p) => ({ ...p, c })),
+        );
         return (
-          <div key={key}>
-            <label htmlFor={id}>{label}</label>
-            <select id={id} value={form[key]} onChange={choose(key)}>
-              <option value="">—</option>
-              {collections.map((c) => {
-                const pieces = c.pieces.filter((p) => p.part === part && [outfit.cut, "mixte"].includes(p.cut));
-                return (
-                  pieces.length > 0 && (
-                    <optgroup key={c.id} label={c.name}>
-                      {pieces.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {pieceLabel(p)} ({p.available} dispo)
-                        </option>
-                      ))}
-                    </optgroup>
-                  )
-                );
-              })}
-            </select>
-          </div>
+          choices.length > 0 && (
+            <div key={key}>
+              <label htmlFor={id}>{label}</label>
+              <select id={id} value={form[key]} onChange={choose(key)}>
+                <option value="">—</option>
+                {choices.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.c.name} ({p.available} dispo)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )
         );
       })}
       {error && (

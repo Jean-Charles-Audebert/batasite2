@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { CUT_LABELS } from "./costumeLabels";
 import { Link } from "react-router";
 import { costumesApi } from "../../lib/api";
 import { StockChips } from "./PieceRow";
@@ -41,15 +40,13 @@ export const CostumesOverviewPage = () => {
         {data.collections.map((c) => (
           <div key={c.id} className="overview-collection">
             <h3>
-              <Link to={`/costumes/${c.id}`}>{c.name}</Link> <span className="muted small">{c.pieces.reduce((sum, p) => sum + p.available, 0)} dispo</span>
+              <Link to={`/costumes/${c.id}`}>{c.name}</Link>{" "}
+              <span className="muted small">{c.pieces.reduce((sum, p) => sum + p.available, 0)} dispo</span>
             </h3>
             <ul className="piece-list">
               {c.pieces.map((p) => (
                 <li key={p.id}>
-                  <span className="small">
-                    <strong>{p.name}</strong>
-                    {p.cut !== "mixte" && <span className="muted"> · {CUT_LABELS[p.cut]}</span>}
-                  </span>
+                  <strong className="small">{p.name}</strong>
                   <StockChips stock={p.stock} />
                 </li>
               ))}

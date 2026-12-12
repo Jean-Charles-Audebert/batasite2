@@ -2086,13 +2086,6 @@ input[type="color"] {
   gap: 0.5rem;
 }
 
-.costume-lines {
-  display: block;
-  list-style: none;
-  padding: 0;
-  margin: 0.2rem 0 0;
-}
-
 /* ------------------------------------------------------------------ Trésorerie */
 .tabs-small {
   font-size: 0.9rem;

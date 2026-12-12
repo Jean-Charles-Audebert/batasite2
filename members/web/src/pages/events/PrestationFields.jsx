@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { costumesApi, membersApi } from "../../lib/api";
+import { membersApi } from "../../lib/api";
 import { COSTUME_PARTS, FIELDS, LIGHTS_OPTIONS } from "./prestationForm";
 import { ClientPicker } from "./ClientPicker";
 
@@ -9,16 +9,11 @@ import { ClientPicker } from "./ClientPicker";
  */
 export const PrestationFields = ({ form, set, setValue }) => {
   const [members, setMembers] = useState([]);
-  const [seasons, setSeasons] = useState([]);
 
   useEffect(() => {
     membersApi
       .trombinoscope()
       .then((d) => setMembers(d.members))
-      .catch(() => {});
-    costumesApi
-      .outfits()
-      .then((d) => setSeasons(d.seasons))
       .catch(() => {});
   }, []);
 
@@ -43,16 +38,11 @@ export const PrestationFields = ({ form, set, setValue }) => {
         ))}
       </div>
 
-      <label htmlFor="ef-costumeSeason">Costume</label>
-      <select id="ef-costumeSeason" value={form.costumeSeasonId} onChange={set("costumeSeasonId")}>
-        <option value="">Décrit en clair</option>
-        {seasons.map((s) => (
-          <option key={s.id} value={s.id}>
-            Dotation de la saison {s.label} (chacun selon son pupitre)
-          </option>
-        ))}
-      </select>
-      {!form.costumeSeasonId && (
+      <label className="check">
+        <input type="checkbox" checked={form.costumePupitre} onChange={(e) => setValue("costumePupitre", e.target.checked)} /> Costume
+        de pupitre
+      </label>
+      {!form.costumePupitre && (
         <div className="grid-2">
           {COSTUME_PARTS.map(([part, label, placeholder]) => (
             <div key={part}>
