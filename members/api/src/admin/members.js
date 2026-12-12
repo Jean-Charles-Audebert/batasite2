@@ -66,6 +66,7 @@ const toAdminMember = (u, badges) => ({
   address: u.address,
   costumeTopSize: u.costume_top_size,
   costumeBottomSize: u.costume_bottom_size,
+  costumeCut: u.costume_cut,
   birthDate: u.birth_day, // texte AAAA-MM-JJ : pas de décalage de fuseau horaire
   joinedYear: u.joined_year,
   archivedAt: u.archived_at,
@@ -114,6 +115,7 @@ const COLUMNS = {
   address: "address",
   costumeTopSize: "costume_top_size",
   costumeBottomSize: "costume_bottom_size",
+  costumeCut: "costume_cut",
   birthDate: "birth_date",
   joinedYear: "joined_year",
   homePupitre: "pupitre",
@@ -308,7 +310,7 @@ const deleteMember = (id, actor) =>
       `UPDATE users SET status = 'supprime', deleted_at = now(), token_version = token_version + 1,
               email = NULL, password_hash = NULL, password_reset_token = NULL, token_purpose = NULL,
               nickname = NULL, avatar_path = NULL, address = NULL, phone = NULL, contact_email = NULL,
-              costume_top_size = NULL, costume_bottom_size = NULL, birth_date = NULL, demo_persona = NULL,
+              costume_top_size = NULL, costume_bottom_size = NULL, costume_cut = NULL, birth_date = NULL, demo_persona = NULL,
               updated_at = now()
         WHERE id = $1`,
       [id]

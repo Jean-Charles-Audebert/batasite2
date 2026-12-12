@@ -9,7 +9,7 @@ import { ClientPicker } from "./ClientPicker";
  */
 export const PrestationFields = ({ form, set, setValue }) => {
   const [members, setMembers] = useState([]);
-  const [collections, setCollections] = useState([]);
+  const [seasons, setSeasons] = useState([]);
 
   useEffect(() => {
     membersApi
@@ -17,8 +17,8 @@ export const PrestationFields = ({ form, set, setValue }) => {
       .then((d) => setMembers(d.members))
       .catch(() => {});
     costumesApi
-      .list()
-      .then((d) => setCollections(d.collections.filter((c) => !c.retired)))
+      .outfits()
+      .then((d) => setSeasons(d.seasons))
       .catch(() => {});
   }, []);
 
@@ -43,34 +43,31 @@ export const PrestationFields = ({ form, set, setValue }) => {
         ))}
       </div>
 
-      <div className="grid-2">
-        {COSTUME_PARTS.map(([part, label, placeholder]) => (
-          <div key={part}>
-            <label htmlFor={`ef-costume${part}`}>Costume : {label}</label>
-            <select
-              id={`ef-costume${part}`}
-              value={form[`costume${part}CollectionId`]}
-              onChange={set(`costume${part}CollectionId`)}
-            >
-              <option value="">Hors collections</option>
-              {collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            {!form[`costume${part}CollectionId`] && (
+      <label htmlFor="ef-costumeSeason">Costume</label>
+      <select id="ef-costumeSeason" value={form.costumeSeasonId} onChange={set("costumeSeasonId")}>
+        <option value="">Décrit en clair</option>
+        {seasons.map((s) => (
+          <option key={s.id} value={s.id}>
+            Dotation de la saison {s.label} (chacun selon son pupitre)
+          </option>
+        ))}
+      </select>
+      {!form.costumeSeasonId && (
+        <div className="grid-2">
+          {COSTUME_PARTS.map(([part, label, placeholder]) => (
+            <div key={part}>
+              <label htmlFor={`ef-costume${part}`}>Costume : {label}</label>
               <input
-                aria-label={`Costume : ${label}, en clair`}
+                id={`ef-costume${part}`}
                 value={form[`costume${part}`]}
                 onChange={set(`costume${part}`)}
                 maxLength={120}
                 placeholder={placeholder}
               />
-            )}
-          </div>
-        ))}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <label htmlFor="ef-lights">Lumières aux instruments</label>
       <select id="ef-lights" value={form.instrumentLights} onChange={set("instrumentLights")}>

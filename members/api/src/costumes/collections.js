@@ -1,5 +1,6 @@
 /**
- * Costumes : collections (une tenue complète, avec photo), leurs pièces par variante, et le stock par taille.
+ * Costumes : collections (avec photo), leurs pièces (haut, bas ou unique, en coupe femme, homme ou mixte) et le stock
+ * par taille. Le stock ignore les pupitres : c'est la dotation de chaque saison qui habille les pupitres.
  * Une collection déjà portée ne se supprime pas : on la retire (elle reste dans l'historique).
  */
 const { HttpError } = require("../../../../shared/http");
@@ -12,9 +13,15 @@ const { outCounts } = require("./usage");
 const PARTS = Object.freeze([
   { key: "haut", label: "Haut" },
   { key: "bas", label: "Bas" },
-  { key: "accessoire", label: "Accessoire" },
+  { key: "unique", label: "Pièce unique" },
 ]);
 const PART_KEYS = PARTS.map((p) => p.key);
+const CUTS = Object.freeze([
+  { key: "femme", label: "Femme" },
+  { key: "homme", label: "Homme" },
+  { key: "mixte", label: "Mixte" },
+]);
+const CUT_KEYS = CUTS.map((c) => c.key);
 
 const toCollection = (row) => ({
   id: row.id,
@@ -24,19 +31,16 @@ const toCollection = (row) => ({
   retired: row.retired,
 });
 
-// Variantes d'une liste de pièces, dans l'ordre alphabétique (null = pour tous, non listé)
-const variantsOf = (pieces) =>
-  [...new Set(pieces.map((p) => p.variant).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
-
-const loadPieces = async (collectionIds, db = pool) => {
+// Pièces de collections (collectionIds) ou choisies (pieceIds), avec leur stock par taille
+const loadPieces = async (collectionIds, db = pool, pieceIds = null) => {
   const { rows } = await db.query(
-    `SELECT p.id, p.collection_id, p.name, p.part, p.variant,
+    `SELECT p.id, p.collection_id, p.name, p.part, p.cut,
             COALESCE(json_agg(json_build_object('size', s.size, 'quantity', s.quantity)) FILTER (WHERE s.size IS NOT NULL), '[]') AS stock
        FROM costume_pieces p LEFT JOIN costume_stock s ON s.piece_id = p.id
-      WHERE p.collection_id = ANY($1)
+      WHERE p.collection_id = ANY($1::int[]) OR p.id = ANY($4::int[])
       GROUP BY p.id
-      ORDER BY p.variant NULLS FIRST, array_position($2::text[], p.part), p.name`,
-    [collectionIds, PART_KEYS],
+      ORDER BY array_position($2::text[], p.part), array_position($3::text[], p.cut), p.name`,
+    [collectionIds || [], PART_KEYS, CUT_KEYS, pieceIds || []],
   );
   const out = await outCounts(
     rows.map((r) => r.id),
@@ -58,7 +62,7 @@ const loadPieces = async (collectionIds, db = pool) => {
       collectionId: r.collection_id,
       name: r.name,
       part: r.part,
-      variant: r.variant,
+      cut: r.cut,
       stock,
       total: sum("quantity"),
       out: sum("out"),
@@ -74,7 +78,6 @@ const listCollections = async () => {
     const own = pieces.filter((p) => p.collectionId === row.id);
     return {
       ...toCollection(row),
-      variants: variantsOf(own),
       pieceCount: own.length,
       total: own.reduce((s, p) => s + p.total, 0),
       available: own.reduce((s, p) => s + p.available, 0),
@@ -86,7 +89,7 @@ const getCollection = async (id, db = pool) => {
   const { rows } = await db.query("SELECT * FROM costume_collections WHERE id = $1", [id]);
   if (!rows.length) throw new HttpError(404, "Collection introuvable");
   const pieces = await loadPieces([id], db);
-  return { ...toCollection(rows[0]), variants: variantsOf(pieces), pieces };
+  return { ...toCollection(rows[0]), pieces };
 };
 
 // Erreurs d'unicité de la base -> message clair
@@ -183,20 +186,19 @@ const pieceCollection = async (pieceId, db) => {
   return rows[0].collection_id;
 };
 
-const pieceExists = (data) =>
-  `La pièce « ${data.name}${data.variant ? ` (${data.variant})` : ""} » existe déjà dans cette collection`;
+const pieceExists = "Une pièce de ce nom et de cette coupe existe déjà dans cette collection";
 
 const addPiece = (collectionId, data, actor) =>
   withTransaction(async (db) => {
     await getCollection(collectionId, db);
     const { rows } = await db
-      .query("INSERT INTO costume_pieces (collection_id, name, part, variant) VALUES ($1, $2, $3, $4) RETURNING id", [
+      .query("INSERT INTO costume_pieces (collection_id, name, part, cut) VALUES ($1, $2, $3, $4) RETURNING id", [
         collectionId,
         data.name,
         data.part,
-        data.variant,
+        data.cut || "mixte",
       ])
-      .catch(uniqueOr(pieceExists(data)));
+      .catch(uniqueOr(pieceExists));
     await audit(db, {
       actorId: actor.id,
       action: "costume.piece.create",
@@ -216,7 +218,7 @@ const updatePiece = (pieceId, changes, actor) =>
         ...Object.values(changes),
         pieceId,
       ])
-      .catch(uniqueOr("Une pièce de ce nom existe déjà pour cette variante"));
+      .catch(uniqueOr(pieceExists));
     await audit(db, {
       actorId: actor.id,
       action: "costume.piece.update",
@@ -272,8 +274,11 @@ const setStock = (pieceId, sizes, actor) =>
 module.exports = {
   PARTS,
   PART_KEYS,
+  CUTS,
+  CUT_KEYS,
   listCollections,
   getCollection,
+  loadPieces,
   createCollection,
   updateCollection,
   deleteCollection,

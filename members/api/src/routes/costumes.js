@@ -7,6 +7,7 @@ const { imageUpload } = require("../lib/imageUpload");
 const collections = require("../costumes/collections");
 const assignments = require("../costumes/assignments");
 const loans = require("../costumes/loans");
+const outfits = require("../costumes/outfits");
 
 /**
  * Costumes : collections, pièces et stock. Consultables par tous les membres, gérés par la commission Costume.
@@ -29,7 +30,7 @@ const collectionUpdate = Joi.object(collectionFields).min(1).messages({ "object.
 const pieceFields = {
   name: Joi.string().trim().min(1).max(60),
   part: Joi.string().valid(...collections.PART_KEYS),
-  variant: text(40),
+  cut: Joi.string().valid(...collections.CUT_KEYS),
 };
 const pieceCreate = Joi.object({ ...pieceFields, name: pieceFields.name.required(), part: pieceFields.part.required() });
 const pieceUpdate = Joi.object(pieceFields).min(1).messages({ "object.min": "Aucune modification" });
@@ -47,7 +48,9 @@ const stockSchema = Joi.object({
 
 router.get(
   "/",
-  handle(async (req, res) => res.json({ parts: collections.PARTS, collections: await collections.listCollections() })),
+  handle(async (req, res) =>
+    res.json({ parts: collections.PARTS, cuts: collections.CUTS, collections: await collections.listCollections() }),
+  ),
 );
 
 // Suivi de la commission : stock restant de chaque collection en service, qui a quoi, qui n'a rien cette saison
@@ -73,10 +76,87 @@ router.get(
   }),
 );
 
+// ------------------------------------------------------------------ Attributions de la saison
+const assignSchema = Joi.object({
+  userId: Joi.number().integer().positive().required(),
+  items: Joi.array()
+    .items(
+      Joi.object({ pieceId: Joi.number().integer().positive().required(), size: Joi.string().trim().min(1).max(20).required() }),
+    )
+    .min(1)
+    .max(20)
+    .unique("pieceId")
+    .required()
+    .messages({ "array.min": "Choisissez au moins une pièce", "array.unique": "Une même pièce est choisie deux fois" }),
+});
+
+// ------------------------------------------------------------------ Dotations de saison
+router.get(
+  "/dotations",
+  handle(async (req, res) => {
+    const { saison } = validate(Joi.object({ saison: Joi.number().integer().positive() }), req.query);
+    const grid = await outfits.getOutfits(saison);
+    // La tenue du membre connecté cette saison-là (fiche d'une prestation)
+    const mine = await outfits.outfitOf(req.member.id, grid.season.id);
+    res.json({ ...grid, mine, seasons: await outfits.listSeasons() });
+  }),
+);
+
+const outfitSchema = Joi.object({
+  topPieceId: Joi.number().integer().positive().allow(null),
+  bottomPieceId: Joi.number().integer().positive().allow(null),
+  singlePieceId: Joi.number().integer().positive().allow(null),
+});
+router.put(
+  "/dotations/:seasonId/:pupitre/:cut",
+  canManage,
+  handle(async (req, res) => {
+    const seasonId = parseId(req.params.seasonId, "Saison introuvable");
+    await outfits.setOutfit(seasonId, req.params.pupitre, req.params.cut, validate(outfitSchema, req.body), req.member);
+    res.json(await outfits.getOutfits(seasonId));
+  }),
+);
+
+// Habiller tout un pupitre (une coupe) avec la dotation de la saison en cours
+router.post(
+  "/dotations/habiller",
+  canManage,
+  handle(async (req, res) => {
+    const { pupitre, cut } = validate(
+      Joi.object({ pupitre: Joi.string().required(), cut: Joi.string().valid("femme", "homme").required() }),
+      req.body,
+    );
+    res.json(await assignments.dressGroup(pupitre, cut, req.member));
+  }),
+);
+
+// Tailles proposées pour habiller un membre avec la dotation de son pupitre (profil et stock disponible)
+router.get(
+  "/suggestion",
+  canManage,
+  handle(async (req, res) => {
+    const { userId } = validate(Joi.object({ userId: Joi.number().integer().positive().required() }), req.query);
+    res.json(await assignments.suggest(userId));
+  }),
+);
+
+router.post(
+  "/attributions",
+  canManage,
+  handle(async (req, res) => {
+    const { userId, items } = validate(assignSchema, req.body);
+    res.status(201).json({ created: await assignments.assign(userId, items, req.member) });
+  }),
+);
+
 router.get(
   "/:id",
   handle(async (req, res) =>
-    res.json({ parts: collections.PARTS, collection: await collections.getCollection(collectionId(req)) }),
+    res.json({
+      parts: collections.PARTS,
+      cuts: collections.CUTS,
+      collection: await collections.getCollection(collectionId(req)),
+    }),
   ),
 );
 
@@ -153,48 +233,10 @@ router.put(
   }),
 );
 
-// ------------------------------------------------------------------ Attributions de la saison
-const assignSchema = Joi.object({
-  userId: Joi.number().integer().positive().required(),
-  items: Joi.array()
-    .items(
-      Joi.object({ pieceId: Joi.number().integer().positive().required(), size: Joi.string().trim().min(1).max(20).required() }),
-    )
-    .min(1)
-    .max(20)
-    .unique("pieceId")
-    .required()
-    .messages({ "array.min": "Choisissez au moins une pièce", "array.unique": "Une même pièce est choisie deux fois" }),
-});
-const suggestionSchema = Joi.object({
-  userId: Joi.number().integer().positive().required(),
-  variant: Joi.string().trim().max(40).allow(""),
-});
-
 // Qui porte quoi dans cette collection (attributions pas encore rendues)
 router.get(
   "/:id/attributions",
   handle(async (req, res) => res.json({ assignments: await assignments.listActive({ collectionId: collectionId(req) }) })),
-);
-
-// Tailles proposées pour habiller un membre (d'après son profil et le stock disponible)
-router.get(
-  "/:id/suggestion",
-  canManage,
-  handle(async (req, res) => {
-    const { userId, variant } = validate(suggestionSchema, req.query);
-    res.json(await assignments.suggest(collectionId(req), userId, variant || null));
-  }),
-);
-
-router.post(
-  "/:id/attributions",
-  canManage,
-  handle(async (req, res) => {
-    const { userId, items } = validate(assignSchema, req.body);
-    const created = await assignments.assign(collectionId(req), userId, items, req.member);
-    res.status(201).json({ created, collection: await collections.getCollection(collectionId(req)) });
-  }),
 );
 
 router.post(

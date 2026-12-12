@@ -19,7 +19,7 @@ const FIELDS = [
   { key: "joinedYear", label: "Année d'arrivée", type: "number" },
 ];
 
-const emptyForm = () => Object.fromEntries([...FIELDS.map((f) => [f.key, ""]), ["costumeTopSize", ""], ["costumeBottomSize", ""], ["homePupitre", ""]]);
+const emptyForm = () => Object.fromEntries([...FIELDS.map((f) => [f.key, ""]), ["costumeTopSize", ""], ["costumeBottomSize", ""], ["costumeCut", ""], ["homePupitre", ""]]);
 const toForm = (m) => Object.fromEntries(Object.keys(emptyForm()).map((k) => [k, m[k] ?? ""]));
 
 /**
@@ -193,6 +193,14 @@ export const AdminMemberPage = () => {
                 </select>
               </div>
             ))}
+            <div>
+              <label htmlFor="am-costumeCut">Coupe de costume</label>
+              <select id="am-costumeCut" value={form.costumeCut} onChange={set("costumeCut")}>
+                <option value="">—</option>
+                <option value="femme">Femme</option>
+                <option value="homme">Homme</option>
+              </select>
+            </div>
           </div>
           {isNew && (
             <label className="check">

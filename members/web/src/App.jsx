@@ -31,6 +31,7 @@ import { CalendarSubscribePage } from "./pages/events/CalendarSubscribePage";
 import { CostumesPage } from "./pages/costumes/CostumesPage";
 import { CollectionPage } from "./pages/costumes/CollectionPage";
 import { LoansPage } from "./pages/costumes/LoansPage";
+import { OutfitsPage } from "./pages/costumes/OutfitsPage";
 import { CostumesOverviewPage } from "./pages/costumes/CostumesOverviewPage";
 import { TreasurySettingsPage } from "./pages/treasury/TreasurySettingsPage";
 import { EntriesPage } from "./pages/treasury/EntriesPage";
@@ -231,6 +232,7 @@ export const App = () => (
           <Route path="agenda/:id" element={<EventPage />} />
           <Route path="costumes" element={<CostumesPage />} />
           <Route path="costumes/prets" element={<LoansPage />} />
+          <Route path="costumes/dotations" element={<OutfitsPage />} />
           <Route
             path="costumes/suivi"
             element={

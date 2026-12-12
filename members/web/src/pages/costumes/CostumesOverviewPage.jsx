@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CUT_LABELS } from "./costumeLabels";
 import { Link } from "react-router";
 import { costumesApi } from "../../lib/api";
 import { StockChips } from "./PieceRow";
@@ -47,7 +48,7 @@ export const CostumesOverviewPage = () => {
                 <li key={p.id}>
                   <span className="small">
                     <strong>{p.name}</strong>
-                    {p.variant && <span className="muted"> · {p.variant}</span>}
+                    {p.cut !== "mixte" && <span className="muted"> · {CUT_LABELS[p.cut]}</span>}
                   </span>
                   <StockChips stock={p.stock} />
                 </li>

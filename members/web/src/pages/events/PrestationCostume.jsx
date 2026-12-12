@@ -1,65 +1,58 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { costumesApi } from "../../lib/api";
+import { outfitPieces, pieceLabel } from "../costumes/costumeLabels";
 
-const PARTS = [
-  ["Top", "haut"],
-  ["Bottom", "bas"],
-];
-
-// Pièces d'une partie pour une variante : celles de la variante et celles pour tous
-const piecesFor = (collection, part, variant) =>
-  collection.pieces.filter((p) => p.part === part && (!p.variant || p.variant === variant)).map((p) => p.name);
+const names = (outfit) =>
+  outfitPieces(outfit)
+    .map((p) => pieceLabel({ ...p, cut: "mixte" }))
+    .join(" + ");
 
 /**
- * Costume d'une prestation : haut et bas choisis dans les collections (détaillés par variante, Filles, Garçons…),
- * ou décrits en clair.
+ * Costume d'une prestation : la dotation d'une saison (chacun voit la tenue de son pupitre, et peut déplier celles
+ * des autres), ou haut et bas décrits en clair.
  */
 export const PrestationCostume = ({ event }) => {
-  const [collections, setCollections] = useState({});
-  const ids = [...new Set(PARTS.map(([part]) => event[`costume${part}Collection`]?.id).filter(Boolean))];
+  const [data, setData] = useState(null);
+  const seasonId = event.costumeSeason?.id;
 
   useEffect(() => {
-    Promise.all(ids.map((id) => costumesApi.get(id)))
-      .then((list) => setCollections(Object.fromEntries(list.map(({ collection }) => [collection.id, collection]))))
+    if (!seasonId) return;
+    costumesApi
+      .outfits(seasonId)
+      .then(setData)
       .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids.join(",")]);
+  }, [seasonId]);
 
-  const parts = PARTS.map(([part, key]) => ({ key, ref: event[`costume${part}Collection`], text: event[`costume${part}`] }));
-  const chosen = parts.map((p) => (p.ref ? collections[p.ref.id] : null));
-  const variants = [...new Set(chosen.filter(Boolean).flatMap((c) => c.variants))];
-  const label = (p, collection, variant) => (collection ? piecesFor(collection, p.key, variant).join(" ou ") || null : p.text);
-  const line = (variant) =>
-    parts
-      .map((p, i) => label(p, chosen[i], variant))
-      .filter(Boolean)
-      .join(" + ");
+  if (!seasonId)
+    return <span className="costume-lines">{[event.costumeTop, event.costumeBottom].filter(Boolean).join(" + ")}</span>;
+  const mine = data?.mine && outfitPieces(data.mine).length ? names(data.mine) : null;
+  const defined = data?.outfits.filter((o) => outfitPieces(o).length) || [];
 
   return (
     <>
-      {parts.some((p) => p.ref) && (
-        <span className="muted small">
-          {parts
-            .filter((p) => p.ref)
-            .map((p, i) => (
-              <span key={p.key}>
-                {i > 0 && " · "}
-                {p.key} : <Link to={`/costumes/${p.ref.id}`}>{p.ref.name}</Link>
-              </span>
-            ))}
+      <span>
+        <Link to="/costumes/dotations">Dotation de la saison {event.costumeSeason.label}</Link>
+      </span>
+      {mine && (
+        <span className="costume-lines">
+          <strong>Votre tenue :</strong> {mine}
         </span>
       )}
-      {variants.length ? (
-        <ul className="costume-lines">
-          {variants.map((v) => (
-            <li key={v}>
-              <strong>{v} :</strong> {line(v)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <span className="costume-lines">{line(null)}</span>
+      {defined.length > 0 && (
+        <details className="small">
+          <summary>Tenue de chaque pupitre</summary>
+          <ul className="costume-lines">
+            {defined.map((o) => (
+              <li key={`${o.pupitre}-${o.cut}`}>
+                <strong>
+                  {o.pupitreLabel} · {o.cutLabel.toLowerCase()} :
+                </strong>{" "}
+                {names(o)}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </>
   );

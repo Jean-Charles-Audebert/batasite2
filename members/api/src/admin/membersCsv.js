@@ -27,6 +27,7 @@ const FIELDS = [
   ["Pupitre", "homePupitre"],
   ["Taille haut", "costumeTopSize"],
   ["Taille bas", "costumeBottomSize"],
+  ["Coupe de costume", "costumeCut"],
 ];
 
 const pupitreLabel = (key) => PUPITRES.find((p) => p.key === key)?.label || "";
@@ -68,6 +69,7 @@ const readCell = (key, raw) => {
   }
   if (key === "joinedYear") return Number(value);
   if (key === "homePupitre") return PUPITRES.find((p) => [p.key, normalize(p.label)].includes(normalize(value)))?.key || value;
+  if (key === "costumeCut") return { f: "femme", femme: "femme", h: "homme", homme: "homme" }[normalize(value)] || value;
   if (key.startsWith("costume")) return value.toUpperCase();
   return value;
 };

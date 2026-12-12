@@ -27,7 +27,7 @@ const feeLabel = (e) => [e.feeAmount !== null ? euros(e.feeAmount) : null, e.fee
  * Seules les lignes renseignées s'affichent.
  */
 export const PrestationFacts = ({ event: e }) => {
-  const hasCostume = [e.costumeTop, e.costumeBottom, e.costumeTopCollection, e.costumeBottomCollection].some(Boolean);
+  const hasCostume = [e.costumeTop, e.costumeBottom, e.costumeSeason].some(Boolean);
   const rows = [
     ["Client", e.client?.name],
     ["Organisateur", e.organizer && organizerLabel(e.organizer)],

@@ -20,7 +20,7 @@ export const StockChips = ({ stock }) =>
 /**
  * Une pièce de la collection, avec son stock ; la commission Costume peut la modifier.
  */
-export const PieceRow = ({ collection, piece, parts, canManage, onChange }) => {
+export const PieceRow = ({ collection, piece, parts, cuts, canManage, onChange }) => {
   const [mode, setMode] = useState(null); // "stock" | "edit"
   const [error, setError] = useState(null);
   const part = parts.find((p) => p.key === piece.part)?.label;
@@ -50,7 +50,7 @@ export const PieceRow = ({ collection, piece, parts, canManage, onChange }) => {
       {mode === null && <StockChips stock={piece.stock} />}
       {mode === "stock" && <StockEditor piece={piece} onCancel={() => setMode(null)} onSaved={saved} />}
       {mode === "edit" && (
-        <PieceForm collection={collection} piece={piece} parts={parts} onCancel={() => setMode(null)} onSaved={saved} />
+        <PieceForm collection={collection} piece={piece} parts={parts} cuts={cuts} onCancel={() => setMode(null)} onSaved={saved} />
       )}
       {canManage && mode === null && (
         <div className="form-actions start">

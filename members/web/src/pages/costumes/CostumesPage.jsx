@@ -10,7 +10,6 @@ const CollectionCard = ({ c }) => (
       {c.photoUrl ? <img src={c.photoUrl} alt="" width="96" height="96" /> : <span className="collection-photo-empty" aria-hidden="true">👕</span>}
       <span>
         <strong>{c.name}</strong>
-        <span className="muted small">{c.variants.length ? c.variants.join(" · ") : "Pour tous"}</span>
         <span className="small">
           {c.pieceCount} pièce{c.pieceCount > 1 ? "s" : ""} · {c.total} en stock
         </span>
@@ -51,6 +50,9 @@ export const CostumesPage = () => {
               Suivi
             </Link>
           )}
+          <Link to="/costumes/dotations" className="btn btn-secondary">
+            Dotations
+          </Link>
           <Link to="/costumes/prets" className="btn btn-secondary">
             Prêts
           </Link>

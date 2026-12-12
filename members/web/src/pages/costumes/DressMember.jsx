@@ -1,39 +1,32 @@
 import { useState } from "react";
 import { MemberPicker } from "../../components/MemberPicker";
 import { costumesApi } from "../../lib/api";
+import { CUT_LABELS, PART_LABELS, pieceLabel } from "./costumeLabels";
 
 // Choix initial pour une pièce : la taille proposée, sauf si le membre l'a déjà
 const initialChoice = (p) => ({ take: Boolean(p.suggestedSize) && !p.currentSize, size: p.suggestedSize || "" });
 
 /**
- * Habiller un membre pour la saison : choix du membre et de la variante, puis une taille par pièce
- * (proposée d'après son profil et le stock disponible).
+ * Habiller un membre pour la saison en cours : les pièces de la dotation de son pupitre et de sa coupe, une taille
+ * par pièce (proposée d'après son profil et le stock disponible).
  */
-export const DressMember = ({ collection, onDone, onCancel }) => {
+export const DressMember = ({ onDone, onCancel }) => {
   const [member, setMember] = useState(null);
-  const [variant, setVariant] = useState(collection.variants[0] || "");
   const [proposal, setProposal] = useState(null);
   const [choices, setChoices] = useState({});
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = async (m, v) => {
+  const pick = async (m) => {
+    setMember(m);
     setError(null);
     try {
-      const data = await costumesApi.suggestion(collection.id, m.id, v);
+      const data = await costumesApi.suggestion(m.id);
       setProposal(data);
       setChoices(Object.fromEntries(data.pieces.map((p) => [p.id, initialChoice(p)])));
     } catch (err) {
       setError(err.message);
     }
-  };
-  const pick = (m) => {
-    setMember(m);
-    load(m, variant);
-  };
-  const changeVariant = (e) => {
-    setVariant(e.target.value);
-    load(member, e.target.value);
   };
   const choose = (id, change) => setChoices((c) => ({ ...c, [id]: { ...c[id], ...change } }));
 
@@ -43,8 +36,8 @@ export const DressMember = ({ collection, onDone, onCancel }) => {
     setError(null);
     try {
       const items = proposal.pieces.filter((p) => choices[p.id].take).map((p) => ({ pieceId: p.id, size: choices[p.id].size }));
-      const { collection: updated } = await costumesApi.assign(collection.id, member.id, items);
-      onDone(updated);
+      await costumesApi.assign(member.id, items);
+      onDone();
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -72,22 +65,12 @@ export const DressMember = ({ collection, onDone, onCancel }) => {
         {profile && (
           <span className="muted small">
             {" "}
-            · profil : haut {profile.topSize || "?"}, bas {profile.bottomSize || "?"}
+            · {profile.pupitreLabel || "sans pupitre"}, {profile.cut ? CUT_LABELS[profile.cut].toLowerCase() : "coupe ?"} · tailles :
+            haut {profile.topSize || "?"}, bas {profile.bottomSize || "?"}
           </span>
         )}
       </p>
-      {collection.variants.length > 0 && (
-        <>
-          <label htmlFor="dm-variant">Variante</label>
-          <select id="dm-variant" value={variant} onChange={changeVariant}>
-            {collection.variants.map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
+      {proposal?.missing && <p className="notice error">{proposal.missing}</p>}
       {proposal && (
         <ul className="dress-list">
           {proposal.pieces.map((p) => (
@@ -99,7 +82,7 @@ export const DressMember = ({ collection, onDone, onCancel }) => {
                   disabled={Boolean(p.currentSize)}
                   onChange={(e) => choose(p.id, { take: e.target.checked })}
                 />
-                {p.name}
+                {PART_LABELS[p.part]} : {pieceLabel(p)} <span className="muted small">({p.collection.name})</span>
               </label>
               {p.currentSize ? (
                 <span className="muted small">a déjà la taille {p.currentSize}</span>

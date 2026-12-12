@@ -2562,3 +2562,28 @@ input[type="color"] {
   color: var(--red);
   cursor: pointer;
 }
+
+/* Dotations de costumes */
+.outfit-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.outfit + .outfit {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+
+.outfit-pieces {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0;
+}
+
+.outfit-form {
+  display: grid;
+  gap: 0.4rem;
+}

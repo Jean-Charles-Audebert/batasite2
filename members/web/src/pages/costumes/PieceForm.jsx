@@ -2,14 +2,14 @@ import { useState } from "react";
 import { costumesApi } from "../../lib/api";
 
 /**
- * Ajout ou modification d'une pièce : nom, partie (haut, bas, accessoire) et variante facultative.
+ * Ajout ou modification d'une pièce : nom, partie (haut, bas ou pièce unique) et coupe (femme, homme ou mixte).
  */
-export const PieceForm = ({ collection, piece, parts, onCancel, onSaved }) => {
-  const [form, setForm] = useState({ name: piece?.name || "", part: piece?.part || parts[0].key, variant: piece?.variant || "" });
+export const PieceForm = ({ collection, piece, parts, cuts, onCancel, onSaved }) => {
+  const [form, setForm] = useState({ name: piece?.name || "", part: piece?.part || parts[0].key, cut: piece?.cut || "mixte" });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const listId = `pf-variants-${piece?.id || "new"}`;
+  const listId = `pf-${piece?.id || "new"}`;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -42,13 +42,14 @@ export const PieceForm = ({ collection, piece, parts, onCancel, onSaved }) => {
           </select>
         </div>
       </div>
-      <label htmlFor={`${listId}-variant`}>Variante (vide : pour tous)</label>
-      <input id={`${listId}-variant`} list={listId} value={form.variant} onChange={set("variant")} placeholder="Filles, Garçons…" maxLength={40} />
-      <datalist id={listId}>
-        {collection.variants.map((v) => (
-          <option key={v} value={v} />
+      <label htmlFor={`${listId}-cut`}>Coupe</label>
+      <select id={`${listId}-cut`} value={form.cut} onChange={set("cut")}>
+        {cuts.map((c) => (
+          <option key={c.key} value={c.key}>
+            {c.label}
+          </option>
         ))}
-      </datalist>
+      </select>
       {error && (
         <p className="form-error" role="alert">
           {error}

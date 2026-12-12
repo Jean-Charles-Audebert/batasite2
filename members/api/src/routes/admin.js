@@ -48,6 +48,7 @@ const memberFields = {
   address: Joi.string().trim().max(200).allow("", null),
   costumeTopSize: Joi.string().valid(...SIZES).allow("", null),
   costumeBottomSize: Joi.string().valid(...SIZES).allow("", null),
+  costumeCut: Joi.string().valid("femme", "homme").allow("", null),
   birthDate: Joi.date().iso().min("1920-01-01").max(today()).allow(null, ""),
   joinedYear: Joi.number().integer().min(1990).max(2100).allow(null),
   homePupitre: Joi.string().valid(...PUPITRE_KEYS).allow("", null),

@@ -46,6 +46,7 @@ const toForm = (p) => {
   form.birthDate = b?.year ? `${b.year}-${pad(b.month)}-${pad(b.day)}` : "";
   form.birthYearPublic = b?.yearPublic ?? true;
   form.joinedYear = p.joinedYear ? String(p.joinedYear) : "";
+  form.costumeCut = p.costumeCut || "";
   form.notifyEmail = p.preferences?.notifyEmail || "si_non_lu";
   return form;
 };
@@ -99,6 +100,7 @@ export const MyProfilePage = () => {
           ...form,
           birthDate: form.birthDate || null,
           joinedYear: form.joinedYear ? Number(form.joinedYear) : null,
+          costumeCut: form.costumeCut || null,
         },
         profile,
       );
@@ -227,6 +229,15 @@ export const MyProfilePage = () => {
             <VisibilityToggle id={`${f.key}-public`} checked={form[f.flag]} onChange={set(f.flag)} />
           </div>
         ))}
+        <div className="field">
+          <label htmlFor="costumeCut">Coupe de costume</label>
+          <select id="costumeCut" value={form.costumeCut} onChange={(e) => set("costumeCut")(e.target.value)}>
+            <option value="">—</option>
+            <option value="femme">Femme</option>
+            <option value="homme">Homme</option>
+          </select>
+          <p className="muted small">Pour recevoir la tenue de votre pupitre. Visible par les responsables seulement.</p>
+        </div>
       </div>
       <MemberAttendance memberId={member.id} isMe />
       <div className="card">

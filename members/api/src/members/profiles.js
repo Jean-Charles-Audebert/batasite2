@@ -160,6 +160,8 @@ const getProfile = async (userId, viewer) => {
     birthday,
     fields,
     ...(membership !== undefined ? { membership } : {}),
+    // Coupe de costume (dotation de son pupitre) : pour soi et pour qui voit les champs masqués
+    ...(isSelf || seesPrivate ? { costumeCut: u.costume_cut } : {}),
     // Préférences : visibles et modifiables uniquement par le membre lui-même
     ...(isSelf ? { preferences: { notifyEmail: u.notify_email } } : {}),
     ...badges,

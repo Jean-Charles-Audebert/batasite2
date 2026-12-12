@@ -39,18 +39,27 @@ const sizes = (piece) => piece.stock.map((s) => `${s.size}:${s.quantity}`).join(
 test("tout membre consulte les collections ; seule la commission Costume les modifie", async () => {
   const membre = await loginAs("membre");
   const list = (await membre.get("/api/costumes")).body;
-  assert.ok(list.collections.length >= 3);
+  assert.deepEqual(
+    list.cuts.map((c) => c.key),
+    ["femme", "homme", "mixte"],
+  );
+  assert.deepEqual(
+    list.parts.map((p) => p.key),
+    ["haut", "bas", "unique"],
+  );
   const costume = list.collections.find((c) => c.name === "Costume 2026");
-  assert.equal(costume.variants.length, 8, "4 groupes de pupitres, femmes et hommes");
-  assert.ok(costume.variants.includes("Basses · Femmes"));
-  assert.ok(costume.photoUrl && costume.total === 40, "20 costumes complets (haut et bas)");
-  assert.equal((await membre.get(`/api/costumes/${costume.id}`)).body.collection.pieces.length, 16);
-  assert.ok(list.collections.some((c) => c.name === "Costume 2020") && list.collections.some((c) => c.name === "Tenues communes"));
+  assert.ok(costume.photoUrl && costume.total === 52, "une vingtaine de costumes complets");
+  const { pieces } = (await membre.get(`/api/costumes/${costume.id}`)).body.collection;
+  assert.equal(pieces.length, 8);
+  assert.ok(pieces.some((p) => p.name === "Tunique" && p.part === "unique" && p.cut === "femme"));
+  assert.ok(
+    list.collections.some((c) => c.name === "Costume 2020") && list.collections.some((c) => c.name === "Tenues communes"),
+  );
   assert.equal((await membre.post("/api/costumes").send({ name: "Pirate" })).status, 403);
   assert.equal((await membre.put(`/api/costumes/pieces/1/stock`).send({ sizes: [] })).status, 403);
 });
 
-test("la commission Costume crée une collection, ses pièces et leur stock", async () => {
+test("la commission Costume crée une collection, ses pièces (coupe) et leur stock", async () => {
   const costume = await loginAs("elu_costume");
   const created = await costume.post("/api/costumes").send({ name: "Pirate", description: "" });
   assert.equal(created.status, 201);
@@ -58,11 +67,21 @@ test("la commission Costume crée une collection, ses pièces et leur stock", as
   assert.equal(created.body.collection.description, null);
   assert.equal((await costume.post("/api/costumes").send({ name: "Pirate" })).status, 409);
 
-  let res = await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "haut", variant: "Filles" });
+  let res = await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "haut", cut: "femme" });
   assert.equal(res.status, 201);
-  assert.equal((await costume.post(`/api/costumes/${id}/pieces`).send({ name: "gilet", part: "haut", variant: "filles" })).status, 409);
-  res = await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "haut", variant: "Garçons" });
-  const piece = res.body.collection.pieces.find((p) => p.variant === "Filles");
+  assert.equal(
+    (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "gilet", part: "haut", cut: "femme" })).status,
+    409,
+  );
+  assert.equal((await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "accessoire" })).status, 400);
+  res = await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Gilet", part: "haut", cut: "homme" });
+  const piece = res.body.collection.pieces.find((p) => p.cut === "femme");
+  assert.equal(
+    (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Bandana", part: "haut" })).body.collection.pieces.find(
+      (p) => p.name === "Bandana",
+    ).cut,
+    "mixte",
+  );
 
   res = await costume.put(`/api/costumes/pieces/${piece.id}/stock`).send({
     sizes: [
@@ -76,80 +95,134 @@ test("la commission Costume crée une collection, ses pièces et leur stock", as
   const saved = res.body.collection.pieces.find((p) => p.id === piece.id);
   assert.equal(sizes(saved), "S:4 XL:2 38:1", "tailles fusionnées, triées, quantité nulle retirée");
   assert.equal(saved.total, 7);
-  assert.deepEqual(res.body.collection.variants, ["Filles", "Garçons"]);
 
   res = await costume.patch(`/api/costumes/${id}`).send({ retired: true, description: "Pour le carnaval des enfants" });
   assert.equal(res.body.collection.retired, true);
   assert.equal(res.body.collection.description, "Pour le carnaval des enfants");
   res = await costume.delete(`/api/costumes/pieces/${piece.id}`);
-  assert.equal(res.body.collection.pieces.length, 1);
+  assert.equal(res.body.collection.pieces.length, 2);
   assert.equal((await costume.delete(`/api/costumes/${id}`)).status, 204);
   assert.equal((await costume.get(`/api/costumes/${id}`)).status, 404);
 });
 
-test("la commission habille un membre d'après son profil, dans la limite du stock, puis note le retour", async () => {
+test("dotation de saison : un pupitre et une coupe, haut et bas de collections différentes, ou pièce unique", async () => {
+  const membre = await loginAs("membre");
+  const costume = await loginAs("elu_costume");
+  const grid = (await membre.get("/api/costumes/dotations")).body;
+  assert.equal(grid.season.current, true);
+  assert.equal(grid.outfits.length, 10, "5 pupitres, femmes et hommes");
+  const dobraF = grid.outfits.find((o) => o.pupitre === "dobra" && o.cut === "femme");
+  assert.deepEqual([dobraF.single.name, dobraF.top, dobraF.bottom], ["Tunique", null, null]);
+  const basseF = grid.outfits.find((o) => o.pupitre === "basse1" && o.cut === "femme");
+  assert.notEqual(basseF.top.collection.name, basseF.bottom.collection.name, "pièces de plusieurs collections");
+  assert.ok(grid.unknown > 0, "des membres sans coupe à compléter");
+  assert.equal(grid.mine.cut, "femme");
+  assert.ok(grid.seasons.length === 2);
+
+  const { collections } = (await costume.get("/api/costumes/suivi")).body;
+  const all = collections.flatMap((c) => c.pieces);
+  const find = (name, cut) => all.find((p) => p.name === name && p.cut === cut);
+  const url = `/api/costumes/dotations/${grid.season.id}/repinique/homme`;
+  assert.equal((await membre.put(url).send({ topPieceId: null })).status, 403);
+  assert.equal((await costume.put(url).send({ topPieceId: find("Jupe", "femme").id })).status, 400, "pas un haut");
+  assert.equal((await costume.put(url).send({ topPieceId: find("Haut brodé", "femme").id })).status, 400, "pas en coupe homme");
+  assert.equal(
+    (await costume.put(url).send({ singlePieceId: find("Tunique", "femme").id, topPieceId: find("Chemise", "homme").id })).status,
+    400,
+  );
+  const tshirt = find("T-shirt noir", "mixte");
+  const res = await costume.put(url).send({ topPieceId: tshirt.id, bottomPieceId: find("Sarouel", "homme").id });
+  assert.equal(res.status, 200);
+  const updated = res.body.outfits.find((o) => o.pupitre === "repinique" && o.cut === "homme");
+  assert.deepEqual(
+    [updated.top.name, updated.bottom.name],
+    ["T-shirt noir", "Sarouel"],
+    "une pièce mixte va à toutes les coupes",
+  );
+  assert.equal((await costume.put(`/api/costumes/dotations/${grid.season.id}/tambour/homme`).send({})).status, 404);
+});
+
+test("habiller : un membre d'après sa dotation et son profil, puis tout un pupitre ; retour au stock", async () => {
   const costume = await loginAs("elu_costume");
   const membre = await loginAs("membre");
-  await membre.patch("/api/members/me").send({ costumeTopSize: "M" });
-  const people = (await membre.get("/api/members")).body.members;
-  const camille = people.find((m) => m.displayName === "Camille D.");
-  const baguette = people.find((m) => m.displayName === "Baguette");
+  const me = (await membre.get("/api/auth/me")).body.member;
+  const proposal = (await costume.get(`/api/costumes/suggestion?userId=${me.id}`)).body;
+  assert.equal((await membre.get(`/api/costumes/suggestion?userId=${me.id}`)).status, 403);
+  assert.equal(proposal.member.cut, "femme");
+  assert.equal(proposal.missing, null);
+  assert.ok(proposal.pieces.length >= 1 && proposal.pieces.every((p) => p.currentSize), "déjà habillée par la démo");
 
-  const { id } = (await costume.post("/api/costumes").send({ name: "Samba" })).body.collection;
-  await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Veste", part: "haut" });
-  let { collection } = (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Chapeau", part: "accessoire" })).body;
-  const [veste, chapeau] = ["Veste", "Chapeau"].map((n) => collection.pieces.find((p) => p.name === n));
-  await costume.put(`/api/costumes/pieces/${veste.id}/stock`).send({ sizes: [{ size: "M", quantity: 1 }, { size: "L", quantity: 2 }] });
-  await costume.put(`/api/costumes/pieces/${chapeau.id}/stock`).send({ sizes: [{ size: "Unique", quantity: 3 }] });
+  // Un membre sans coupe : pas de dotation à lui proposer
+  const { rows } = await pool.query("SELECT id FROM users WHERE status = 'actif' AND costume_cut IS NULL LIMIT 1");
+  assert.match((await costume.get(`/api/costumes/suggestion?userId=${rows[0].id}`)).body.missing, /Coupe/);
 
-  assert.equal((await membre.get(`/api/costumes/${id}/suggestion?userId=${camille.id}`)).status, 403);
-  const suggestion = (await costume.get(`/api/costumes/${id}/suggestion?userId=${camille.id}`)).body;
-  assert.deepEqual(
-    suggestion.pieces.map((p) => `${p.name}:${p.suggestedSize}`),
-    ["Veste:M", "Chapeau:UNIQUE"],
-    "taille du profil, taille unique d'office"
+  // Rendre ses pièces, puis l'habiller à nouveau en ajustant une taille
+  const worn = (await membre.get(`/api/costumes/membres/${me.id}`)).body.assignments;
+  for (const a of worn) assert.equal((await costume.post(`/api/costumes/attributions/${a.id}/retour`)).status, 200);
+  const again = (await costume.get(`/api/costumes/suggestion?userId=${me.id}`)).body;
+  const piece = again.pieces[0];
+  const size = piece.stock.find((s) => s.available > 0).size;
+  const res = await costume.post("/api/costumes/attributions").send({ userId: me.id, items: [{ pieceId: piece.id, size }] });
+  assert.equal(res.status, 201);
+  assert.equal(
+    (await costume.post("/api/costumes/attributions").send({ userId: me.id, items: [{ pieceId: piece.id, size }] })).status,
+    409,
+  );
+  const notes = (await membre.get("/api/notifications")).body.notifications;
+  assert.ok(
+    notes.some((n) => n.title.startsWith("Costume de la saison")),
+    "le membre est prévenu",
   );
 
-  const items = suggestion.pieces.map((p) => ({ pieceId: p.id, size: p.suggestedSize }));
-  const res = await costume.post(`/api/costumes/${id}/attributions`).send({ userId: camille.id, items });
-  assert.equal(res.status, 201);
-  assert.equal(res.body.collection.pieces.find((p) => p.id === veste.id).stock.find((s) => s.size === "M").available, 0);
-  const notes = (await membre.get("/api/notifications")).body.notifications;
-  assert.ok(notes.some((n) => n.title.startsWith("Costume Samba")), "le membre est prévenu");
-
-  const again = await costume.post(`/api/costumes/${id}/attributions`).send({ userId: baguette.id, items: [{ pieceId: veste.id, size: "M" }] });
-  assert.equal(again.status, 409, "plus de M disponible");
-  const twice = await costume.post(`/api/costumes/${id}/attributions`).send({ userId: camille.id, items: [{ pieceId: veste.id, size: "L" }] });
-  assert.equal(twice.status, 409, "déjà une veste");
-
-  const list = (await membre.get(`/api/costumes/${id}/attributions`)).body.assignments;
-  assert.equal(list.length, 2);
-  const vesteOut = list.find((a) => a.piece.id === veste.id);
-  assert.equal((await costume.post(`/api/costumes/attributions/${vesteOut.id}/retour`)).status, 200);
-  assert.equal((await costume.post(`/api/costumes/attributions/${vesteOut.id}/retour`)).status, 409);
-  collection = (await costume.get(`/api/costumes/${id}`)).body.collection;
-  assert.equal(collection.pieces.find((p) => p.id === veste.id).available, 3, "la veste rendue revient au stock");
-  assert.equal((await costume.delete(`/api/costumes/${id}`)).status, 409, "collection déjà portée : on la retire");
+  // Tout son pupitre d'un coup : les pièces manquantes, dans la taille de chacun
+  const grid = (await costume.get("/api/costumes/dotations")).body;
+  const group = grid.outfits.find((o) => o.pupitre === again.member.pupitre && o.cut === "femme");
+  assert.ok(group.dressed < group.members);
+  const report = (await costume.post("/api/costumes/dotations/habiller").send({ pupitre: group.pupitre, cut: "femme" })).body;
+  assert.equal(report.members, group.members);
+  assert.ok(
+    report.dressed.some((d) => d.member === again.member.displayName),
+    "ses pièces restantes",
+  );
+  const after = (await costume.get("/api/costumes/dotations")).body.outfits.find(
+    (o) => o.pupitre === group.pupitre && o.cut === "femme",
+  );
+  assert.equal(after.dressed, group.members - report.incomplete.length);
 });
 
 test("un prêt ponctuel, même à l'extérieur, sort les pièces du stock jusqu'à leur retour", async () => {
   const costume = await loginAs("elu_costume");
   const membre = await loginAs("membre");
   const { id } = (await costume.post("/api/costumes").send({ name: "Pirates" })).body.collection;
-  const { collection } = (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Bandeau", part: "accessoire" })).body;
+  const { collection } = (await costume.post(`/api/costumes/${id}/pieces`).send({ name: "Bandeau", part: "haut" })).body;
   const bandeau = collection.pieces[0];
   await costume.put(`/api/costumes/pieces/${bandeau.id}/stock`).send({ sizes: [{ size: "Unique", quantity: 5 }] });
   const event = (await membre.get("/api/events")).body.events[0];
   const dueOn = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
   const loan = { borrowerName: "École de cirque", eventId: event.id, reason: "Spectacle de fin d'année", dueOn };
 
-  assert.equal((await membre.post("/api/costumes/prets").send({ ...loan, items: [{ pieceId: bandeau.id, size: "UNIQUE", quantity: 1 }] })).status, 403);
-  assert.equal((await costume.post("/api/costumes/prets").send({ ...loan, borrowerName: "", items: [{ pieceId: bandeau.id, size: "UNIQUE", quantity: 1 }] })).status, 400);
-  const tooMany = await costume.post("/api/costumes/prets").send({ ...loan, items: [{ pieceId: bandeau.id, size: "unique", quantity: 6 }] });
+  assert.equal(
+    (await membre.post("/api/costumes/prets").send({ ...loan, items: [{ pieceId: bandeau.id, size: "UNIQUE", quantity: 1 }] }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await costume
+        .post("/api/costumes/prets")
+        .send({ ...loan, borrowerName: "", items: [{ pieceId: bandeau.id, size: "UNIQUE", quantity: 1 }] })
+    ).status,
+    400,
+  );
+  const tooMany = await costume
+    .post("/api/costumes/prets")
+    .send({ ...loan, items: [{ pieceId: bandeau.id, size: "unique", quantity: 6 }] });
   assert.equal(tooMany.status, 409);
   assert.match(tooMany.body.error, /5 disponible/);
 
-  const created = await costume.post("/api/costumes/prets").send({ ...loan, items: [{ pieceId: bandeau.id, size: "unique", quantity: 4 }] });
+  const created = await costume
+    .post("/api/costumes/prets")
+    .send({ ...loan, items: [{ pieceId: bandeau.id, size: "unique", quantity: 4 }] });
   assert.equal(created.status, 201);
   assert.equal(created.body.loan.borrower.displayName, "École de cirque");
   assert.equal(created.body.loan.event.id, event.id);
@@ -172,7 +245,10 @@ test("la fiche d'un membre montre ses costumes et ses prêts ; la commission a u
   const president = people.find((m) => m.displayName === "Président");
 
   const mine = (await membre.get(`/api/costumes/membres/${camille.id}`)).body;
-  assert.ok(mine.assignments.some((a) => a.collection.name.startsWith("Costume ")), "tenue de la saison");
+  assert.ok(
+    mine.assignments.some((a) => a.collection.name.startsWith("Costume ")),
+    "tenue de la saison",
+  );
   const his = (await membre.get(`/api/costumes/membres/${president.id}`)).body;
   assert.equal(his.loans.length, 1);
   assert.equal(his.loans[0].overdue, true);
@@ -185,25 +261,22 @@ test("la fiche d'un membre montre ses costumes et ses prêts ; la commission a u
   assert.ok(!overview.without.some((m) => m.id === camille.id));
 });
 
-test("le costume d'une prestation se choisit dans les collections, ou en clair", async () => {
+test("le costume d'une prestation : la dotation d'une saison, ou en clair", async () => {
   const meneur = await loginAs("meneur");
-  const { collections } = (await meneur.get("/api/costumes")).body;
-  const rougeNoir = collections.find((c) => c.name === "Costume 2026");
+  const { seasons } = (await meneur.get("/api/costumes/dotations")).body;
   const startsAt = new Date(Date.now() + 60 * 86400000).toISOString();
   const base = { kind: "prestation", title: "Fête de la musique", startsAt, place: "Vieux port" };
 
-  assert.equal((await meneur.post("/api/events").send({ ...base, costumeTopCollectionId: 999999 })).status, 400);
-  const created = await meneur
-    .post("/api/events")
-    .send({ ...base, costumeTopCollectionId: rougeNoir.id, costumeBottom: "Jean bleu" });
+  assert.equal((await meneur.post("/api/events").send({ ...base, costumeSeasonId: 999999 })).status, 400);
+  const created = await meneur.post("/api/events").send({ ...base, costumeSeasonId: seasons[1].id });
   assert.equal(created.status, 201);
   const event = created.body.event;
-  assert.deepEqual(event.costumeTopCollection, { id: rougeNoir.id, name: "Costume 2026" });
-  assert.equal(event.costumeBottomCollection, null);
-  assert.equal(event.costumeBottom, "Jean bleu");
+  assert.deepEqual(event.costumeSeason, { id: seasons[1].id, label: seasons[1].label });
 
-  const updated = await meneur.patch(`/api/events/${event.id}`).send({ costumeTopCollectionId: null, costumeTop: "T-shirt blanc" });
-  assert.equal(updated.body.event.costumeTopCollection, null);
+  const updated = await meneur
+    .patch(`/api/events/${event.id}`)
+    .send({ costumeSeasonId: null, costumeTop: "T-shirt blanc", costumeBottom: "Jean bleu" });
+  assert.equal(updated.body.event.costumeSeason, null);
   assert.equal(updated.body.event.costumeTop, "T-shirt blanc");
   await meneur.delete(`/api/events/${event.id}`);
 });
