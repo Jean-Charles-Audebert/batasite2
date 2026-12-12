@@ -30,7 +30,13 @@ const VenueRow = ({ venue, onSaved }) => {
           maxLength={200}
         />
       </div>
-      <PositionField id={`venue-${venue.id}-position`} value={form.position} onChange={(position) => setForm({ ...form, position })} />
+      <PositionField
+        id={`venue-${venue.id}-position`}
+        value={form.position}
+        onChange={(position) => setForm({ ...form, position })}
+        query={[form.name, form.address].join(" ")}
+        onPlace={(p) => setForm({ ...form, position: p.position, address: form.address || p.label.slice(0, 200) })}
+      />
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -107,7 +113,13 @@ export const VenuesPage = () => {
             <input id="nv-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} maxLength={200} />
           </div>
         </div>
-        <PositionField id="nv-position" value={form.position} onChange={(position) => setForm({ ...form, position })} />
+        <PositionField
+          id="nv-position"
+          value={form.position}
+          onChange={(position) => setForm({ ...form, position })}
+          query={[form.name, form.address].join(" ")}
+          onPlace={(p) => setForm({ ...form, position: p.position, address: form.address || p.label.slice(0, 200) })}
+        />
         <p className="form-error" role="alert">
           {error}
         </p>

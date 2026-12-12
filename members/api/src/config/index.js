@@ -67,6 +67,9 @@ const config = {
   orgPosition: { lat: Number(process.env.ORG_LATITUDE || 46.16), lon: Number(process.env.ORG_LONGITUDE || -1.15) },
   // Prévisions météo des événements (Open-Meteo) ; vide = désactivées
   weatherUrl: process.env.WEATHER_URL ?? (IS_TEST ? "" : "https://api.open-meteo.com/v1/forecast"),
+  // Recherche d'un lieu sur la carte (Photon / OpenStreetMap) ; vide = désactivée ; pays proposés (codes ISO)
+  geocodeUrl: process.env.GEOCODE_URL ?? (IS_TEST ? "" : "https://photon.komoot.io/api/"),
+  geocodeCountries: process.env.GEOCODE_COUNTRIES || "fr",
 
   // Mois de début de l'exercice comptable (1 à 12) : 10 = du 1er octobre au 30 septembre
   fiscalYearStartMonth: Math.min(12, Math.max(1, Number(process.env.FISCAL_YEAR_START_MONTH || 10))),

@@ -12,6 +12,7 @@ const { responsesOf } = require("../events/responses");
 const { PUPITRES } = require("../lib/pupitres");
 const { pool } = require("../db/pool");
 const venues = require("../events/venues");
+const geocode = require("../events/geocode");
 const { SET_KINDS, SET_KIND_KEYS } = require("../events/sets");
 
 const router = express.Router();
@@ -147,6 +148,16 @@ router.get(
   "/venues",
   handle(async (req, res) => {
     res.json({ venues: await venues.listVenues() });
+  })
+);
+
+// Lieux trouvés sur la carte pour un texte (« piscine de La Rochelle »), à valider par qui crée l'événement
+router.get(
+  "/venues/recherche",
+  canManage,
+  handle(async (req, res) => {
+    const { q } = validate(Joi.object({ q: Joi.string().trim().min(3).max(200).required() }), req.query);
+    res.json({ places: await geocode.search(q) });
   })
 );
 

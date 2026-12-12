@@ -159,7 +159,16 @@ export const EventForm = ({ event, kinds, statuses, onCancel, onSaved }) => {
           </div>
         )}
         {form.venue === OTHER_PLACE && (
-          <PositionField id="ef-position" value={form.position} onChange={(v) => setValue("position", v)} />
+          <PositionField
+            id="ef-position"
+            value={form.position}
+            onChange={(v) => setValue("position", v)}
+            query={form.place}
+            onPlace={(p) => {
+              setValue("place", p.label.slice(0, 200));
+              setValue("position", p.position);
+            }}
+          />
         )}
         {form.kind === "prestation" && (
           <div>

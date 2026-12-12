@@ -223,6 +223,7 @@ export const eventsApi = {
   correctResponse: (id, userId, data) => api("PUT", `/events/${id}/reponses/${userId}`, data),
   setLeaders: (id, leaders) => api("PUT", `/events/${id}/leaders`, { leaders }),
   venues: () => api("GET", "/events/venues"),
+  searchPlaces: (q) => api("GET", `/events/venues/recherche?q=${encodeURIComponent(q)}`),
   createVenue: (data) => api("POST", "/events/venues", data),
   updateVenue: (id, changes) => api("PATCH", `/events/venues/${id}`, changes),
   series: () => api("GET", "/events/series"),

@@ -2580,3 +2580,39 @@ input[type="color"] {
   display: grid;
   gap: 0.4rem;
 }
+
+/* Recherche d'un lieu sur la carte */
+.position-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.position-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.place-results ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.place-result {
+  width: 100%;
+  text-align: left;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.place-result:hover {
+  border-color: var(--red);
+}
