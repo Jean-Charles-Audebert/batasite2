@@ -18,7 +18,7 @@ const CLIENTS = [
       ["Claire Exemple", "Service animation", "06 00 00 00 11"],
       ["Paul Exemple", "Élu à la culture", null],
     ],
-    ["Carnaval de Ville-Exemple", "Inauguration de la médiathèque"],
+    ["Carnaval de Ville-Exemple", "Inauguration de la médiathèque", "Téléthon des écoles"],
   ],
   [
     "association",
@@ -54,7 +54,7 @@ const CLIENTS = [
     "contact@agence-exemple.fr",
     "05 00 00 00 44",
     [],
-    [],
+    ["Festival des cultures du monde"],
   ],
 ];
 

@@ -1,6 +1,7 @@
 /**
  * Démo des devis : un par statut, sur les clients fictifs. Le devis envoyé a une relance en retard,
- * pour montrer la liste « à relancer ».
+ * pour montrer la liste « à relancer ». Celui du Téléthon, accepté et joué, reste à facturer ;
+ * celui du Festival vient d'être envoyé.
  */
 
 // [client, prestation de l'agenda ou null, objet, jours depuis la création, statut, jours avant/après l'envoi, lignes]
@@ -49,6 +50,30 @@ const QUOTES = [
     [
       ["Show percussions (45 min)", 1, 450],
       ["Frais de déplacement (km aller-retour)", 120, 0.4],
+    ],
+  ],
+  [
+    "Mairie de Ville-Exemple",
+    "Téléthon des écoles",
+    "Téléthon des écoles",
+    -40,
+    "accepte",
+    2,
+    [
+      ["Animation percussions (1 h 30)", 1, 220],
+      ["Frais de déplacement (km aller-retour)", 75, 0.4],
+    ],
+  ],
+  [
+    "Agence Événements Exemple",
+    "Festival des cultures du monde",
+    "Festival des cultures du monde",
+    -10,
+    "envoye",
+    2,
+    [
+      ["Deux passages sur scène (2 × 30 min)", 1, 500],
+      ["Frais de déplacement (km aller-retour)", 75, 0.4],
     ],
   ],
 ];

@@ -1,5 +1,5 @@
 /**
- * Démo des défraiements : barème des véhicules et demandes fictives sur la dernière prestation passée (dont la
+ * Démo des défraiements : barème des véhicules et demandes fictives sur le Marché de Noël, prestation passée (dont la
  * distance aller-retour est fixée), dont celles du profil « Membre » (présent à la prestation) avec un ticket de
  * péage fictif. Les km du camion ont été corrigés par la trésorerie. Le cachet de la prestation est encaissé et la
  * demande du camion déjà validée, pour montrer le solde de la prestation. Une demande hors prestation, établie par
@@ -32,7 +32,7 @@ const seedClaims = async (db) => {
   }
   const { rows: events } = await db.query(
     `SELECT id, to_char(starts_at, 'YYYY-MM-DD') AS day FROM events
-      WHERE kind = 'prestation' AND status = 'confirme' AND starts_at < now() ORDER BY starts_at DESC LIMIT 1`,
+      WHERE kind = 'prestation' AND title = 'Marché de Noël'`,
   );
   if (!events.length) return 0;
   const event = events[0];

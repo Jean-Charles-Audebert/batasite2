@@ -21,6 +21,8 @@ const EVENTS = [
   ["membre", "Galette des rois", 27, "19:00", "22:00", "Salle du Parc, Ville-Exemple", "confirme", "Chacun apporte une galette ou de quoi boire. Fève dorée pour le meilleur roulement !"],
   ["membre", "Restau après le Marché de Noël", -12, "18:00", "20:00", "Crêperie du port, La Rochelle", "confirme", "On se retrouve après la presta !"],
   ["prestation", "Marché de Noël", -12, "15:00", "17:00", "Place du Marché, Ville-Exemple", "confirme", null],
+  ["prestation", "Téléthon des écoles", -5, "10:00", "11:30", "Gymnase du Parc, Ville-Exemple", "confirme", "Animation de la matinée sportive des écoles."],
+  ["prestation", "Festival des cultures du monde", 72, "15:00", "19:00", "Jardin public, Ville-Exemple", "a_confirmer", "Deux passages sur la grande scène, si le devis est accepté."],
 ];
 
 // Détails pratiques des prestations (fictifs)
@@ -43,6 +45,8 @@ const DETAILS = {
   },
   "Fête de quartier": { trip_km: 30, meeting_time: "15:30", fee_note: "Selon devis", costume_top: "T-shirt noir", costume_bottom: "Jean", truck: true },
   "Marché de Noël": { fee_amount: 200, costume_top: "Pull de Noël", costume_bottom: "Pantalon noir" },
+  "Téléthon des écoles": { fee_amount: 250, trip_km: 75, meeting_time: "09:15" },
+  "Festival des cultures du monde": { latitude: 46.1567, longitude: -1.1543, fee_note: "Selon devis", meeting_time: "13:30", truck: true },
 };
 
 // Date limite de réponse : [titre, jours à partir d'aujourd'hui]. Celle du Carnaval est assez proche

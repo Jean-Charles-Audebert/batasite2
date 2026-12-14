@@ -1,5 +1,6 @@
 /**
- * Démo des factures : le Marché de Noël, passé, est facturé deux jours après la prestation. Une première facture,
+ * Démo des factures : le Marché de Noël, passé, est facturé deux jours après la prestation (le Téléthon, joué depuis,
+ * reste à facturer depuis son devis). Une première facture,
  * à la mauvaise adresse, a été annulée le lendemain par un avoir ; la facture corrigée la remplace. Le cachet déjà
  * encaissé dans la trésorerie (après seedClaims) devient le paiement de la facture en cours.
  */
@@ -9,7 +10,7 @@ const number = (prefix, n) => `${prefix}-${year}-${String(n).padStart(4, "0")}`;
 const seedInvoices = async (db) => {
   const { rows } = await db.query(
     `SELECT q.* FROM quotes q JOIN events e ON e.id = q.event_id
-      WHERE q.status = 'accepte' AND e.starts_at < now() ORDER BY e.starts_at`,
+      WHERE q.status = 'accepte' AND e.title = 'Marché de Noël'`,
   );
   let n = 0;
   for (const [index, quote] of rows.entries()) {
