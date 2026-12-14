@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { costumesApi } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { CollectionForm } from "./CollectionForm";
+import { AdminBack } from "../admin/AdminBack";
 
 const CollectionCard = ({ c }) => (
   <li>
@@ -42,6 +43,7 @@ export const CostumesPage = () => {
 
   return (
     <section>
+      <AdminBack />
       <div className="page-head">
         <h1>Costumes</h1>
         <div className="head-actions">

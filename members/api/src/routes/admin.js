@@ -62,7 +62,7 @@ const canRead = requireAny("members.read_private", "dues.manage");
 // Tableau de bord : ce qui attend le membre selon ses droits, et les chiffres de la saison
 router.get(
   "/tableau-de-bord",
-  requireAny("members.read_private", "dues.manage", "roles.manage", "seasons.manage"),
+  requireAny("members.read_private", "dues.manage", "roles.manage", "seasons.manage", "instruments.read", "costumes.manage"),
   handle(async (req, res) => res.json(await dashboard(req.member))),
 );
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { notificationsApi } from "../lib/api";
 import { trackPage } from "../lib/activity";
+import { GESTION_PERMISSIONS, inGestion } from "../lib/gestion";
 import { useSession } from "../lib/session";
 import { Avatar } from "./Identity";
 import { Onboarding } from "./Onboarding";
@@ -70,10 +71,10 @@ export const Layout = () => {
           Trombi
         </NavLink>
         <NavLink to="/agenda">Agenda</NavLink>
-        {can("instruments.read") && <NavLink to="/instruments">Instrus</NavLink>}
-        {can("costumes.manage") && <NavLink to="/costumes">Costumes</NavLink>}
-        {["members.read_private", "dues.manage", "roles.manage", "seasons.manage"].some(can) && (
-          <NavLink to="/gestion">Gestion</NavLink>
+        {GESTION_PERMISSIONS.some(can) && (
+          <NavLink to="/gestion" className={() => (inGestion(location.pathname) ? "active" : undefined)}>
+            Gestion
+          </NavLink>
         )}
         <NavLink to="/moi">Profil</NavLink>
       </nav>

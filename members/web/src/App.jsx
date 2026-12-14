@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { SessionProvider, useSession } from "./lib/session";
 import { Layout } from "./components/Layout";
+import { GESTION_PERMISSIONS } from "./lib/gestion";
 import { LoginPage } from "./pages/LoginPage";
 import { DemoPage } from "./pages/DemoPage";
 import { TrombiPage } from "./pages/TrombiPage";
@@ -71,8 +72,7 @@ const RequirePermission = ({ permission, children }) => {
 };
 
 // Accès à l'espace de gestion
-const ADMIN = ["members.read_private", "dues.manage", "roles.manage", "seasons.manage"];
-const adminRoute = (element) => <RequirePermission permission={ADMIN}>{element}</RequirePermission>;
+const adminRoute = (element) => <RequirePermission permission={GESTION_PERMISSIONS}>{element}</RequirePermission>;
 
 export const App = () => (
   <SessionProvider>

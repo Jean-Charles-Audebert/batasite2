@@ -9,6 +9,8 @@ const SPACES = [
   ["/gestion/membres", "Membres", "Fiches, cotisations, invitations", ["members.read_private", "dues.manage"]],
   ["/gestion/tresorerie", "Trésorerie", "Écritures, bilan, défraiements", ["treasury.read"]],
   ["/gestion/tour", "Tour", "Clients, devis, factures", ["tour.read"]],
+  ["/instruments", "Instruments", "Parc, réparations, lumières", ["instruments.read"]],
+  ["/costumes", "Costumes", "Collections, dotations, prêts, suivi", ["costumes.manage"]],
   ["/gestion/saisons", "Saisons", "Saison en cours, archives", ["seasons.manage"]],
   ["/gestion/roles", "Rôles et commissions", "Bureau, commissions, droits", ["roles.manage"]],
   ["/gestion/journal", "Journal", "Modifications, connexions, parcours, erreurs", ["audit.read"]],
