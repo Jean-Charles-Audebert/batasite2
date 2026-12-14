@@ -60,33 +60,37 @@ test("les cookies de session sont HttpOnly et SameSite=Strict", async () => {
 
 const EXPECTED = {
   membre: [],
-  meneur: ["events.manage", "instruments.read", "members.read_private"],
+  meneur: [
+    "costumes.read", "events.manage", "instruments.read", "members.read_private", "tour.read", "treasury.read",
+  ],
   suppleant_instru: [
-    "events.manage", "instruments.manage", "instruments.read", "members.manage", "members.read_private",
+    "costumes.read", "events.manage", "instruments.manage", "instruments.read", "members.manage", "members.read_private",
     "repairs.notify", "roles.manage", "seasons.manage", "tour.read", "treasury.read",
   ],
   elu_instru: [
-    "events.manage", "instruments.manage", "instruments.read", "members.manage", "members.read_private",
+    "costumes.read", "events.manage", "instruments.manage", "instruments.read", "members.manage", "members.read_private",
     "repairs.notify", "roles.manage", "seasons.manage", "tour.read", "treasury.read",
   ],
   elu_tresorerie: [
-    "dues.manage", "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage",
-    "tour.read", "treasury.manage", "treasury.read",
+    "costumes.read", "dues.manage", "events.manage", "instruments.read", "members.manage", "members.read_private",
+    "roles.manage", "seasons.manage", "tour.read", "treasury.manage", "treasury.read",
   ],
   elu_costume: [
-    "costumes.manage", "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage",
-    "seasons.manage", "tour.read", "treasury.read",
+    "costumes.manage", "costumes.read", "events.manage", "instruments.read", "members.manage", "members.read_private",
+    "roles.manage", "seasons.manage", "tour.read", "treasury.read",
   ],
   bureau: [
-    "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage", "tour.read", "treasury.read",
+    "costumes.read", "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage",
+    "seasons.manage", "tour.read", "treasury.read",
   ],
   admin_site: [
-    "audit.read", "costumes.manage", "dues.manage", "events.manage", "instruments.manage", "instruments.read", "members.delete", "members.manage",
-    "members.read_private", "roles.manage", "seasons.manage", "tour.manage", "tour.read", "treasury.manage", "treasury.read",
+    "audit.read", "costumes.manage", "costumes.read", "dues.manage", "events.manage", "instruments.manage",
+    "instruments.read", "members.delete", "members.manage", "members.read_private", "roles.manage", "seasons.manage",
+    "tour.manage", "tour.read", "treasury.manage", "treasury.read",
   ],
   elu_tour: [
-    "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage", "seasons.manage",
-    "tour.manage", "tour.read", "treasury.read",
+    "costumes.read", "events.manage", "instruments.read", "members.manage", "members.read_private", "roles.manage",
+    "seasons.manage", "tour.manage", "tour.read", "treasury.read",
   ],
 };
 

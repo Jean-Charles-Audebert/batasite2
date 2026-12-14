@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { costumesApi } from "../../lib/api";
+import { useSession } from "../../lib/session";
 import { StockChips } from "./PieceRow";
 import { WearersCard } from "./WearersCard";
 
@@ -8,6 +9,7 @@ import { WearersCard } from "./WearersCard";
  * Suivi de la commission Costume : ce qui reste en stock, qui n'a pas de costume cette saison, qui a quoi.
  */
 export const CostumesOverviewPage = () => {
+  const { can } = useSession();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
@@ -69,7 +71,7 @@ export const CostumesOverviewPage = () => {
         </p>
       </div>
 
-      <WearersCard title="Qui a quoi" assignments={data.assignments} canManage onChange={load} />
+      <WearersCard title="Qui a quoi" assignments={data.assignments} canManage={can("costumes.manage")} onChange={load} />
     </section>
   );
 };

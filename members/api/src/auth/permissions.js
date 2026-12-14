@@ -18,6 +18,7 @@ const PERMISSIONS = Object.freeze([
   "instruments.manage",
   "repairs.notify",
   "events.manage",
+  "costumes.read",
   "costumes.manage",
   "treasury.read",
   "treasury.manage",

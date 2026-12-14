@@ -257,8 +257,11 @@ test("tableau de bord : à chacun ce qui l'attend selon ses droits, et les chiff
   assert.ok(treasurer.body.todo.every((t) => t.count > 0 && t.to.startsWith("/")));
 
   const meneur = await keys("meneur");
-  assert.ok(!meneur.todo.includes("claims") && !meneur.figures.includes("balance"), "rien de la trésorerie");
-  assert.ok(!meneur.todo.includes("costumes"));
+  // Le meneur consulte la trésorerie (le solde) sans rien y décider
+  assert.ok(!meneur.todo.includes("claims") && meneur.figures.includes("balance"), "trésorerie en lecture");
+  assert.ok(!meneur.todo.includes("costumes") && !meneur.todo.includes("quotes"));
+  const instru = await keys("elu_instru");
+  assert.ok(instru.todo.includes("repairs") && !instru.todo.includes("claims"), "à traiter : son seul domaine");
   assert.ok((await keys("elu_costume")).todo.includes("costumes"));
   assert.equal((await (await loginAs("membre")).get("/api/admin/tableau-de-bord")).status, 403);
 });

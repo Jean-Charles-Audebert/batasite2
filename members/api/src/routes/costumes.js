@@ -1,7 +1,7 @@
 const express = require("express");
 const Joi = require("joi");
 const { HttpError } = require("../../../../shared/http");
-const { requireAuth, requirePermission } = require("../auth/middleware");
+const { requireAuth, requirePermission, requireAny } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const { imageUpload } = require("../lib/imageUpload");
 const collections = require("../costumes/collections");
@@ -57,7 +57,7 @@ router.get(
 // Suivi de la commission : stock restant de chaque collection en service, qui a quoi, qui n'a rien cette saison
 router.get(
   "/suivi",
-  canManage,
+  requireAny("costumes.read", "costumes.manage"),
   handle(async (req, res) => {
     const inService = (await collections.listCollections()).filter((c) => !c.retired);
     res.json({

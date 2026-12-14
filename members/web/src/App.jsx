@@ -247,7 +247,7 @@ export const App = () => (
           <Route
             path="costumes/suivi"
             element={
-              <RequirePermission permission="costumes.manage">
+              <RequirePermission permission={["costumes.read", "costumes.manage"]}>
                 <CostumesOverviewPage />
               </RequirePermission>
             }

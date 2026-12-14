@@ -14,24 +14,24 @@ const round = (n) => Math.round(Number(n) * 100) / 100;
 const count = async (sql, params = []) => (await pool.query(sql, params)).rows[0].n;
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: config.timeZone });
 
-// À traiter : [permission, clé, libellé (singulier, pluriel), écran, requête du nombre]
+// À traiter, selon ce que le membre peut faire (droit de gestion) : [permission, clé, libellé (singulier, pluriel), écran, requête du nombre]
 const TODO = [
   [
-    "treasury.read",
+    "treasury.manage",
     "claims",
     ["défraiement à décider", "défraiements à décider"],
     "/gestion/tresorerie/defraiements",
     () => count("SELECT count(*)::int AS n FROM expense_claims WHERE status = 'demandee'"),
   ],
   [
-    "tour.read",
+    "tour.manage",
     "quotes",
     ["devis envoyé en attente de réponse", "devis envoyés en attente de réponse"],
     "/gestion/tour/devis?statut=envoye",
     () => count("SELECT count(*)::int AS n FROM quotes WHERE status = 'envoye'"),
   ],
   [
-    "tour.read",
+    "tour.manage",
     "invoices",
     ["facture échue", "factures échues"],
     "/gestion/tour/factures",
@@ -44,7 +44,7 @@ const TODO = [
       ),
   ],
   [
-    "instruments.read",
+    "instruments.manage",
     "repairs",
     ["réparation en cours", "réparations en cours"],
     "/reparations",

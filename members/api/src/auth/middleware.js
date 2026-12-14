@@ -37,4 +37,10 @@ const requirePermission = (permission) => (req, res, next) => {
   next();
 };
 
-module.exports = { requireAuth, requirePermission };
+// Exige au moins une des permissions (après requireAuth)
+const requireAny =
+  (...permissions) =>
+  (req, res, next) =>
+    permissions.some((p) => hasPermission(req.member, p)) ? next() : next(new HttpError(403, "Accès non autorisé"));
+
+module.exports = { requireAuth, requirePermission, requireAny };

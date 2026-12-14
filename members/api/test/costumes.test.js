@@ -277,3 +277,12 @@ test("le costume d'une prestation : costume de pupitre, ou en clair", async () =
   assert.equal(updated.body.event.costumeTop, "T-shirt blanc");
   await meneur.delete(`/api/events/${event.id}`);
 });
+
+test("suivi des costumes : consulté par tout le bureau et les meneurs, en lecture seule", async () => {
+  for (const persona of ["elu_instru", "meneur", "bureau"]) {
+    const agent = await loginAs(persona);
+    assert.equal((await agent.get("/api/costumes/suivi")).status, 200, persona);
+    assert.equal((await agent.post("/api/costumes").send({ name: "Essai" })).status, 403, `${persona} ne gère pas`);
+  }
+  assert.equal((await (await loginAs("membre")).get("/api/costumes/suivi")).status, 403);
+});

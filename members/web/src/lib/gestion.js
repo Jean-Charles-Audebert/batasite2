@@ -5,7 +5,10 @@ export const GESTION_PERMISSIONS = [
   "roles.manage",
   "seasons.manage",
   "instruments.read",
+  "costumes.read",
   "costumes.manage",
+  "treasury.read",
+  "tour.read",
 ];
 
 // Espaces rangés sous Gestion, bien qu'à leur propre adresse : l'onglet Gestion reste actif

@@ -1,8 +1,7 @@
 const express = require("express");
 const Joi = require("joi");
 const { HttpError } = require("../../../../shared/http");
-const { requireAuth } = require("../auth/middleware");
-const { hasPermission } = require("../auth/permissions");
+const { requireAuth, requireAny } = require("../auth/middleware");
 const members = require("../admin/members");
 const membersCsv = require("../admin/membersCsv");
 const { PUPITRE_KEYS } = require("../lib/pupitres");
@@ -14,11 +13,18 @@ const { dashboard } = require("../admin/dashboard");
 const router = express.Router();
 router.use(requireAuth);
 
-// Au moins une des permissions
-const requireAny =
-  (...permissions) =>
-  (req, res, next) =>
-    permissions.some((p) => hasPermission(req.member, p)) ? next() : next(new HttpError(403, "Accès non autorisé"));
+// Accès à l'espace de gestion (tableau de bord) : l'un de ces droits suffit
+const GESTION_PERMISSIONS = [
+  "members.read_private",
+  "dues.manage",
+  "roles.manage",
+  "seasons.manage",
+  "instruments.read",
+  "costumes.read",
+  "costumes.manage",
+  "treasury.read",
+  "tour.read",
+];
 
 const handle = (fn) => async (req, res, next) => {
   try {
@@ -62,7 +68,7 @@ const canRead = requireAny("members.read_private", "dues.manage");
 // Tableau de bord : ce qui attend le membre selon ses droits, et les chiffres de la saison
 router.get(
   "/tableau-de-bord",
-  requireAny("members.read_private", "dues.manage", "roles.manage", "seasons.manage", "instruments.read", "costumes.manage"),
+  requireAny(...GESTION_PERMISSIONS),
   handle(async (req, res) => res.json(await dashboard(req.member))),
 );
 

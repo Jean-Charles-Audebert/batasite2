@@ -47,7 +47,7 @@ export const CostumesPage = () => {
       <div className="page-head">
         <h1>Costumes</h1>
         <div className="head-actions">
-          {can("costumes.manage") && (
+          {(can("costumes.read") || can("costumes.manage")) && (
             <Link to="/costumes/suivi" className="btn btn-secondary">
               Suivi
             </Link>
