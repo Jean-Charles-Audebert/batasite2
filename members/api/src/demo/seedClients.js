@@ -18,7 +18,7 @@ const CLIENTS = [
       ["Claire Exemple", "Service animation", "06 00 00 00 11"],
       ["Paul Exemple", "Élu à la culture", null],
     ],
-    ["Carnaval de Ville-Exemple", "Inauguration de la médiathèque", "Téléthon des écoles"],
+    ["Carnaval de Ville-Exemple", "Inauguration de la médiathèque", "Téléthon des écoles", "Fête du nautisme"],
   ],
   [
     "association",

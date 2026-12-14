@@ -2,6 +2,7 @@
  * Report de la décision d'un devis dans l'agenda :
  *  - accepté : la prestation rattachée est confirmée (client, organisateur et cachet complétés s'ils manquent) ;
  *    sans prestation, elle est créée, confirmée, à la date prévue du devis (14 h, à ajuster) et les membres sont prévenus ;
+ *    elle reste « à compléter » pour le bureau jusqu'à sa première modification dans l'agenda ;
  *  - refusé : une prestation encore « à confirmer » passe « sans suite » ;
  *  - décision annulée : la prestation retrouve son statut d'avant, sauf si quelqu'un l'a changé entre-temps
  *    (une prestation créée par l'acceptation est gardée, « à confirmer » : des membres ont pu y répondre).
@@ -26,8 +27,9 @@ const setEventStatus = async (db, eventId, status, actor) => {
 const createPrestation = async (db, quote, total, actor) => {
   if (!quote.event_day) throw new HttpError(400, "Indiquez la date prévue de la prestation : elle sera ajoutée à l'agenda");
   const { rows } = await db.query(
-    `INSERT INTO events (kind, title, starts_at, place, status, client_id, client_contact_id, fee_amount, created_by)
-     VALUES ('prestation', $1, ($2::date + $3::time) AT TIME ZONE $4, $5, 'confirme', $6, $7, $8, $9) RETURNING id`,
+    `INSERT INTO events (kind, title, starts_at, place, status, client_id, client_contact_id, fee_amount, created_by,
+                         details_pending)
+     VALUES ('prestation', $1, ($2::date + $3::time) AT TIME ZONE $4, $5, 'confirme', $6, $7, $8, $9, true) RETURNING id`,
     [
       quote.title,
       quote.event_day,

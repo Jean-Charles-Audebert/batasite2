@@ -14,7 +14,8 @@ const round = (n) => Math.round(Number(n) * 100) / 100;
 const count = async (sql, params = []) => (await pool.query(sql, params)).rows[0].n;
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: config.timeZone });
 
-// À traiter, selon ce que le membre peut faire (droit de gestion) : [permission, clé, libellé (singulier, pluriel), écran, requête du nombre]
+// À traiter, selon ce que le membre peut faire (droit de gestion) : [permission, clé, libellé (singulier, pluriel), écran,
+// requête du nombre (ou { count, to } pour un écran plus précis)]
 const TODO = [
   [
     "treasury.manage",
@@ -77,6 +78,20 @@ const TODO = [
     () =>
       count("SELECT count(*)::int AS n FROM events WHERE kind = 'prestation' AND status = 'a_confirmer' AND starts_at > now()"),
   ],
+  [
+    "events.manage",
+    "details",
+    ["prestation créée depuis un devis, à compléter", "prestations créées depuis un devis, à compléter"],
+    "/agenda",
+    // Une seule : le lien ouvre directement sa fiche
+    async () => {
+      const { rows } = await pool.query(
+        `SELECT id FROM events WHERE kind = 'prestation' AND details_pending AND status <> 'annule' AND starts_at > now()
+          ORDER BY starts_at`,
+      );
+      return { count: rows.length, to: rows.length === 1 ? `/agenda/${rows[0].id}` : null };
+    },
+  ],
 ];
 
 // Chiffres de l'exercice comptable en cours
@@ -99,8 +114,9 @@ const dashboard = async (member) => {
   const can = (permission) => hasPermission(member, permission);
   const todo = [];
   for (const [permission, key, [one, many], to, query] of TODO.filter(([permission]) => can(permission))) {
-    const n = await query();
-    if (n > 0) todo.push({ key, count: n, label: n > 1 ? many : one, to });
+    const result = await query();
+    const n = typeof result === "number" ? result : result.count;
+    if (n > 0) todo.push({ key, count: n, label: n > 1 ? many : one, to: result.to || to });
   }
 
   const stats = await seasonStats();

@@ -1,7 +1,7 @@
 /**
  * Démo des devis : un par statut, sur les clients fictifs. Le devis envoyé a une relance en retard,
  * pour montrer la liste « à relancer ». Celui du Téléthon, accepté et joué, reste à facturer ;
- * celui du Festival vient d'être envoyé.
+ * celui du Festival vient d'être envoyé ; celui de la Fête du nautisme, accepté, a créé sa prestation (à compléter).
  */
 
 // [client, prestation de l'agenda ou null, objet, jours depuis la création, statut, jours avant/après l'envoi, lignes]
@@ -76,6 +76,7 @@ const QUOTES = [
       ["Frais de déplacement (km aller-retour)", 75, 0.4],
     ],
   ],
+  ["Mairie de Ville-Exemple", "Fête du nautisme", "Fête du nautisme", -14, "accepte", 2, [["Déambulation sur le port (1 h 30)", 1, 300]]],
 ];
 
 // Coordonnées fictives de l'association, pour l'en-tête et le pied de page des devis

@@ -90,6 +90,7 @@ const toEvent = (row) => ({
   feeAmount: row.fee_amount === null ? null : Number(row.fee_amount),
   tripKm: row.trip_km === null ? null : Number(row.trip_km),
   feeNote: row.fee_note,
+  detailsPending: row.details_pending,
   costumeTop: row.costume_top,
   costumeBottom: row.costume_bottom,
   // Costume de pupitre : chacun porte la dotation de son pupitre
@@ -265,7 +266,8 @@ const updateEvent = (id, input, actor) =>
     const keys = Object.keys(COLUMNS).filter((k) => k in changes);
     if (keys.length) {
       await db.query(
-        `UPDATE events SET ${keys.map((k, i) => `${COLUMNS[k]} = $${i + 2}`).join(", ")}, updated_at = now() WHERE id = $1`,
+        `UPDATE events SET ${keys.map((k, i) => `${COLUMNS[k]} = $${i + 2}`).join(", ")}, details_pending = false,
+                updated_at = now() WHERE id = $1`,
         [id, ...keys.map((k) => changes[k])]
       );
     }

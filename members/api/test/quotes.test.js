@@ -205,3 +205,34 @@ test("décision reportée dans l'agenda : confirmée, créée, sans suite ; annu
   res = await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "envoye" });
   assert.deepEqual([res.body.event.id, res.body.event.status], [event.id, "a_confirmer"], "prestation gardée, à confirmer");
 });
+
+test("prestation créée depuis un devis : « à compléter » pour le bureau jusqu'à sa première modification", async () => {
+  const tour = await loginAs("elu_tour");
+  const mairie = (await tour.get("/api/tour/clients?q=mairie")).body.clients[0];
+  const quote = (
+    await tour.post("/api/tour/devis").send({
+      clientId: mairie.id,
+      contactId: mairie.contact.id,
+      title: "Fête des voiles",
+      eventDay: "2027-08-20",
+      place: "Quai Exemple",
+      lines: [{ label: "Déambulation", quantity: 1, unitPrice: 250 }],
+    })
+  ).body;
+  await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "envoye" });
+  const eventId = (await tour.put(`/api/tour/devis/${quote.id}/statut`).send({ status: "accepte" })).body.event.id;
+
+  const bureau = await loginAs("bureau");
+  assert.equal((await bureau.get(`/api/events/${eventId}`)).body.event.detailsPending, true);
+  const details = async () => (await bureau.get("/api/admin/tableau-de-bord")).body.todo.find((t) => t.key === "details");
+  const before = await details();
+  assert.ok(before.count >= 2 && before.to === "/agenda", "celle de la démo et celle-ci : la liste de l'agenda");
+  assert.equal((await bureau.patch(`/api/events/${eventId}`).send({ meetingTime: "13:30" })).status, 200);
+  assert.equal((await bureau.get(`/api/events/${eventId}`)).body.event.detailsPending, false);
+  assert.equal((await details()).count, before.count - 1);
+
+  // Une seule restante : le lien ouvre sa fiche
+  await pool.query("UPDATE events SET details_pending = (title = 'Fête du nautisme')");
+  const id = (await pool.query("SELECT id FROM events WHERE title = 'Fête du nautisme'")).rows[0].id;
+  assert.equal((await details()).to, `/agenda/${id}`);
+});

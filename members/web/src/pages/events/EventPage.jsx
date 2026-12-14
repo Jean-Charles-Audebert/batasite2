@@ -88,6 +88,15 @@ export const EventPage = () => {
         <p className="muted">{kindLabel}</p>
       </header>
 
+      {canManage && e.detailsPending && !editing && (
+        <div className="notice">
+          Créée depuis un devis accepté : l&apos;heure (14 h par défaut) et les détails pratiques sont à compléter.{" "}
+          <button type="button" className="btn btn-primary btn-small" onClick={() => setEditing("infos")} disabled={busy}>
+            Compléter
+          </button>
+        </div>
+      )}
+
       {error && (
         <p className="form-error" role="alert">
           {error}
