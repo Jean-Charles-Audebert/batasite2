@@ -76,7 +76,6 @@ export const Layout = () => {
             Gestion
           </NavLink>
         )}
-        <NavLink to="/moi">Profil</NavLink>
       </nav>
     </div>
   );

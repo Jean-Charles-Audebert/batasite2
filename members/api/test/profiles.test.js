@@ -165,3 +165,15 @@ test("modifier son profil : visibilité et valeurs, avec validation", async () =
   const injection = await agent.patch("/api/members/me").send({ status: "supprime", email: "x@y.z" });
   assert.equal(injection.status, 400, "champs non modifiables refusés");
 });
+
+test("aperçu de sa fiche : ce que voit un membre sans responsabilité, et seulement pour soi", async () => {
+  const bureau = await loginAs("bureau");
+  const me = (await bureau.get("/api/auth/me")).body.member;
+  const own = (await bureau.get(`/api/members/${me.id}`)).body.profile;
+  const preview = (await bureau.get(`/api/members/${me.id}?apercu=1`)).body.profile;
+  assert.deepEqual([own.isMe, own.membership !== undefined], [true, true]);
+  assert.deepEqual([preview.preview, preview.isMe, "membership" in preview, "preferences" in preview], [true, false, false, false]);
+  assert.ok(Object.values(preview.fields).every((f) => f.public), "aucun champ masqué");
+  const other = (await bureau.get(`/api/members/${me.id + 1}?apercu=1`)).body.profile;
+  assert.equal(other.preview, undefined, "pas d'aperçu sur la fiche d'un autre");
+});

@@ -164,7 +164,7 @@ export const MyProfilePage = () => {
           {profile.firstName} {profile.lastName}
         </p>
         <MemberBadges member={profile} />
-        <Link to={`/membres/${profile.id}`} className="small">
+        <Link to={`/membres/${profile.id}?apercu=1`} className="small">
           Voir mon profil comme les autres membres le voient
         </Link>
       </header>

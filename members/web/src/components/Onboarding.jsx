@@ -41,7 +41,7 @@ export const Onboarding = () => {
           </li>
           <li>
             <strong>Vos coordonnées et tailles de costume</strong> sont visibles par les membres, sauf si vous les
-            masquez : chaque information a sa case dans « Profil ». Masquées, elles restent visibles par les
+            masquez : chaque information a sa case dans votre profil (votre photo, en haut). Masquées, elles restent visibles par les
             responsables (bureau, meneurs).
           </li>
           <li>

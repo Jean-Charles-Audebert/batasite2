@@ -103,7 +103,7 @@ export const demoApi = {
 
 export const membersApi = {
   trombinoscope: () => api("GET", "/members"),
-  profile: (id) => api("GET", `/members/${id}`),
+  profile: (id, preview = false) => api("GET", `/members/${id}${preview ? "?apercu=1" : ""}`),
   // Hors ligne : le profil affiché reste celui saisi, envoyé au retour du réseau
   updateMe: (changes, current) =>
     deferrable("PATCH", "/members/me", changes, { label: "Modification du profil", offline: () => ({ profile: current }) }),

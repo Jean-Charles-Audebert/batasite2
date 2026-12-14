@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSession } from "../lib/session";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { lightsApi, membersApi } from "../lib/api";
 import { formatBirthday } from "../lib/dates";
 import { Avatar, MemberBadges } from "../components/Identity";
@@ -26,13 +26,16 @@ export const MemberPage = () => {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
   const [lights, setLights] = useState(null);
-  const { can } = useSession();
+  // Aperçu de sa propre fiche : aucun droit de responsable ne s'applique
+  const preview = useSearchParams()[0].get("apercu") === "1";
+  const session = useSession();
+  const can = preview ? () => false : session.can;
   const seesLights = can("instruments.read");
 
   useEffect(() => {
     let cancelled = false;
     membersApi
-      .profile(id)
+      .profile(id, preview)
       .then((d) => {
         if (cancelled) return;
         setProfile(d.profile);
@@ -48,7 +51,7 @@ export const MemberPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [id, seesLights]);
+  }, [id, preview, seesLights]);
 
   if (error) return <p className="form-error">{error}</p>;
   if (!profile) return <p className="muted" role="status">Chargement…</p>;
@@ -60,9 +63,18 @@ export const MemberPage = () => {
 
   return (
     <article className="profile">
-      <Link to="/" className="back-link">
-        ← Trombinoscope
-      </Link>
+      {p.preview ? (
+        <>
+          <Link to="/moi" className="back-link">
+            ← Mon profil
+          </Link>
+          <p className="notice">Aperçu : votre fiche telle que la voient les autres membres.</p>
+        </>
+      ) : (
+        <Link to="/" className="back-link">
+          ← Trombinoscope
+        </Link>
+      )}
 
       <header className="profile-head">
         <Avatar member={p} size={148} />

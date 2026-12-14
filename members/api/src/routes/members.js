@@ -143,14 +143,18 @@ router.delete("/me/avatar", async (req, res, next) => {
 });
 
 // ------------------------------------------------------------------ Fiche d'un membre
-// GET /api/members/:id
+// Un membre sans responsabilité : ce que voit « tout le monde »
+const ORDINARY_MEMBER = { id: 0, permissions: [], isSuperAdmin: false };
+
+// GET /api/members/:id ; ?apercu=1 sur sa propre fiche : la fiche telle que la voit un membre sans responsabilité
 router.get("/:id", async (req, res, next) => {
   try {
     const id = Number.parseInt(req.params.id, 10);
     if (!Number.isInteger(id) || String(id) !== req.params.id) throw new HttpError(404, "Membre introuvable");
-    const profile = await getProfile(id, req.member);
+    const preview = req.query.apercu === "1" && id === req.member.id;
+    const profile = await getProfile(id, preview ? ORDINARY_MEMBER : req.member);
     if (!profile) throw new HttpError(404, "Membre introuvable");
-    res.json({ profile });
+    res.json({ profile: preview ? { ...profile, preview } : profile });
   } catch (err) {
     next(err);
   }
