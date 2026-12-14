@@ -286,6 +286,7 @@ export const adminApi = {
   members: (status = "actif") => api("GET", `/admin/members?status=${status}`),
   member: (id) => api("GET", `/admin/members/${id}`),
   auditLog: (filters) => api("GET", `/admin/journal?${toQuery(filters)}`),
+  activity: (filters) => api("GET", `/admin/activite?${toQuery(filters)}`),
   create: (data) => api("POST", "/admin/members", data),
   update: (id, changes) => api("PATCH", `/admin/members/${id}`, changes),
   invite: (id) => api("POST", `/admin/members/${id}/invite`),
@@ -307,6 +308,12 @@ export const adminApi = {
   deleteRole: (key) => api("DELETE", `/admin/roles/${key}`),
   setCommission: (key, userId, level) => api("PUT", `/admin/commissions/${key}/members/${userId}`, { level }),
   removeCommission: (key, userId) => api("DELETE", `/admin/commissions/${key}/members/${userId}`),
+};
+
+// Journal d'activité : pages vues et erreurs du navigateur
+export const activityApi = {
+  page: (path) => request("POST", "/activite/page", { path }),
+  error: (data) => request("POST", "/activite/erreur", data),
 };
 
 export const healthApi = () => send("GET", "/health").then(parse);

@@ -86,4 +86,4 @@ const listDomains = async () => {
   return rows.map((r) => r.domain);
 };
 
-module.exports = { listAudit, listDomains };
+module.exports = { listAudit, listDomains, person, userColumns };

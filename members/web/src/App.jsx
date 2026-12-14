@@ -20,6 +20,7 @@ import { DashboardPage } from "./pages/admin/DashboardPage";
 import { AdminMemberPage } from "./pages/admin/AdminMemberPage";
 import { SeasonsPage } from "./pages/admin/SeasonsPage";
 import { AuditLogPage } from "./pages/admin/AuditLogPage";
+import { ActivityPage } from "./pages/admin/ActivityPage";
 import { RolesPage } from "./pages/admin/RolesPage";
 import { ActivatePage, ForgotPage } from "./pages/AccountPages";
 import { AgendaPage } from "./pages/events/AgendaPage";
@@ -104,6 +105,14 @@ export const App = () => (
             element={
               <RequirePermission permission="audit.read">
                 <AuditLogPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="gestion/journal/:view"
+            element={
+              <RequirePermission permission="audit.read">
+                <ActivityPage />
               </RequirePermission>
             }
           />

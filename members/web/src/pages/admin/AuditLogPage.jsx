@@ -3,10 +3,8 @@ import { Link } from "react-router";
 import { Avatar } from "../../components/Identity";
 import { adminApi } from "../../lib/api";
 import { AdminBack } from "./AdminBack";
-import { ACTIONS, DOMAINS, readableDetails, targetLink } from "./auditLabels";
-
-const when = (at) =>
-  new Date(at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+import { ACTIONS, DOMAINS, readableDetails, targetLink, when } from "./auditLabels";
+import { JournalNav } from "./JournalNav";
 
 const Target = ({ target }) => {
   if (!target) return null;
@@ -74,7 +72,8 @@ export const AuditLogPage = () => {
   return (
     <section>
       <AdminBack />
-      <h1>Journal des modifications</h1>
+      <h1>Journal</h1>
+      <JournalNav />
       <div className="filters">
         <label htmlFor="audit-domain">Domaine</label>
         <select id="audit-domain" value={domain} onChange={(e) => setDomain(e.target.value)}>

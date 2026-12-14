@@ -10,6 +10,7 @@ const { loginLimiter, forgotLimiter, tokenLimiter } = require("../lib/rateLimit"
 const { hashToken } = require("../../../../shared/tokens");
 const { withTransaction } = require("../db/pool");
 const { audit } = require("../lib/audit");
+const { recordLogin, recordFailedLogin } = require("../activity/log");
 
 const router = express.Router();
 
@@ -44,10 +45,15 @@ router.post("/login", loginLimiter, async (req, res, next) => {
     } catch {
       ok = false;
     }
-    if (!user || !ok || user.status !== "actif") throw new HttpError(401, "Identifiants invalides");
+    if (!user || !ok || user.status !== "actif") {
+      const reason = !user ? "adresse inconnue" : !ok ? "mot de passe incorrect" : "compte inactif";
+      await recordFailedLogin(req, user?.id ?? null, reason);
+      throw new HttpError(401, "Identifiants invalides");
+    }
 
     const member = await loadMemberContext(user.id);
     startSession(res, member);
+    await recordLogin(req, member, "mot de passe");
     res.json({ member: publicMember(member) });
   } catch (err) {
     next(err);
@@ -125,6 +131,7 @@ router.post("/activate", tokenLimiter, async (req, res, next) => {
     });
     const member = await loadMemberContext(userId);
     startSession(res, member);
+    await recordLogin(req, member, "lien d'activation");
     res.json({ member: publicMember(member) });
   } catch (err) {
     next(err);

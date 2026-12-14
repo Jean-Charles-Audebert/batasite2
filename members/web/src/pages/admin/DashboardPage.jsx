@@ -11,7 +11,7 @@ const SPACES = [
   ["/gestion/tour", "Tour", "Clients, devis, factures", ["tour.read"]],
   ["/gestion/saisons", "Saisons", "Saison en cours, archives", ["seasons.manage"]],
   ["/gestion/roles", "Rôles et commissions", "Bureau, commissions, droits", ["roles.manage"]],
-  ["/gestion/journal", "Journal", "Historique des modifications", ["audit.read"]],
+  ["/gestion/journal", "Journal", "Modifications, connexions, parcours, erreurs", ["audit.read"]],
 ];
 
 const valueOf = (figure) => (figure.unit === "euros" ? euros(figure.value) : figure.value.toLocaleString("fr-FR"));

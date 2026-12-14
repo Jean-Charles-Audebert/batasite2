@@ -2556,6 +2556,18 @@ input[type="color"] {
   cursor: pointer;
 }
 
+.audit-failed {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.audit-error {
+  display: block;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
 /* Dotations de costumes */
 .outfit-list {
   list-style: none;

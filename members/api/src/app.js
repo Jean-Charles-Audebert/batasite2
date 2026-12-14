@@ -13,6 +13,8 @@ const { router: repairsRouter } = require("./routes/repairs");
 const { router: notificationsRouter } = require("./routes/notifications");
 const { router: lightsRouter } = require("./routes/lights");
 const { router: adminRouter } = require("./routes/admin");
+const { router: activityRouter } = require("./routes/activity");
+const { recordServerErrors } = require("./activity/log");
 const { router: eventsRouter } = require("./routes/events");
 const { router: eventSeriesRouter } = require("./routes/eventSeries");
 const { router: calendarRouter } = require("./routes/calendar");
@@ -52,6 +54,7 @@ const createApp = () => {
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/lights", lightsRouter);
   app.use("/api/admin", adminRouter);
+  app.use("/api/activite", activityRouter);
   app.use("/api/calendrier", calendarRouter);
   app.use("/api/push", pushRouter);
   app.use("/api/costumes/prets", costumeLoansRouter);
@@ -69,6 +72,7 @@ const createApp = () => {
   if (config.demo.enabled) app.use("/api/demo", demoRouter);
 
   app.use("/api", (req, res, next) => next(new HttpError(404, "Ressource introuvable")));
+  app.use(recordServerErrors);
   app.use(errorHandler(config.IS_PRODUCTION));
   return app;
 };

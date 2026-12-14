@@ -75,6 +75,8 @@ const config = {
   fiscalYearStartMonth: Math.min(12, Math.max(1, Number(process.env.FISCAL_YEAR_START_MONTH || 10))),
   // Jours après leur date au bout desquels les événements proposés par les membres sont effacés
   memberEventRetentionDays: Number(process.env.MEMBER_EVENT_RETENTION_DAYS || 28),
+  // Jours de conservation du journal d'activité (connexions, pages vues, erreurs)
+  activityRetentionDays: Number(process.env.ACTIVITY_RETENTION_DAYS || 90),
   // Nombre de jours avant une prestation à partir duquel les membres ne modifient plus leur réponse
   responseLockDays: Number(process.env.RESPONSE_LOCK_DAYS || 14),
   trustProxy: process.env.TRUST_PROXY !== undefined ? Number(process.env.TRUST_PROXY) : IS_PRODUCTION ? 2 : 0,

@@ -18,6 +18,7 @@ const { seedClaims } = require("./seedClaims");
 const { seedClients } = require("./seedClients");
 const { seedQuotes } = require("./seedQuotes");
 const { seedAudit } = require("./seedAudit");
+const { seedActivity } = require("./seedActivity");
 const { seedInvoices, payDemoInvoices } = require("./seedInvoices");
 const { seedCostumes, seedAssignments, seedLoans, seedEventCostumes, svgCostume } = require("./seedCostumes");
 
@@ -193,7 +194,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
   await withTransaction(async (db) => {
     // Remise à zéro des données (les tables de référence rôles/commissions sont conservées)
     await db.query(`
-      TRUNCATE audit_log, clients, costume_collections, treasury_entries, treasury_categories, outbox_emails, notifications, repair_requests, light_loans, light_equipment, event_reminders, event_guests, event_responses, events, event_series, venues,
+      TRUNCATE audit_log, activity_log, clients, costume_collections, treasury_entries, treasury_categories, outbox_emails, notifications, repair_requests, light_loans, light_equipment, event_reminders, event_guests, event_responses, events, event_series, venues,
                instrument_assignments, instruments,
                user_commissions, user_roles, memberships, seasons, users RESTART IDENTITY CASCADE
     `);
@@ -483,6 +484,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     log(`✓ Démo : ${await payDemoInvoices(db)} paiement(s) de facture`);
     log(`✓ Démo : ${costumes.length} collections de costumes, ${await seedAssignments(db, rand)} pièces attribuées, ${await seedLoans(db)} prêts`);
     log(`✓ Démo : ${await seedAudit(db)} lignes au journal des modifications`);
+    log(`✓ Démo : ${await seedActivity(db)} lignes au journal d'activité`);
 
     log(`✓ Démo : ${members.length} membres fictifs, 2 saisons (2026-2027 en cours), ${PERSONA_MEMBERS.length} profils de démonstration`);
   });

@@ -8,6 +8,7 @@ const membersCsv = require("../admin/membersCsv");
 const { PUPITRE_KEYS } = require("../lib/pupitres");
 const organisation = require("../admin/organisation");
 const auditLog = require("../admin/auditLog");
+const activityLog = require("../activity/read");
 const { dashboard } = require("../admin/dashboard");
 
 const router = express.Router();
@@ -331,6 +332,21 @@ router.get(
       auditLog.listDomains(),
     ]);
     res.json({ ...page, domains });
+  }),
+);
+
+// Journal d'activité : connexions, parcours (pages vues) ou erreurs (admin du site)
+const activitySchema = Joi.object({
+  vue: Joi.string().valid(...activityLog.VIEWS).required(),
+  membre: Joi.number().integer().positive(),
+  avant: Joi.number().integer().positive(),
+});
+router.get(
+  "/activite",
+  requireAny("audit.read"),
+  handle(async (req, res) => {
+    const q = validate(activitySchema, req.query);
+    res.json(await activityLog.listActivity({ view: q.vue, userId: q.membre, before: q.avant }));
   }),
 );
 

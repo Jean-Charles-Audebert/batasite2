@@ -13,6 +13,7 @@ const { loadMemberContext } = require("../auth/permissions");
 const { startSession } = require("../auth/session");
 const { demoLimiter } = require("../lib/rateLimit");
 const { publicMember } = require("./auth");
+const { recordLogin } = require("../activity/log");
 
 const router = express.Router();
 
@@ -42,6 +43,7 @@ router.post("/login", demoLimiter, async (req, res, next) => {
 
     const member = await loadMemberContext(rows[0].id);
     startSession(res, member);
+    await recordLogin(req, member, "démo");
     res.json({ member: publicMember(member) });
   } catch (err) {
     next(err);

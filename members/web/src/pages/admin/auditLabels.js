@@ -134,3 +134,7 @@ export const readableDetails = (details, targetNamed) =>
     .filter(([key]) => !(targetNamed && key === "number"))
     .map(([key, value]) => `${DETAIL_LABELS[key]} : ${value}`)
     .join(" · ");
+
+// Date et heure d'une ligne de journal
+export const when = (at) =>
+  new Date(at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

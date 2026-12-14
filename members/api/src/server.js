@@ -5,6 +5,7 @@ const { createApp } = require("./app");
 const { startEmailScheduler } = require("./notifications/service");
 const { startReminderScheduler } = require("./events/notifications");
 const { startCleanupScheduler } = require("./events/cleanup");
+const { startActivityCleanup } = require("./activity/retention");
 
 const start = async () => {
   try {
@@ -21,6 +22,7 @@ const start = async () => {
     startEmailScheduler();
     startReminderScheduler();
     startCleanupScheduler();
+    startActivityCleanup();
 
     createApp().listen(config.port, () => {
       console.log(`✓ API membres sur le port ${config.port}${config.demo.enabled ? " (mode démo)" : ""}`);

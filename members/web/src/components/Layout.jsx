@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { notificationsApi } from "../lib/api";
+import { trackPage } from "../lib/activity";
 import { useSession } from "../lib/session";
 import { Avatar } from "./Identity";
 import { Onboarding } from "./Onboarding";
@@ -25,6 +26,7 @@ export const Layout = () => {
   useEffect(() => {
     refreshUnread();
   }, [location.pathname, refreshUnread]);
+  useEffect(() => trackPage(location.pathname), [location.pathname]);
   useEffect(() => {
     const timer = setInterval(refreshUnread, 60000);
     return () => clearInterval(timer);
