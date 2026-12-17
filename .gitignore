@@ -31,3 +31,6 @@ pnpm-debug.log*
 *.sw?
 
 docs/
+
+# Ancienne appli membres (devenue Tutti) : reste local des données de reprise de Batala, jamais versionné
+members/

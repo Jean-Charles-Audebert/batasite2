@@ -74,32 +74,10 @@ Ces sauvegardes restent sur le VPS : pour se protéger d'une panne du serveur, e
 Pour toute question contactez l'équipe Batala La Rochelle via le site officiel.
 Pour toute question liée au code ou au développement, contactez-moi.
 
-## Application membres (prototype)
-Code isolé du site vitrine :
-- `members/api` : API Express, conteneur et utilisateur PostgreSQL dédiés ;
-- `members/web` : PWA React ;
-- `shared/` : briques techniques communes sans dépendance.
+## Application membres
+L'application membres est devenue **Tutti**, produit de CaixaDev, dans son propre dépôt (`caixadev-dev/tutti`).
+Batala y est une organisation comme les autres (préréglage `batala`) ; ses instances sont décrites dans le dépôt Tutti :
+`proto-members.batala-lr.com` (démo privée, suit `develop`) et `members.batala-lr.com`.
 
-La conception est dans `docs/app-membres/conception.md` et le déploiement du prototype dans `docs/app-membres/deploiement-proto.md`.
-
-Développement local :
-```bash
-cd members/api && cp .env.example .env.local   # puis adapter (base « members », utilisateur « members_app »)
-npm install && npm run dev                        # http://localhost:5100, données de démo créées au premier démarrage
-cd members/web && npm install && npm run dev      # http://localhost:5174
-```
-Tests des droits : `cd members/api && TEST_DB_NAME=members_test npm test`. Le contrôle d'isolation se lance avec `node scripts/check-isolation.js`.
-
-### Une seule appli, plusieurs organisations
-Le même code sert Batala, la démo générique (Tutti) et d'autres ensembles : rien de propre à un ensemble n'est écrit
-dans le code, tout vient de `members/api/src/config/organisation.js` (nom, logo, couleurs, pupitres, matériel lumière,
-types de réparation, jeu de démonstration). L'organisation servie est choisie au démarrage de l'API :
-- `ORG_PRESET=<nom>` : un préréglage du fichier (`batala`, `batucada-exemplo`) ;
-- `ORG_CONFIG_FILE=/chemin/organisation.json` : un fichier JSON de même forme (logo relatif à ce fichier).
-
-Le navigateur reçoit l'identité par `GET /api/config` et le logo par `GET /api/brand/logo` (fichier de l'organisation,
-sinon généré à partir du nom et des couleurs). Seul le manifeste de l'appli installée se fixe à la construction de
-l'image web : arguments `VITE_APP_NAME`, `VITE_APP_SHORT_NAME`, `VITE_THEME_COLOR`.
-
-Démo publique (`DEMO_MODE=true` et `DEMO_PUBLIC=true`) : profils accessibles sans code, aucun envoi de fichier,
-données remises à zéro chaque nuit (`DEMO_RESET_HOUR`).
+Reste ici, propre à Batala : `tools/firebase-export` et `tools/members-import`, qui préparent sur ce poste la reprise
+des données de l'ancienne appli (fichiers produits dans `members/api/data/`, jamais versionnés).
