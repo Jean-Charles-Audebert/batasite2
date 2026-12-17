@@ -7,13 +7,14 @@ import { useSession } from "../lib/session";
 import { Avatar } from "./Identity";
 import { Onboarding } from "./Onboarding";
 import { SyncBanner } from "./SyncBanner";
-import logo from "../logo.png";
+
+const logo = "/api/brand/logo"; // logo de l'organisation, généré par l'API
 
 /**
  * Cadre de l'application connectée : en-tête et navigation (barre du bas sur mobile).
  */
 export const Layout = () => {
-  const { member, logout, demoEnabled, can } = useSession();
+  const { member, logout, demoEnabled, can, org } = useSession();
   const location = useLocation();
   const [unread, setUnread] = useState(0);
 
@@ -38,7 +39,7 @@ export const Layout = () => {
       <header className="topbar">
         <NavLink to="/" className="brand" aria-label="Accueil">
           <img src={logo} alt="" width="36" height="36" />
-          <span>Batala LR</span>
+          <span>{org.shortName}</span>
         </NavLink>
         {demoEnabled && <span className="demo-flag">Démo</span>}
         <div className="topbar-user">

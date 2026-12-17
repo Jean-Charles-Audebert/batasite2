@@ -29,6 +29,7 @@ export const MemberPage = () => {
   // Aperçu de sa propre fiche : aucun droit de responsable ne s'applique
   const preview = useSearchParams()[0].get("apercu") === "1";
   const session = useSession();
+  const { org } = session;
   const can = preview ? () => false : session.can;
   const seesLights = can("instruments.read");
 
@@ -104,9 +105,9 @@ export const MemberPage = () => {
       )}
 
       <div className="card">
-        <h2>Batala</h2>
+        <h2>{org.shortName}</h2>
         <dl className="facts">
-          <dt>Pupitre</dt>
+          <dt>{org.sectionLabel?.singular || "Pupitre"}</dt>
           <dd>{p.pupitreLabel || "—"}</dd>
           <dt>Instrument{p.instruments.length > 1 ? "s" : ""}</dt>
           <dd>

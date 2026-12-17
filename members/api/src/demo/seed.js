@@ -18,6 +18,10 @@ const { seedClaims } = require("./seedClaims");
 const { seedClients } = require("./seedClients");
 const { seedQuotes } = require("./seedQuotes");
 const { seedAudit } = require("./seedAudit");
+const { organisation, lightsEnabled } = require("../config/organisation");
+const { PUPITRE_KEYS } = require("../lib/pupitres");
+const { kitFor } = require("../lights/service");
+const { questionsFor, typeLabel } = require("../repairs/checklists");
 const { seedActivity } = require("./seedActivity");
 const { seedInvoices, payDemoInvoices } = require("./seedInvoices");
 const { seedCostumes, seedAssignments, seedLoans, seedEventCostumes, svgCostume } = require("./seedCostumes");
@@ -63,29 +67,9 @@ const PERSONA_MEMBERS = [
   { persona: "admin_site", first: "Ada", last: "Démo", nickname: "Admin", roles: ["admin_site"] },
 ];
 
-// Pupitre de l'instrument principal des profils de démo
-const PERSONA_PUPITRE = {
-  membre: "caixa",
-  meneur: "repinique",
-  elu_instru: "basse1",
-  suppleant_instru: "dobra",
-  elu_tresorerie: "basse2",
-  elu_costume: "caixa",
-  elu_tour: "repinique",
-  bureau: "caixa",
-  admin_site: "dobra",
-};
-
-// Parc fictif (codes au format réel) : préfixe, nombre, poids moyen, part avec lumière
-const PARC = [
-  { pupitre: "basse1", prefix: "B1", count: 9, weight: 9.5, light: 1 },
-  { pupitre: "basse2", prefix: "B2", count: 9, weight: 8.5, light: 1 },
-  { pupitre: "dobra", prefix: "2B", count: 15, weight: 5.5, light: 0.8 },
-  { pupitre: "caixa", prefix: "CC", count: 17, weight: 3.2, light: 0.6 },
-  { pupitre: "repinique", prefix: "R", count: 14, weight: 2.4, light: 0.5 },
-];
-// Répartition des membres actifs par pupitre (les derniers restent sans instrument)
-const DISTRIBUTION = ["basse1", "basse1", "basse2", "basse2", "dobra", "dobra", "dobra", "caixa", "caixa", "caixa", "repinique", "repinique"];
+// Parc fictif, répartition, pupitres des profils et lieux : config/organisation.js (organisation.demo)
+const DEMO = organisation.demo;
+const PLACE = DEMO.place;
 
 // Autres élus et quelques suppléants (tous au bureau)
 const OTHER_COMMISSIONS = [
@@ -152,12 +136,13 @@ const buildMembers = () => {
   return members;
 };
 
-// Parc réel exporté de Firebase (tools/firebase-export) : DATA_DIR/instruments.json, facultatif
+// Parc réel exporté de Firebase (tools/firebase-export) : DATA_DIR/instruments.json, facultatif,
+// lu seulement si l'organisation le demande (demo.realParc : codes et pupitres propres à un ensemble)
 const INSTRUMENTS_FILE = path.join(
   path.resolve(process.env.DATA_DIR || path.join(__dirname, "../../data")),
   "instruments.json"
 );
-const PUPITRE_SET = new Set(["basse1", "basse2", "dobra", "caixa", "repinique"]);
+const PUPITRE_SET = new Set(PUPITRE_KEYS);
 
 const loadRealParc = (log) => {
   let raw;
@@ -234,15 +219,15 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
          RETURNING id`,
         [
-          deleted ? null : `${slug}@demo.batala-lr.invalid`,
+          deleted ? null : `${slug}@${PLACE.emailDomain}`,
           m.first,
           m.last.toUpperCase(),
           deleted ? null : m.nickname,
-          deleted ? null : `${1 + Math.floor(rand() * 90)} ${pick(STREETS)}, 17000 La Rochelle`,
+          deleted ? null : `${1 + Math.floor(rand() * 90)} ${pick(STREETS)}, ${PLACE.postalCode} ${PLACE.city}`,
           !chance(0.2),
           deleted ? null : `06 00 ${String(index).padStart(2, "0")} ${String(Math.floor(rand() * 100)).padStart(2, "0")} ${String(Math.floor(rand() * 100)).padStart(2, "0")}`,
           !chance(0.25),
-          deleted ? null : `${slug}@demo.batala-lr.invalid`,
+          deleted ? null : `${slug}@${PLACE.emailDomain}`,
           !chance(0.15),
           deleted ? null : pick(SIZES),
           !chance(0.1),
@@ -288,7 +273,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     }
     // ---------------------------------------------------------- Parc d'instruments et attributions fictives
     // Parc réel (fichier exporté de Firebase) s'il est fourni, sinon parc fictif
-    const realParc = loadRealParc(log);
+    const realParc = DEMO.realParc ? loadRealParc(log) : null;
     const instrumentIds = {};
     const register = (pupitre, personal, id) => {
       const key = personal ? `${pupitre}_perso` : pupitre;
@@ -304,25 +289,26 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
         register(it.pupitre, it.isPersonal, rows[0].id);
       }
     } else {
-      for (const p of PARC) {
+      const sectionPrefix = Object.fromEntries(organisation.sections.map((sec) => [sec.key, sec.prefix]));
+      for (const p of DEMO.parc) {
         for (let n = 1; n <= p.count; n += 1) {
           const { rows } = await db.query(
             `INSERT INTO instruments (code, pupitre, weight_kg, has_sticker, has_light, observation)
              VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
             [
-              `${p.prefix}-${String(n).padStart(2, "0")}`,
-              p.pupitre,
-              (p.weight + (rand() - 0.5)).toFixed(1),
+              `${sectionPrefix[p.section]}-${String(n).padStart(2, "0")}`,
+              p.section,
+              (p.weight + (rand() - 0.5) * Math.min(1, p.weight / 4)).toFixed(1),
               chance(0.7),
-              chance(p.light),
+              lightsEnabled && kitFor(p.section).length > 0 && chance(p.light),
               chance(0.12) ? pick(["Peau un peu détendue", "Rayure sur le fût", "Sangle neuve", "Vis de tension remplacée"]) : null,
             ]
           );
-          register(p.pupitre, false, rows[0].id);
+          register(p.section, false, rows[0].id);
         }
       }
       // Quelques instruments personnels
-      for (const [code, pupitre] of [["CC-perso01", "caixa"], ["R-perso01", "repinique"], ["R-perso02", "repinique"]]) {
+      for (const [code, pupitre] of DEMO.personal || []) {
         const { rows } = await db.query(
           "INSERT INTO instruments (code, pupitre, is_personal, has_light) VALUES ($1, $2, true, false) RETURNING id",
           [code, pupitre]
@@ -335,16 +321,12 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
       "SELECT id, demo_persona FROM users WHERE status = 'actif' ORDER BY id"
     );
     const nextFree = (pupitre) => (instrumentIds[pupitre] || []).shift();
-    let personalCaixa = instrumentIds.caixa_perso || [];
-    let personalRep = instrumentIds.repinique_perso || [];
     const withoutInstrument = 3;
     for (const [i, u] of activeUsers.entries()) {
       if (!u.demo_persona && i >= activeUsers.length - withoutInstrument) break;
-      const pupitre = PERSONA_PUPITRE[u.demo_persona] || DISTRIBUTION[i % DISTRIBUTION.length];
-      let instrumentId;
-      if (!u.demo_persona && pupitre === "caixa" && personalCaixa.length && chance(0.3)) instrumentId = personalCaixa.shift();
-      else if (!u.demo_persona && pupitre === "repinique" && personalRep.length && chance(0.3)) instrumentId = personalRep.shift();
-      else instrumentId = nextFree(pupitre);
+      const pupitre = DEMO.personaSections[u.demo_persona] || DEMO.distribution[i % DEMO.distribution.length];
+      const personal = instrumentIds[`${pupitre}_perso`] || [];
+      const instrumentId = !u.demo_persona && personal.length && chance(0.3) ? personal.shift() : nextFree(pupitre);
       if (!instrumentId) continue;
       await db.query(
         "INSERT INTO instrument_assignments (instrument_id, user_id, is_primary, start_date) VALUES ($1, $2, true, $3)",
@@ -352,7 +334,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
       );
       // Quelques membres jouent aussi d'un second instrument
       if (chance(0.12)) {
-        const other = pick(["caixa", "repinique"]);
+        const other = pick(DEMO.secondSections);
         const second = other !== pupitre ? nextFree(other) : null;
         if (second) {
           await db.query(
@@ -375,7 +357,6 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
         WHERE a.end_date IS NULL AND a.is_primary AND u.demo_persona IS NULL
         ORDER BY a.instrument_id`
     );
-    const isBass = (p) => p === "basse1" || p === "basse2";
     const REPAIRS = [
       { type: "peau", status: "ouvert", description: "La peau du dessous est fendue", daysAgo: 1 },
       { type: "lumieres", status: "ouvert", description: null, daysAgo: 2, light: true },
@@ -386,15 +367,15 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
       { type: "lumieres", status: "resolu", assignee: suppleant, description: null, daysAgo: 45, light: true, note: "Câble batterie > module remplacé" },
     ];
     let heldIndex = 0;
-    for (const r of REPAIRS) {
-      const target = held.slice(heldIndex).find((h) => !r.light || h.pupitre !== "repinique");
+    // Réponses plausibles au questionnaire lumière du pupitre
+    const SAMPLE_ANSWERS = ["oui", "oui", "non_verifie", "oui", "non", "non_verifie"];
+    const sampleChecklist = (pupitre) =>
+      Object.fromEntries(questionsFor("lumieres", pupitre).slice(0, 4).map((q, i) => [q.key, SAMPLE_ANSWERS[i]]));
+    for (const r of REPAIRS.filter((x) => lightsEnabled || !x.light)) {
+      const target = held.slice(heldIndex).find((h) => !r.light || questionsFor("lumieres", h.pupitre).length);
       if (!target) break;
       heldIndex = held.indexOf(target) + 1;
-      const checklist = r.light
-        ? isBass(target.pupitre)
-          ? { batterie_chargee: "oui", cable_ok: "non_verifie" }
-          : { batterie_chargee: "oui", cable_module_led_ok: "oui", cable_batterie_module_ok: "non_verifie", panne_autre_batterie: "oui" }
-        : {};
+      const checklist = r.light ? sampleChecklist(target.pupitre) : {};
       const created = new Date(Date.now() - r.daysAgo * 86400000);
       const { rows } = await db.query(
         `INSERT INTO repair_requests (instrument_id, reported_by, type, checklist, description, status, assignee_id,
@@ -419,7 +400,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
         for (const uid of [elu, suppleant]) {
           await db.query(
             "INSERT INTO notifications (user_id, type, title, body, link, created_at) VALUES ($1, 'repair.new', $2, $3, $4, $5)",
-            [uid, `${target.code} : ${{ peau: "changer la peau", lumieres: "problème de lumières", autre: "autre problème" }[r.type]}`,
+            [uid, `${target.code} : ${typeLabel(r.type).toLowerCase()}`,
              "Signalé par un membre", `/reparations/${rows[0].id}`, created]
           );
         }
@@ -427,29 +408,25 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     }
 
     // ---------------------------------------------------------- Matériel lumière et prêts
-    const { rows: lit } = await db.query(
-      `SELECT a.user_id, i.id AS instrument_id, i.pupitre
-         FROM instrument_assignments a JOIN instruments i ON i.id = a.instrument_id
-        WHERE a.end_date IS NULL AND a.is_primary AND i.has_light
-        ORDER BY i.id`
-    );
-    const bass = (p) => p === "basse1" || p === "basse2";
-    const litOthers = lit.filter((l) => !bass(l.pupitre)).length;
-    const stock = {
-      batterie: { prefix: "BAT", count: lit.length + 6 },
-      module_commande: { prefix: "MOD", count: litOthers + 4 },
-      cable_batterie_module: { prefix: "CBM", count: lit.length + 5 },
-      cable_module_led: { prefix: "CML", count: litOthers + 5 },
-    };
+    const { rows: lit } = lightsEnabled
+      ? await db.query(
+          `SELECT a.user_id, i.id AS instrument_id, i.pupitre
+             FROM instrument_assignments a JOIN instruments i ON i.id = a.instrument_id
+            WHERE a.end_date IS NULL AND a.is_primary AND i.has_light
+            ORDER BY i.id`
+        )
+      : { rows: [] };
+    // Stock : de quoi équiper les instruments éclairés, plus une réserve
     const free = {};
-    for (const [type, { prefix, count }] of Object.entries(stock)) {
-      free[type] = [];
-      for (let n = 1; n <= count; n += 1) {
+    for (const t of lightsEnabled ? organisation.lights.types : []) {
+      const needed = lit.filter((l) => kitFor(l.pupitre).includes(t.key)).length;
+      free[t.key] = [];
+      for (let n = 1; n <= needed + 5; n += 1) {
         const { rows } = await db.query(
           "INSERT INTO light_equipment (code, type, observation) VALUES ($1, $2, $3) RETURNING id",
-          [`${prefix}-${String(n).padStart(2, "0")}`, type, chance(0.08) ? pick(["Faux contact", "Autonomie réduite", "Gaine abîmée"]) : null]
+          [`${t.prefix}-${String(n).padStart(2, "0")}`, t.key, chance(0.08) ? pick(["Faux contact", "Autonomie réduite", "Gaine abîmée"]) : null]
         );
-        free[type].push(rows[0].id);
+        free[t.key].push(rows[0].id);
       }
     }
     // Une pièce hors service par type
@@ -459,10 +436,7 @@ const seedDemo = async ({ force = false, log = console.log } = {}) => {
     }
     for (const l of lit) {
       if (!chance(0.8)) continue; // les autres ont rendu leur kit (rangé en caisse)
-      const kit = bass(l.pupitre)
-        ? ["batterie", "cable_batterie_module"]
-        : ["batterie", "module_commande", "cable_batterie_module", "cable_module_led"];
-      for (const type of kit) {
+      for (const type of kitFor(l.pupitre)) {
         const equipmentId = free[type].shift();
         if (!equipmentId) continue;
         await db.query(

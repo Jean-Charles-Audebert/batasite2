@@ -14,7 +14,7 @@ export const FIELDS = [
 
 // Costume : costume de pupitre (chacun porte la dotation de son pupitre), ou haut et bas décrits en clair
 export const COSTUME_PARTS = [
-  ["Top", "haut", "T-shirt rouge Batala"],
+  ["Top", "haut", ""], // exemple : celui de l'organisation (org.outfitExample)
   ["Bottom", "bas", "Pantalon noir"],
 ];
 const TEXT_KEYS = [

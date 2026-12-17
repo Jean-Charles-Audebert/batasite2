@@ -5,6 +5,8 @@ const express = require("express");
 const cookieParser = require("cookie-parser");
 const { errorHandler, HttpError } = require("../../../shared/http");
 const { config } = require("./config");
+const { organisation, lightsEnabled, publicOrganisation } = require("./config/organisation");
+const { brandLogoSvg } = require("./lib/brand");
 const { router: authRouter } = require("./routes/auth");
 const { router: demoRouter } = require("./routes/demo");
 const { router: membersRouter, avatarsRouter } = require("./routes/members");
@@ -46,13 +48,23 @@ const createApp = () => {
   });
 
   app.get("/api/health", (req, res) => res.json({ status: "OK", demo: config.demo.enabled }));
+  // Identité de l'organisation et options (publique : affichée avant la connexion)
+  app.get("/api/config", (req, res) =>
+    res.json({ organisation: publicOrganisation(), demo: { enabled: config.demo.enabled, public: config.demo.public } })
+  );
+  // Logo : fichier de l'organisation s'il y en a un, sinon généré à partir du nom et des couleurs
+  app.get("/api/brand/logo", (req, res, next) => {
+    res.set("Cache-Control", "public, max-age=3600");
+    if (organisation.logo) return res.sendFile(organisation.logo, (err) => err && next(err));
+    res.type("image/svg+xml").send(brandLogoSvg());
+  });
   app.use("/api/auth", authRouter);
   app.use("/api/members", membersRouter);
   app.use("/api/avatars", avatarsRouter);
   app.use("/api/instruments", instrumentsRouter);
   app.use("/api/repairs", repairsRouter);
   app.use("/api/notifications", notificationsRouter);
-  app.use("/api/lights", lightsRouter);
+  if (lightsEnabled) app.use("/api/lights", lightsRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/activite", activityRouter);
   app.use("/api/calendrier", calendarRouter);

@@ -2,6 +2,7 @@
  * Démo du Tour : clients fictifs (coordonnées en « exemple ») et leurs contacts, rattachés aux prestations
  * de l'agenda de démonstration par leur titre.
  */
+const { organisation } = require("../config/organisation");
 
 // [type, nom, adresse, code postal, ville, SIRET fictif, e-mail, téléphone, contacts [nom, rôle, téléphone], prestations]
 const CLIENTS = [
@@ -9,7 +10,7 @@ const CLIENTS = [
     "collectivite",
     "Mairie de Ville-Exemple",
     "1 place de la Mairie",
-    "17000",
+    organisation.demo.place.postalCode,
     "Ville-Exemple",
     "000 000 000 00011",
     "animation@ville-exemple.fr",
@@ -24,7 +25,7 @@ const CLIENTS = [
     "association",
     "Comité des fêtes du Moulin",
     "Parc du Moulin",
-    "17000",
+    organisation.demo.place.postalCode,
     "Ville-Exemple",
     null,
     "comite.moulin@exemple.fr",
@@ -36,7 +37,7 @@ const CLIENTS = [
     "association",
     "Union des commerçants Exemple",
     "Place du Marché",
-    "17000",
+    organisation.demo.place.postalCode,
     "Ville-Exemple",
     "000 000 000 00033",
     "commercants@exemple.fr",
@@ -48,8 +49,8 @@ const CLIENTS = [
     "entreprise",
     "Agence Événements Exemple",
     "8 quai de l'Exemple",
-    "17000",
-    "La Rochelle",
+    organisation.demo.place.postalCode,
+    organisation.demo.place.city,
     "000 000 000 00044",
     "contact@agence-exemple.fr",
     "05 00 00 00 44",

@@ -10,6 +10,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5100
+      # Organisation servie (préréglage de members/api/src/config/organisation.js)
+      ORG_PRESET: batala
       DEMO_MODE: "true"
       DB_HOST: batasite2_db
       DB_SCHEMA: members

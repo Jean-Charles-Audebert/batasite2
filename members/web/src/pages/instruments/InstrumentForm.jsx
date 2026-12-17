@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { instrumentsApi } from "../../lib/api";
+import { useSession } from "../../lib/session";
 
 /**
  * Création ou modification d'un instrument (Com' Instru).
  */
 export const InstrumentForm = ({ instrument, pupitres, onCancel, onSaved }) => {
+  const { org } = useSession();
   const [form, setForm] = useState({
     code: instrument?.code || "",
     pupitre: instrument?.pupitre || pupitres[0].key,
@@ -42,7 +44,7 @@ export const InstrumentForm = ({ instrument, pupitres, onCancel, onSaved }) => {
       <div className="grid-2">
         <div>
           <label htmlFor="if-code">Code</label>
-          <input id="if-code" value={form.code} onChange={set("code")} placeholder="CC-09, R-perso01…" required />
+          <input id="if-code" value={form.code} onChange={set("code")} placeholder={org.instrumentCodeExample || ""} required />
         </div>
         <div>
           <label htmlFor="if-pupitre">Pupitre</label>

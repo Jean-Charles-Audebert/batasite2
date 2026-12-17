@@ -3,7 +3,7 @@
  * actions (réponse à un événement, profil…) attendent dans une file, envoyée dans l'ordre au retour du réseau.
  * Tout est rangé dans IndexedDB, sur l'appareil du membre, et effacé à la déconnexion.
  */
-const DB_NAME = "batala-hors-ligne";
+const DB_NAME = "membres-hors-ligne";
 const STORES = ["lectures", "envois"];
 const listeners = new Set();
 

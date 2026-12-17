@@ -5,6 +5,7 @@
  * demande du camion déjà validée, pour montrer le solde de la prestation. Une demande hors prestation, établie par
  * la trésorerie pour le profil « Membre », attend sa validation.
  */
+const { organisation } = require("../config/organisation");
 const { receiptImage } = require("./receiptImage");
 const { displayName } = require("../auth/permissions");
 
@@ -19,7 +20,7 @@ const EVENT_KM = 64;
 
 // [profil de démo ou rang d'un autre présent, type, libellé, véhicule, km aller-retour, personnes, montant, ticket]
 const CLAIMS = [
-  ["membre", "trajet", "Covoiturage depuis La Rochelle", 0, 64, 4, null, null],
+  ["membre", "trajet", `Covoiturage depuis ${organisation.demo.place.city}`, 0, 64, 4, null, null],
   ["membre", "frais", "Péage", null, null, null, 6.4, "AUTOROUTE EXEMPLE"],
   [0, "trajet", "Camion : aller-retour avec les instruments", 1, 72, null, null, null],
   [1, "frais", "Parking", null, null, null, 8, "PARKING DU CENTRE"],
@@ -39,9 +40,9 @@ const seedClaims = async (db) => {
   await db.query("UPDATE events SET trip_km = $1 WHERE id = $2", [EVENT_KM, event.id]);
   const { rows: member } = await db.query("SELECT id FROM users WHERE demo_persona = 'membre'");
   await db.query(
-    `INSERT INTO event_responses (event_id, user_id, answer, pupitre) VALUES ($1, $2, 'present', 'caixa')
-     ON CONFLICT (event_id, user_id) DO UPDATE SET answer = 'present', pupitre = 'caixa'`,
-    [event.id, member[0].id],
+    `INSERT INTO event_responses (event_id, user_id, answer, pupitre) VALUES ($1, $2, 'present', $3)
+     ON CONFLICT (event_id, user_id) DO UPDATE SET answer = 'present', pupitre = $3`,
+    [event.id, member[0].id, organisation.demo.personaSections.membre],
   );
   const { rows: others } = await db.query(
     `SELECT r.user_id FROM event_responses r JOIN users u ON u.id = r.user_id

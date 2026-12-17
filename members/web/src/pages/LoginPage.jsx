@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { useSession } from "../lib/session";
 import { Credit } from "../components/Credit";
-import logo from "../logo.png";
+
+const logo = "/api/brand/logo"; // logo de l'organisation, généré par l'API
 
 export const LoginPage = () => {
-  const { member, login, demoEnabled } = useSession();
+  const { member, login, demoEnabled, org } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
@@ -29,7 +30,7 @@ export const LoginPage = () => {
   return (
     <div className="auth-screen">
       <form className="auth-card" onSubmit={submit}>
-        <img src={logo} alt="Batala La Rochelle" className="auth-logo" width="96" height="96" />
+        <img src={logo} alt={org.name} className="auth-logo" width="96" height="96" />
         <h1>Espace membres</h1>
 
         <label htmlFor="email">E-mail</label>

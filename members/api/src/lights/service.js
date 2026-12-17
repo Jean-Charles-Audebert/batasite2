@@ -1,28 +1,20 @@
 /**
  * Matériel lumière : stock, prêts (avec historique) et kits.
  *
- * Kit selon le pupitre de l'instrument :
- *  - Basse 1 / Basse 2 : une batterie et son câble (batterie > module, qui alimente directement les LED) ;
- *  - autres pupitres : une batterie, un module de commande, un câble batterie > module, un câble module > LED.
+ * Types d'équipement et kit prêté selon le pupitre de l'instrument : config/organisation.js.
  */
 const { HttpError } = require("../../../../shared/http");
 const { pool, withTransaction } = require("../db/pool");
 const { displayName } = require("../auth/permissions");
 const { avatarUrl } = require("../lib/avatars");
 const { audit } = require("../lib/audit");
+const { organisation } = require("../config/organisation");
 
-const TYPES = Object.freeze([
-  { key: "batterie", label: "Batterie", prefix: "BAT" },
-  { key: "module_commande", label: "Module de commande", prefix: "MOD" },
-  { key: "cable_batterie_module", label: "Câble batterie > module", prefix: "CBM" },
-  { key: "cable_module_led", label: "Câble module > LED", prefix: "CML" },
-]);
+const TYPES = Object.freeze((organisation.lights?.types || []).map((t) => Object.freeze({ ...t })));
 const TYPE_KEYS = TYPES.map((t) => t.key);
 
-const kitFor = (pupitre) =>
-  pupitre === "basse1" || pupitre === "basse2"
-    ? ["batterie", "cable_batterie_module"]
-    : ["batterie", "module_commande", "cable_batterie_module", "cable_module_led"];
+// Kit complet pour un pupitre (vide : pupitre sans lumières)
+const kitFor = (pupitre) => organisation.lights?.kits?.[pupitre] || [];
 
 const borrower = (row) =>
   row.user_id
@@ -171,6 +163,7 @@ const lendKit = (instrumentId, userId, actor) =>
   withTransaction(async (db) => {
     const { rows } = await db.query("SELECT pupitre, has_light FROM instruments WHERE id = $1", [instrumentId]);
     if (!rows.length) throw new HttpError(404, "Instrument introuvable");
+    if (!kitFor(rows[0].pupitre).length) throw new HttpError(400, "Ce pupitre n'a pas de kit lumière");
     const ids = [];
     const missing = [];
     for (const type of kitFor(rows[0].pupitre)) {

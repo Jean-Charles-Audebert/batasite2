@@ -14,6 +14,7 @@ const { avatarUrl } = require("../lib/avatars");
 const { audit } = require("../lib/audit");
 const { notify, flushOutboxLater } = require("../notifications/service");
 const { ANSWERS, questionsFor, typeLabel } = require("./checklists");
+const { organisation } = require("../config/organisation");
 const { pupitreLabel } = require("../lib/pupitres");
 
 const person = (prefix, row) =>
@@ -156,6 +157,9 @@ const reportProblem = async (instrumentId, { type, checklist, description }, rep
       throw new HttpError(403, "Vous ne pouvez signaler un problème que sur vos instruments");
     }
     if (type === "autre" && !description) throw new HttpError(400, "Précisez le problème");
+    if (type === "lumieres" && !questionsFor("lumieres", instrument.pupitre).length) {
+      throw new HttpError(400, "Ce pupitre n'a pas de lumières");
+    }
 
     const clean = cleanChecklist(type, instrument.pupitre, checklist);
     const { rows: created } = await db.query(
@@ -177,7 +181,7 @@ const reportProblem = async (instrumentId, { type, checklist, description }, rep
       title: `${instrument.code} : ${label.toLowerCase()}`,
       body: `Signalé par ${reporter.displayName}${description ? ` — ${description.slice(0, 120)}` : ""}`,
       link: `/reparations/${repairId}`,
-      emailSubject: `[Batala] ${instrument.code} (${pupitreLabel(instrument.pupitre)}) : ${label.toLowerCase()}`,
+      emailSubject: `[${organisation.shortName}] ${instrument.code} (${pupitreLabel(instrument.pupitre)}) : ${label.toLowerCase()}`,
       emailText: [
         `${reporter.displayName} signale un problème sur ${instrument.code} (${pupitreLabel(instrument.pupitre)}).`,
         `Type : ${label}`,
@@ -216,7 +220,7 @@ const assignRepair = async (id, assigneeId, actor) => {
         title: `${repair.instrument.code} : réparation qui vous est confiée`,
         body: `${actor.displayName} vous a confié « ${repair.typeLabel.toLowerCase()} »`,
         link: `/reparations/${id}`,
-        emailSubject: `[Batala] ${repair.instrument.code} : réparation qui vous est confiée`,
+        emailSubject: `[${organisation.shortName}] ${repair.instrument.code} : réparation qui vous est confiée`,
         emailText: `${actor.displayName} vous a confié la réparation « ${repair.typeLabel} » de ${repair.instrument.code}.\nContactez ${repair.reporter.displayName} pour récupérer l'instrument.`,
       });
     }

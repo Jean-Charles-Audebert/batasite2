@@ -89,3 +89,17 @@ npm install && npm run dev                        # http://localhost:5100, donn�
 cd members/web && npm install && npm run dev      # http://localhost:5174
 ```
 Tests des droits : `cd members/api && TEST_DB_NAME=members_test npm test`. Le contrôle d'isolation se lance avec `node scripts/check-isolation.js`.
+
+### Une seule appli, plusieurs organisations
+Le même code sert Batala, la démo générique (Tutti) et d'autres ensembles : rien de propre à un ensemble n'est écrit
+dans le code, tout vient de `members/api/src/config/organisation.js` (nom, logo, couleurs, pupitres, matériel lumière,
+types de réparation, jeu de démonstration). L'organisation servie est choisie au démarrage de l'API :
+- `ORG_PRESET=<nom>` : un préréglage du fichier (`batala`, `batucada-exemplo`) ;
+- `ORG_CONFIG_FILE=/chemin/organisation.json` : un fichier JSON de même forme (logo relatif à ce fichier).
+
+Le navigateur reçoit l'identité par `GET /api/config` et le logo par `GET /api/brand/logo` (fichier de l'organisation,
+sinon généré à partir du nom et des couleurs). Seul le manifeste de l'appli installée se fixe à la construction de
+l'image web : arguments `VITE_APP_NAME`, `VITE_APP_SHORT_NAME`, `VITE_THEME_COLOR`.
+
+Démo publique (`DEMO_MODE=true` et `DEMO_PUBLIC=true`) : profils accessibles sans code, aucun envoi de fichier,
+données remises à zéro chaque nuit (`DEMO_RESET_HOUR`).

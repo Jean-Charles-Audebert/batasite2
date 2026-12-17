@@ -59,7 +59,7 @@ const VisibilityToggle = ({ id, checked, onChange }) => (
 );
 
 export const MyProfilePage = () => {
-  const { member, reload } = useSession();
+  const { member, reload, demoPublic, org } = useSession();
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState(null);
   const [status, setStatus] = useState(null); // { type, text }
@@ -137,16 +137,20 @@ export const MyProfilePage = () => {
           <>
             <Avatar member={profile} size={148} />
             <div className="form-actions">
-              <button type="button" className="btn btn-primary" onClick={() => fileInput.current?.click()}>
-                {profile.avatarPath ? "Changer d'avatar" : "Choisir un avatar"}
-              </button>
+              {!demoPublic && (
+                <button type="button" className="btn btn-primary" onClick={() => fileInput.current?.click()}>
+                  {profile.avatarPath ? "Changer d'avatar" : "Choisir un avatar"}
+                </button>
+              )}
               {profile.avatarPath && (
                 <button type="button" className="btn btn-ghost" onClick={removeAvatar}>
                   Retirer
                 </button>
               )}
             </div>
-            <p className="muted small">L'avatar est visible par tous les membres.</p>
+            <p className="muted small">
+              {demoPublic ? "L'envoi de photo est désactivé dans la démo publique." : "L'avatar est visible par tous les membres."}
+            </p>
           </>
         )}
         <input
@@ -268,7 +272,7 @@ export const MyProfilePage = () => {
       </div>
 
       <div className="card">
-        <h2>Batala</h2>
+        <h2>{org.shortName}</h2>
         <label htmlFor="joinedYear">Année d'arrivée dans l'association</label>
         <input
           id="joinedYear"

@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { repairsApi } from "../../lib/api";
-import { useSession } from "../../lib/session";
+import { useOrganisation, useSession } from "../../lib/session";
 import { Avatar } from "../../components/Identity";
 import { RepairStatus } from "./RepairStatus";
 import { formatDay } from "./format";
 
-const TYPE_ICONS = { peau: "🥁", lumieres: "💡", autre: "🛠️" };
 
 const VIEWS = [
   { key: "a_prendre", label: "À prendre", count: "a_prendre" },
@@ -20,6 +19,7 @@ const VIEWS = [
  */
 export const RepairsPage = () => {
   const { can } = useSession();
+  const { repairIcon } = useOrganisation();
   const canManage = can("instruments.manage");
   const [view, setView] = useState("a_prendre");
   const [result, setData] = useState(null);
@@ -74,7 +74,7 @@ export const RepairsPage = () => {
           <li key={r.id}>
             <Link to={`/reparations/${r.id}`} className="repair-row">
               <span className="repair-icon" aria-hidden="true">
-                {TYPE_ICONS[r.type]}
+                {repairIcon(r.type)}
               </span>
               <span className="repair-main">
                 <strong>

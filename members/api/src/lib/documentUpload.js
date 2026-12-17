@@ -3,6 +3,7 @@
  * Les photos sont redressées, réduites à 2000 px et ré-encodées en WebP : aucune donnée EXIF
  * (position GPS comprise) n'est conservée. Les PDF sont gardés tels quels après vérification de leur en-tête.
  */
+const { noPublicUpload } = require("./publicDemo");
 const multer = require("multer");
 const { HttpError } = require("../../../../shared/http");
 
@@ -20,6 +21,9 @@ const documentUpload = multer({
 
 // Middleware de réception du champ « field » : un fichier trop lourd donne une erreur 400 lisible
 const receiveDocument = (field) => (req, res, next) =>
+  noPublicUpload(req, res, (blocked) => (blocked ? next(blocked) : receive(field, req, res, next)));
+
+const receive = (field, req, res, next) =>
   documentUpload.single(field)(req, res, (err) => {
     if (err instanceof multer.MulterError) {
       return next(

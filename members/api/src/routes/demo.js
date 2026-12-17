@@ -18,7 +18,7 @@ const { recordLogin } = require("../activity/log");
 const router = express.Router();
 
 const loginSchema = Joi.object({
-  code: Joi.string().max(100).required(),
+  code: Joi.string().max(100).allow("").default(""),
   persona: Joi.string()
     .valid(...PERSONAS.map((p) => p.key))
     .required(),
@@ -34,7 +34,9 @@ router.post("/login", demoLimiter, async (req, res, next) => {
   try {
     const { error, value } = loginSchema.validate(req.body || {});
     if (error) throw new HttpError(400, "Demande invalide");
-    if (!safeEqual(value.code, config.demo.code)) throw new HttpError(401, "Code de démonstration incorrect");
+    if (!config.demo.public && !safeEqual(value.code, config.demo.code)) {
+      throw new HttpError(401, "Code de démonstration incorrect");
+    }
 
     const { rows } = await pool.query("SELECT id FROM users WHERE demo_persona = $1 AND status = 'actif'", [
       value.persona,

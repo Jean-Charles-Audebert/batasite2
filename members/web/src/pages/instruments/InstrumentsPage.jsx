@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { instrumentsApi } from "../../lib/api";
-import { useSession } from "../../lib/session";
+import { useOrganisation, useSession } from "../../lib/session";
 import { Avatar } from "../../components/Identity";
 import { InstrumentForm } from "./InstrumentForm";
 import { AdminBack } from "../admin/AdminBack";
@@ -44,6 +44,7 @@ export const StatusChip = ({ i }) =>
  */
 export const InstrumentsPage = () => {
   const { can } = useSession();
+  const { lightsEnabled } = useOrganisation();
   const canManage = can("instruments.manage");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -93,9 +94,11 @@ export const InstrumentsPage = () => {
       <div className="page-head">
         <h1>Instruments</h1>
         <div className="head-actions">
-          <Link to="/lumieres" className="btn btn-secondary">
-            💡 Lumières
-          </Link>
+          {lightsEnabled && (
+            <Link to="/lumieres" className="btn btn-secondary">
+              💡 Lumières
+            </Link>
+          )}
           <Link to="/reparations" className="btn btn-secondary">
             🔧 Réparations
             {data.instruments.some((i) => i.needsRepair) && (

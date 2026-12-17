@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { authApi } from "../lib/api";
 import { useSession } from "../lib/session";
-import logo from "../logo.png";
+const logo = "/api/brand/logo"; // logo de l'organisation, généré par l'API
 
 /**
  * /activer?jeton=… : choisir son mot de passe (invitation ou mot de passe oublié), puis connexion directe.
@@ -11,7 +11,7 @@ export const ActivatePage = () => {
   const [params] = useSearchParams();
   const token = params.get("jeton") || "";
   const navigate = useNavigate();
-  const { reload } = useSession();
+  const { reload, org } = useSession();
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
   const [password, setPassword] = useState("");
@@ -47,7 +47,7 @@ export const ActivatePage = () => {
   return (
     <div className="auth-screen">
       <form className="auth-card" onSubmit={submit}>
-        <img src={logo} alt="Batala La Rochelle" className="auth-logo" width="96" height="96" />
+        <img src={logo} alt={org.name} className="auth-logo" width="96" height="96" />
         {info ? (
           <>
             <h1>{info.purpose === "invitation" ? `Bienvenue ${info.firstName} !` : `Bonjour ${info.firstName}`}</h1>
@@ -85,6 +85,7 @@ export const ActivatePage = () => {
  * /mot-de-passe-oublie : recevoir un lien par e-mail (réponse identique que le compte existe ou non).
  */
 export const ForgotPage = () => {
+  const { org } = useSession();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -104,7 +105,7 @@ export const ForgotPage = () => {
   return (
     <div className="auth-screen">
       <form className="auth-card" onSubmit={submit}>
-        <img src={logo} alt="Batala La Rochelle" className="auth-logo" width="96" height="96" />
+        <img src={logo} alt={org.name} className="auth-logo" width="96" height="96" />
         <h1>Mot de passe oublié</h1>
         {message ? (
           <p role="status">{message}</p>

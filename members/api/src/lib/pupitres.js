@@ -1,15 +1,10 @@
 /**
- * Pupitres : liste fixe, dans l'ordre d'affichage du trombinoscope.
- * Le préfixe correspond aux codes des instruments (B1-01, 2B-03, CC-09…).
+ * Pupitres de l'organisation (config/organisation.js), dans l'ordre d'affichage du trombinoscope.
+ * Le préfixe correspond aux codes des instruments (CX-09, RP-perso01…).
  */
-const PUPITRES = Object.freeze([
-  { key: "basse1", label: "Basse 1", prefix: "B1" },
-  { key: "basse2", label: "Basse 2", prefix: "B2" },
-  { key: "dobra", label: "Dobra", prefix: "2B" },
-  { key: "caixa", label: "Caixa", prefix: "CC" },
-  { key: "repinique", label: "Répinique", prefix: "R" },
-]);
+const { organisation } = require("../config/organisation");
 
+const PUPITRES = Object.freeze(organisation.sections.map((s) => Object.freeze({ key: s.key, label: s.label, prefix: s.prefix })));
 const PUPITRE_KEYS = PUPITRES.map((p) => p.key);
 const pupitreLabel = (key) => PUPITRES.find((p) => p.key === key)?.label || null;
 

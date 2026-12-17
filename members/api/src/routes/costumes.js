@@ -4,6 +4,7 @@ const { HttpError } = require("../../../../shared/http");
 const { requireAuth, requirePermission, requireAny } = require("../auth/middleware");
 const { handle, validate, parseId } = require("../lib/route");
 const { imageUpload } = require("../lib/imageUpload");
+const { noPublicUpload } = require("../lib/publicDemo");
 const collections = require("../costumes/collections");
 const assignments = require("../costumes/assignments");
 const loans = require("../costumes/loans");
@@ -190,6 +191,7 @@ router.delete(
 router.put(
   "/:id/photo",
   canManage,
+  noPublicUpload,
   imageUpload.single("photo"),
   handle(async (req, res) => {
     if (!req.file) throw new HttpError(400, "Aucune image reçue");

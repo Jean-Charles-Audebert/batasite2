@@ -3,12 +3,11 @@ import { Link, useParams } from "react-router";
 import { instrumentsApi, lightsApi, membersApi, repairsApi } from "../../lib/api";
 import { RepairStatus } from "../repairs/RepairStatus";
 import { formatDay } from "../repairs/format";
-import { useSession } from "../../lib/session";
+import { useOrganisation, useSession } from "../../lib/session";
 import { Avatar } from "../../components/Identity";
 import { InstrumentForm } from "./InstrumentForm";
 import { InstrumentTags, StatusChip } from "./InstrumentsPage";
 
-const PUPITRE_LABELS = { basse1: "Basse 1", basse2: "Basse 2", dobra: "Dobra", caixa: "Caixa", repinique: "Répinique" };
 const formatDate = (d) => (d ? new Date(d).toLocaleDateString("fr-FR") : "");
 
 const normalize = (s) =>
@@ -96,6 +95,7 @@ const AssignPanel = ({ instrument, onCancel, onDone }) => {
 export const InstrumentPage = () => {
   const { id } = useParams();
   const { can } = useSession();
+  const { org, sectionLabel } = useOrganisation();
   const canManage = can("instruments.manage");
   const [instrument, setInstrument] = useState(null);
   const [error, setError] = useState(null);
@@ -144,7 +144,7 @@ export const InstrumentPage = () => {
         <h1>{i.code}</h1>
         <StatusChip i={i} />
         <p className="muted">
-          {PUPITRE_LABELS[i.pupitre]}
+          {sectionLabel(i.pupitre)}
           {i.weightKg ? ` · ${i.weightKg} kg` : ""}
         </p>
         <InstrumentTags i={i} />
@@ -256,7 +256,7 @@ export const InstrumentPage = () => {
         {mode === "edit" ? (
           <InstrumentForm
             instrument={i}
-            pupitres={Object.entries(PUPITRE_LABELS).map(([key, label]) => ({ key, label }))}
+            pupitres={org.sections}
             onCancel={() => setMode(null)}
             onSaved={(saved) => {
               setInstrument((prev) => ({ ...saved, history: saved.history || prev.history }));

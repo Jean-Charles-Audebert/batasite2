@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { adminApi } from "../../lib/api";
-import { useSession } from "../../lib/session";
+import { useOrganisation, useSession } from "../../lib/session";
 import { Avatar, MemberBadges } from "../../components/Identity";
 import { ACCOUNT_LABELS, DUES_LABELS } from "./labels";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
-const PUPITRE_LABELS = { basse1: "Basse 1", basse2: "Basse 2", dobra: "Dobra", caixa: "Caixa", repinique: "Répinique" };
 const FIELDS = [
   { key: "firstName", label: "Prénom", required: true },
   { key: "lastName", label: "Nom", required: true },
@@ -30,6 +29,7 @@ export const AdminMemberPage = () => {
   const isNew = id === undefined;
   const navigate = useNavigate();
   const { member: me, can } = useSession();
+  const { org: organisation } = useOrganisation();
   const canEdit = can("members.manage");
   const [member, setMember] = useState(null);
   const [form, setForm] = useState(emptyForm());
@@ -39,14 +39,14 @@ export const AdminMemberPage = () => {
   // Démo : lien d'activation transmis par la page de création (lu une fois, effacé après affichage)
   const [demoLink, setDemoLink] = useState(() => {
     try {
-      return window.sessionStorage.getItem("batala-demo-link");
+      return window.sessionStorage.getItem("membres-demo-link");
     } catch {
       return null;
     }
   });
   useEffect(() => {
     try {
-      window.sessionStorage.removeItem("batala-demo-link");
+      window.sessionStorage.removeItem("membres-demo-link");
     } catch {
       // stockage indisponible
     }
@@ -103,7 +103,7 @@ export const AdminMemberPage = () => {
     if (isNew) {
       const result = await run(() => adminApi.create({ ...payload(), invite: invite && Boolean(form.email) }));
       if (result) {
-        if (result.demoActivationLink) window.sessionStorage.setItem("batala-demo-link", result.demoActivationLink);
+        if (result.demoActivationLink) window.sessionStorage.setItem("membres-demo-link", result.demoActivationLink);
         navigate(`/gestion/membres/${result.member.id}`, { replace: true });
       }
       return;
@@ -167,7 +167,7 @@ export const AdminMemberPage = () => {
               <label htmlFor="am-homePupitre">Pupitre de rattachement</label>
               <select id="am-homePupitre" value={form.homePupitre} onChange={set("homePupitre")} aria-describedby="am-homePupitre-help">
                 <option value="">—</option>
-                {Object.entries(PUPITRE_LABELS).map(([k, l]) => (
+                {organisation.sections.map(({ key: k, label: l }) => (
                   <option key={k} value={k}>
                     {l}
                   </option>

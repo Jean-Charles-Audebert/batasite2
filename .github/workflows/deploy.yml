@@ -97,7 +97,7 @@ jobs:
         run: |
           docker build -f members/api/Dockerfile -t iousco/batasite2:members-api-latest .
           docker push iousco/batasite2:members-api-latest
-          docker build -f members/web/Dockerfile -t iousco/batasite2:members-web-latest .
+          docker build -f members/web/Dockerfile --build-arg VITE_APP_NAME="Batala La Rochelle – Membres" --build-arg VITE_APP_SHORT_NAME="Batala LR" --build-arg VITE_THEME_COLOR="#c8282d" -t iousco/batasite2:members-web-latest .
           docker push iousco/batasite2:members-web-latest
 
       - name: SSH and Update VPS
@@ -144,7 +144,7 @@ jobs:
         run: |
           docker build -f members/api/Dockerfile -t iousco/batasite2:members-api-proto .
           docker push iousco/batasite2:members-api-proto
-          docker build -f members/web/Dockerfile -t iousco/batasite2:members-web-proto .
+          docker build -f members/web/Dockerfile --build-arg VITE_APP_NAME="Batala La Rochelle – Membres" --build-arg VITE_APP_SHORT_NAME="Batala LR" --build-arg VITE_THEME_COLOR="#c8282d" -t iousco/batasite2:members-web-proto .
           docker push iousco/batasite2:members-web-proto
 
       - name: SSH and Update proto

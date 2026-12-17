@@ -4,6 +4,7 @@
  *  - relances des prestations qui ont une date limite de réponse : à partir de 72 h avant cette date,
  *    toutes les 24 h, aux membres qui n'ont pas encore répondu, jusqu'au verrou (J-14) ou à l'événement.
  */
+const { organisation } = require("../config/organisation");
 const { config } = require("../config");
 const { pool, withTransaction } = require("../db/pool");
 const { notify, flushOutboxLater } = require("../notifications/service");
@@ -38,7 +39,7 @@ const notifyCreated = async (db, event, actor) => {
     title: `${label} : ${event.title}`,
     body: details.join(" · "),
     link: `/agenda/${event.id}`,
-    emailSubject: `[Batala] ${label} : ${event.title}`,
+    emailSubject: `[${organisation.shortName}] ${label} : ${event.title}`,
     emailText: [`${label} à l'agenda : ${event.title}.`, ...details.map((d) => `– ${d}`), "Indiquez si vous venez :"].join("\n"),
   });
 };
@@ -68,7 +69,7 @@ const sendReminders = () =>
         title: `Réponse attendue : ${r.title}`,
         body: `Merci d'indiquer si vous venez, avant le ${day(r.respond_by)}.`,
         link: `/agenda/${r.event_id}`,
-        emailSubject: `[Batala] Réponse attendue : ${r.title}`,
+        emailSubject: `[${organisation.shortName}] Réponse attendue : ${r.title}`,
         emailText: `Vous n'avez pas encore indiqué si vous venez à « ${r.title} ».\nMerci de répondre avant le ${day(r.respond_by)} :`,
       });
       await db.query(

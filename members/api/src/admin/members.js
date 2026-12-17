@@ -151,9 +151,11 @@ const sendAccountLink = async (db, user, purpose, actor) => {
   // Le lien doit arriver même si le membre a choisi « jamais d'e-mail » : e-mail direct, sans notification
   const { config } = require("../config");
   const link = `${config.frontendUrl}/activer?jeton=${token}`;
-  const subject = invitation ? "[Batala] Votre accès à l'application des membres" : "[Batala] Nouveau mot de passe";
+  const { organisation } = require("../config/organisation");
+  const tag = `[${organisation.shortName}]`;
+  const subject = invitation ? `${tag} Votre accès à l'application des membres` : `${tag} Nouveau mot de passe`;
   const text = invitation
-    ? `Bonjour ${user.first_name},\n\n${actor ? `${actor.displayName} vous invite` : "Vous êtes invité"} à rejoindre l'application des membres de Batala La Rochelle.\nChoisissez votre mot de passe avec ce lien, valable ${INVITATION_DAYS} jours :\n\n${link}`
+    ? `Bonjour ${user.first_name},\n\n${actor ? `${actor.displayName} vous invite` : "Vous êtes invité"} à rejoindre l'application des membres de ${organisation.name}.\nChoisissez votre mot de passe avec ce lien, valable ${INVITATION_DAYS} jours :\n\n${link}`
     : `Bonjour ${user.first_name},\n\nPour choisir un nouveau mot de passe, utilisez ce lien, valable 24 heures :\n\n${link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`;
   await db.query(
     "INSERT INTO outbox_emails (user_id, to_email, subject, body_text, status) VALUES ($1, $2, $3, $4, $5)",

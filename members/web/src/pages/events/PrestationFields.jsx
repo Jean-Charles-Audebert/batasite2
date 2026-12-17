@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { membersApi } from "../../lib/api";
+import { useSession } from "../../lib/session";
 import { COSTUME_PARTS, FIELDS, LIGHTS_OPTIONS } from "./prestationForm";
 import { ClientPicker } from "./ClientPicker";
 
@@ -9,6 +10,7 @@ import { ClientPicker } from "./ClientPicker";
  */
 export const PrestationFields = ({ form, set, setValue }) => {
   const [members, setMembers] = useState([]);
+  const { org } = useSession();
 
   useEffect(() => {
     membersApi
@@ -52,7 +54,7 @@ export const PrestationFields = ({ form, set, setValue }) => {
                 value={form[`costume${part}`]}
                 onChange={set(`costume${part}`)}
                 maxLength={120}
-                placeholder={placeholder}
+                placeholder={placeholder || (part === "Top" ? org.outfitExample || "" : "")}
               />
             </div>
           ))}

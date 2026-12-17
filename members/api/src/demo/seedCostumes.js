@@ -5,6 +5,7 @@
  * habille chaque pupitre, femmes et hommes, avec des pièces de plusieurs collections ; chacun reçoit celles de son
  * pupitre dans sa taille. Les photos sont des dessins simples générés (jamais de vraies photos).
  */
+const { PUPITRE_KEYS } = require("../lib/pupitres");
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const SPREAD = [1, 3, 5, 5, 3, 1]; // répartition habituelle des tailles
 
@@ -108,23 +109,28 @@ const seedCostumes = async (db, rand) => {
 };
 
 /**
- * Dotations des deux saisons de la démo : pour chaque pupitre, femmes et hommes, un haut et un bas (ou une tunique)
- * de collections différentes ; chaque pièce désignée par sa collection (année, ou tenue commune).
+ * Dotations des deux saisons de la démo : pour chaque pupitre de l'organisation, femmes et hommes, un haut et un bas
+ * (ou une tunique) de collections différentes ; chaque pièce désignée par sa collection (années passées en nombre,
+ * ou tenue commune). Les pupitres reprennent ces modèles à tour de rôle.
  */
+const OUTFIT_PATTERNS = [
+  [{ top: 0, bottom: 1 }, { top: 0, bottom: 0 }],
+  [{ top: 0, bottom: 1 }, { top: 0, bottom: 0 }],
+  [{ single: 0 }, { top: 0, bottom: 2 }],
+  [{ top: 0, bottom: "Tenue noire" }, { top: 1, bottom: "Tenue noire" }],
+  [{ top: 1, bottom: 0 }, { top: 1, bottom: 1 }],
+];
+
 const outfitsOf = (year) => {
-  const y = (offset) => `Costume ${year - offset}`;
-  return [
-    ["basse1", "femme", { top: y(0), bottom: y(1) }],
-    ["basse1", "homme", { top: y(0), bottom: y(0) }],
-    ["basse2", "femme", { top: y(0), bottom: y(1) }],
-    ["basse2", "homme", { top: y(0), bottom: y(0) }],
-    ["dobra", "femme", { single: y(0) }],
-    ["dobra", "homme", { top: y(0), bottom: y(2) }],
-    ["caixa", "femme", { top: y(0), bottom: "Tenue noire" }],
-    ["caixa", "homme", { top: y(1), bottom: "Tenue noire" }],
-    ["repinique", "femme", { top: y(1), bottom: y(0) }],
-    ["repinique", "homme", { top: y(1), bottom: y(1) }],
-  ];
+  const name = (slot) => (typeof slot === "number" ? `Costume ${year - slot}` : slot);
+  const named = (slots) => Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, name(v)]));
+  return PUPITRE_KEYS.flatMap((pupitre, i) => {
+    const [femme, homme] = OUTFIT_PATTERNS[i % OUTFIT_PATTERNS.length];
+    return [
+      [pupitre, "femme", named(femme)],
+      [pupitre, "homme", named(homme)],
+    ];
+  });
 };
 
 const SLOT = { top: ["top_piece_id", "haut"], bottom: ["bottom_piece_id", "bas"], single: ["single_piece_id", "tunique"] };

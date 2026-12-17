@@ -1,24 +1,43 @@
+/* global process */
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+// Identité de l'appli installée (PWA), fixée à la construction de l'image (arguments du Dockerfile).
+// Le nom, le logo et les couleurs affichés dans l'appli viennent de l'API (/api/config).
+const APP_NAME = process.env.VITE_APP_NAME || "Espace membres";
+const APP_SHORT_NAME = process.env.VITE_APP_SHORT_NAME || "Membres";
+const THEME_COLOR = process.env.VITE_THEME_COLOR || "#0f766e";
+
 export default defineConfig({
   plugins: [
     react(),
+    // Même identité dans index.html (titre, couleur de la barre du navigateur)
+    {
+      name: "app-identity",
+      transformIndexHtml: {
+        order: "pre",
+        handler: (html) =>
+          html
+            .replaceAll("%APP_NAME%", APP_NAME)
+            .replaceAll("%APP_SHORT_NAME%", APP_SHORT_NAME)
+            .replaceAll("%THEME_COLOR%", THEME_COLOR),
+      },
+    },
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icons/apple-touch-icon.png", "icons/favicon-48.png"],
       manifest: {
-        name: "Batala La Rochelle – Membres",
-        short_name: "Batala LR",
-        description: "L'application des membres de Batala La Rochelle",
+        name: APP_NAME,
+        short_name: APP_SHORT_NAME,
+        description: `L'application des membres – ${APP_SHORT_NAME}`,
         lang: "fr",
         start_url: "/",
         scope: "/",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#c8282d",
-        theme_color: "#c8282d",
+        background_color: THEME_COLOR,
+        theme_color: THEME_COLOR,
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

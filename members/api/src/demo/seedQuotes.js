@@ -3,6 +3,7 @@
  * pour montrer la liste « à relancer ». Celui du Téléthon, accepté et joué, reste à facturer ;
  * celui du Festival vient d'être envoyé ; celui de la Fête du nautisme, accepté, a créé sa prestation (à compléter).
  */
+const { organisation } = require("../config/organisation");
 
 // [client, prestation de l'agenda ou null, objet, jours depuis la création, statut, jours avant/après l'envoi, lignes]
 const QUOTES = [
@@ -81,11 +82,11 @@ const QUOTES = [
 
 // Coordonnées fictives de l'association, pour l'en-tête et le pied de page des devis
 const ORGANIZATION = {
-  name: "Batala Démo",
+  name: organisation.demo.place.quoteName || organisation.name,
   address: "1 rue de l'Exemple",
-  postal_code: "17000",
-  city: "La Rochelle",
-  email: "contact@batala-exemple.fr",
+  postal_code: organisation.demo.place.postalCode,
+  city: organisation.demo.place.city,
+  email: organisation.demo.place.quoteEmail,
   phone: "05 00 00 00 00",
   website: null,
   siret: "000 000 000 00000",
@@ -96,7 +97,7 @@ const ORGANIZATION = {
     "de la facture. Devis à retourner daté et signé, avec la mention « Bon pour accord ».",
   invoice_terms:
     "Paiement à 30 jours par virement (IBAN fictif FR76 0000 0000 0000 0000 0000 000) ou par chèque à l'ordre de " +
-    "Batala Démo. Pas d'escompte pour paiement anticipé. Clients professionnels : en cas de retard, pénalités au taux " +
+    `${organisation.demo.place.quoteName || organisation.name}. Pas d'escompte pour paiement anticipé. Clients professionnels : en cas de retard, pénalités au taux ` +
     "d'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.",
   payment_days: 30,
 };

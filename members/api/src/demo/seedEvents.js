@@ -3,13 +3,12 @@
  * et quelques événements datés par rapport à aujourd'hui pour que la démo en montre toujours à venir.
  */
 const { generate } = require("../events/series");
+const { organisation } = require("../config/organisation");
+
+const { city: CITY, venues: PLACE_VENUES } = organisation.demo.place;
 // [nom, adresse, latitude, longitude] ; la salle de Ville-Exemple n'a pas de position (pas de carte)
-const VENUES = [
-  ["Salle municipale de Laleu", "Rue du Jura, La Rochelle", 46.1735, -1.1866],
-  ["Salle municipale de Villeneuve", "Avenue Billaud-Varenne, La Rochelle", 46.1492, -1.1225],
-  ["Plage de la Concurrence", "Avenue Michel Crépeau, La Rochelle", 46.1546, -1.1597],
-  ["Salle polyvalente du Parc", "Ville-Exemple", null, null],
-];
+// (trois lieux situés : config/organisation.js, demo.place.venues)
+const VENUES = [...PLACE_VENUES, ["Salle polyvalente du Parc", "Ville-Exemple", null, null]];
 
 // [type, titre, jours à partir d'aujourd'hui, début, fin, lieu habituel (index) ou lieu ponctuel, statut, description]
 const EVENTS = [
@@ -19,7 +18,7 @@ const EVENTS = [
   ["repetition", "Répétition exceptionnelle à la plage", 16, "10:00", "12:00", 2, "annule", "Annulée : grande marée."],
   ["prestation", "Inauguration de la médiathèque", 8, "11:00", "12:00", "Médiathèque, Ville-Exemple", "confirme", "Réponses closes : à moins de deux semaines."],
   ["membre", "Galette des rois", 27, "19:00", "22:00", "Salle du Parc, Ville-Exemple", "confirme", "Chacun apporte une galette ou de quoi boire. Fève dorée pour le meilleur roulement !"],
-  ["membre", "Restau après le Marché de Noël", -12, "18:00", "20:00", "Crêperie du port, La Rochelle", "confirme", "On se retrouve après la presta !"],
+  ["membre", "Restau après le Marché de Noël", -12, "18:00", "20:00", `Crêperie du port, ${CITY}`, "confirme", "On se retrouve après la presta !"],
   ["prestation", "Marché de Noël", -12, "15:00", "17:00", "Place du Marché, Ville-Exemple", "confirme", null],
   ["prestation", "Téléthon des écoles", -5, "10:00", "11:30", "Gymnase du Parc, Ville-Exemple", "confirme", "Animation de la matinée sportive des écoles."],
   ["prestation", "Fête du nautisme", 95, "14:00", null, "Port de plaisance, Ville-Exemple", "confirme", null],
@@ -39,7 +38,7 @@ const DETAILS = {
     meal: "Goûter offert par l'organisateur après la prestation",
     drinks: "Eau fournie sur le parcours",
     practical_info: "Prévoir des bouchons d'oreille et une gourde.",
-    carpool_point: "Parking du stade, La Rochelle",
+    carpool_point: `Parking du stade, ${CITY}`,
     parking: "Parking réservé derrière la mairie : donner le nom de l'association à l'entrée.",
     truck: true,
     bureau_notes: "Contrat signé. Facture à envoyer au service animation de la mairie après la prestation.",

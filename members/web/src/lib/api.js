@@ -316,7 +316,7 @@ export const activityApi = {
   error: (data) => request("POST", "/activite/erreur", data),
 };
 
-export const healthApi = () => send("GET", "/health").then(parse);
+export const configApi = () => send("GET", "/config").then(parse);
 
 // Tour : clients des prestations et leurs contacts
 export const tourApi = {

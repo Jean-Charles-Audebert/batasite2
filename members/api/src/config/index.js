@@ -45,10 +45,13 @@ const config = {
     refreshTtlDays: Number(process.env.JWT_REFRESH_TTL_DAYS) || 30,
   },
 
-  // Mode démonstration (prototype uniquement)
+  // Mode démonstration. Démo publique (DEMO_PUBLIC) : profils accessibles sans code, photos désactivées,
+  // données remises à zéro chaque nuit.
   demo: {
     enabled: process.env.DEMO_MODE === "true",
+    public: process.env.DEMO_MODE === "true" && process.env.DEMO_PUBLIC === "true",
     code: process.env.DEMO_CODE || "",
+    resetHour: Number(process.env.DEMO_RESET_HOUR ?? 4),
   },
 
   // E-mails : jamais envoyés en mode démo (ils restent dans la boîte de démonstration)
@@ -57,7 +60,8 @@ const config = {
     port: Number(process.env.SMTP_PORT) || 587,
     user: process.env.SMTP_USER || "",
     pass: process.env.SMTP_PASS || "",
-    from: process.env.SMTP_FROM || "Batala La Rochelle <noreply@batala-lr.com>",
+    // Expéditeur des e-mails (« Nom <adresse> ») : obligatoire dès qu'un serveur SMTP est configuré
+    from: process.env.SMTP_FROM || "",
   },
 
   frontendUrl: (process.env.FRONTEND_URL || "http://localhost:5174").replace(/\/+$/, ""),
@@ -85,6 +89,13 @@ const config = {
 
 // Vérifications au démarrage : on refuse de tourner avec une configuration dangereuse
 const validateConfig = () => {
+  // Démo publique : secrets éphémères si aucun n'est fourni (les sessions ne survivent pas à un redémarrage)
+  if (config.demo.public) {
+    const crypto = require("crypto");
+    for (const name of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"]) {
+      if (!process.env[name]) process.env[name] = crypto.randomBytes(32).toString("hex");
+    }
+  }
   config.auth.accessSecret = requireEnv("JWT_ACCESS_SECRET", { minLength: IS_PRODUCTION ? 32 : 8 });
   config.auth.refreshSecret = requireEnv("JWT_REFRESH_SECRET", { minLength: IS_PRODUCTION ? 32 : 8 });
   if (config.auth.accessSecret === config.auth.refreshSecret) {
@@ -93,7 +104,10 @@ const validateConfig = () => {
   if (IS_PRODUCTION && !config.db.password) {
     throw new Error("DB_PASSWORD obligatoire en production");
   }
-  if (config.demo.enabled && config.demo.code.length < 6) {
+  if (config.smtp.host && !config.smtp.from) {
+    throw new Error("SMTP_FROM obligatoire quand SMTP_HOST est configuré (ex. : Nom de l'ensemble <noreply@domaine>)");
+  }
+  if (config.demo.enabled && !config.demo.public && config.demo.code.length < 6) {
     throw new Error("DEMO_CODE (6 caractères minimum) obligatoire quand DEMO_MODE=true");
   }
 };

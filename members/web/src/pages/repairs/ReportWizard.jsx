@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { instrumentsApi, membersApi, repairsApi } from "../../lib/api";
-import { useSession } from "../../lib/session";
+import { useOrganisation, useSession } from "../../lib/session";
 
-const PUPITRE_LABELS = { basse1: "Basse 1", basse2: "Basse 2", dobra: "Dobra", caixa: "Caixa", repinique: "Répinique" };
-const TYPE_ICONS = { peau: "🥁", lumieres: "💡", autre: "🛠️" };
 
 /**
  * Signaler un problème en 3 étapes : instrument -> problème (et vérifications) -> envoi.
@@ -13,6 +11,7 @@ const TYPE_ICONS = { peau: "🥁", lumieres: "💡", autre: "🛠️" };
 export const ReportWizard = () => {
   const { instrumentId } = useParams();
   const { member, can } = useSession();
+  const { sectionLabel, repairIcon } = useOrganisation();
   const navigate = useNavigate();
   const [meta, setMeta] = useState(null);
   const [instruments, setInstruments] = useState(null);
@@ -135,7 +134,7 @@ export const ReportWizard = () => {
                 }}
               >
                 <strong>{i.code}</strong>
-                <span>{PUPITRE_LABELS[i.pupitre]}</span>
+                <span>{sectionLabel(i.pupitre)}</span>
               </button>
             ))}
           </div>
@@ -160,7 +159,7 @@ export const ReportWizard = () => {
                 aria-pressed={type === t.key}
               >
                 <span className="choice-icon" aria-hidden="true">
-                  {TYPE_ICONS[t.key]}
+                  {repairIcon(t.key)}
                 </span>
                 <strong>{t.label}</strong>
               </button>
@@ -224,7 +223,7 @@ export const ReportWizard = () => {
           <dl className="facts">
             <dt>Instrument</dt>
             <dd>
-              {instrument.code} · {PUPITRE_LABELS[instrument.pupitre]}
+              {instrument.code} · {sectionLabel(instrument.pupitre)}
             </dd>
             <dt>Problème</dt>
             <dd>{typeLabel}</dd>

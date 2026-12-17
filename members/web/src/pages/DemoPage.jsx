@@ -4,14 +4,14 @@ import { demoApi } from "../lib/api";
 import { Credit } from "../components/Credit";
 import { useSession } from "../lib/session";
 
-const CODE_KEY = "batala-demo-code";
+const CODE_KEY = "membres-demo-code";
 
 /**
  * Prototype : « Essayer en tant que… ». Le code de démonstration est demandé une fois
  * puis gardé pour la session du navigateur, pour passer facilement d'un profil à l'autre.
  */
 export const DemoPage = () => {
-  const { demoEnabled, demoLogin, status } = useSession();
+  const { demoEnabled, demoPublic, demoLogin, status, org } = useSession();
   const navigate = useNavigate();
   const [personas, setPersonas] = useState([]);
   const [code, setCode] = useState(() => {
@@ -51,19 +51,27 @@ export const DemoPage = () => {
   return (
     <div className="auth-screen">
       <div className="auth-card demo-card">
-        <h1>Prototype – essayer en tant que…</h1>
+        <img src="/api/brand/logo" alt="" className="auth-logo" width="72" height="72" />
+        <h1>{demoPublic ? `${org.name} : essayez l'application` : "Prototype – essayer en tant que…"}</h1>
         <p className="muted">
-          Toutes les données sont <strong>fictives</strong> et remises à zéro régulièrement.
+          {demoPublic
+            ? "Choisissez un profil pour découvrir l'application telle que la voit un membre, un meneur ou le bureau. "
+            : ""}
+          Toutes les données sont <strong>fictives</strong> et remises à zéro {demoPublic ? "chaque nuit" : "régulièrement"}.
         </p>
 
-        <label htmlFor="demo-code">Code de démonstration</label>
-        <input
-          id="demo-code"
-          type="password"
-          autoComplete="off"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
+        {!demoPublic && (
+          <>
+            <label htmlFor="demo-code">Code de démonstration</label>
+            <input
+              id="demo-code"
+              type="password"
+              autoComplete="off"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </>
+        )}
 
         <p className="form-error" role="alert">
           {error}
@@ -76,7 +84,7 @@ export const DemoPage = () => {
                 type="button"
                 className="persona"
                 onClick={() => choose(p.key)}
-                disabled={!code || Boolean(busy)}
+                disabled={(!demoPublic && !code) || Boolean(busy)}
               >
                 <strong>{p.label}</strong>
                 <span>{p.description}</span>
@@ -86,9 +94,11 @@ export const DemoPage = () => {
           ))}
         </ul>
 
-        <p className="auth-alt">
-          <Link to="/connexion">Connexion avec un compte</Link>
-        </p>
+        {!demoPublic && (
+          <p className="auth-alt">
+            <Link to="/connexion">Connexion avec un compte</Link>
+          </p>
+        )}
         <Credit />
       </div>
     </div>

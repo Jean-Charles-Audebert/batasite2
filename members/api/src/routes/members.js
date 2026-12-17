@@ -2,10 +2,12 @@ const express = require("express");
 const path = require("path");
 const Joi = require("joi");
 const { HttpError } = require("../../../../shared/http");
+const { config } = require("../config");
 const { pool } = require("../db/pool");
 const { requireAuth } = require("../auth/middleware");
 const { listTrombinoscope, getProfile } = require("../members/profiles");
 const { imageUpload } = require("../lib/imageUpload");
+const { noPublicUpload } = require("../lib/publicDemo");
 const { AVATAR_DIR, isAvatarFile, saveAvatar, removeAvatar } = require("../lib/avatars");
 const { PUPITRES } = require("../lib/pupitres");
 const { EMAIL_PREFERENCES } = require("../notifications/service");
@@ -110,7 +112,7 @@ router.post("/me/onboarding", async (req, res, next) => {
 
 // ------------------------------------------------------------------ Avatar
 // PUT /api/members/me/avatar (champ « avatar »)
-router.put("/me/avatar", imageUpload.single("avatar"), async (req, res, next) => {
+router.put("/me/avatar", noPublicUpload, imageUpload.single("avatar"), async (req, res, next) => {
   try {
     if (!req.file) throw new HttpError(400, "Aucune image reçue");
     let file;
